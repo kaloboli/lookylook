@@ -292,7 +292,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		s.json(w, r, out)
 	case "/api/range":
 		n := int(num("n"))
-		if n < 10 || n > 4000 {
+		if n < 10 || n > 8000 {
 			n = 900
 		}
 		from, to := num("from"), num("to")
@@ -328,6 +328,14 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		from, to, ok := span(w, num)
 		if ok {
 			s.json(w, r, h.Program(id, from, to, int(max(20, min(num("n"), 900)))))
+		}
+	case "/api/calm":
+		if from, to, ok := span(w, num); ok {
+			p, _ := strconv.ParseFloat(q.Get("p"), 64)
+			if !(p > 0 && p < 100) {
+				p = 0
+			}
+			s.json(w, r, h.Calm(from, to, p))
 		}
 	case "/api/hours":
 		id := q.Get("id")
@@ -542,6 +550,13 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		n.Cap = max(200, min(n.Cap, 20000))
 		n.Price = max(0, min(n.Price, 100))
 		n.Money = model.Short(n.Money, 4)
+		if n.Avg == 0 {
+			n.Avg = 30
+		}
+		n.Avg = max(5, min(n.Avg, 600))
+		if !(n.Pct >= 1 && n.Pct <= 99.9) {
+			n.Pct = 95
+		}
 		n.Model = hub.ModelOf(n.Model).ID
 		if n.Updates != "on" && n.Updates != "off" {
 			n.Updates = ""

@@ -138,14 +138,15 @@ function lagPanel(p) {
 // One row per program, however many addresses it talks to. The services are one click away.
 const siteOf = c => c.s || c.h || c.a;
 function connsNow() { // what was talking at the moment the board shows
+  if (CALM.sites) return calmConns();
   const then = S.pin != null || S.sel || S.open, past = then ? S.pinTick : null, now = Date.now();
   return then && !past ? [] : past ? (past.n || []).map(c => ({ ...c, ei: c.i || 0, eo: c.o || 0 })) : [...S.conns.values()].filter(c => now - c.at < 10000);
 }
 function netList() { const l = on('net'); if (!l.length) return; const src = connsNow(); for (const p of l) netPanel(p, src); }
 function netPanel(p, src) {
-  if (!p.seen) return; const then = S.pin != null || S.sel || S.open, m = new Map(), got = given(p); p.when.textContent = then ? whenText() : 'last 10 seconds';
+  if (!p.seen) return; const then = S.pin != null || S.sel || S.open, m = new Map(), got = given(p); p.when.textContent = then || CALM.mode ? whenText() : 'last 10 seconds';
   if (got) src = src.filter(got.dev ? c => got.dev.includes(c.a) : got.site ? c => siteOf(c) === got.site : c => c.k === got.app);
-  for (const c of src) { let o = m.get(c.k); if (!o) m.set(c.k, o = { k: c.k, i: 0, o: 0, r: 0, s: new Map() }); o.i += c.ei; o.o += c.eo; o.r = Math.max(o.r, c.r || 0); const n = siteOf(c), q = o.s.get(n) || { s: n, i: 0, o: 0, n: 0 }; q.i += c.ei; q.o += c.eo; q.n++; o.s.set(n, q); }
+  for (const c of src) { let o = m.get(c.k); if (!o) m.set(c.k, o = { k: c.k, i: 0, o: 0, r: 0, s: new Map() }); o.i += c.ei; o.o += c.eo; o.r = Math.max(o.r, c.r || 0); if (c.ai != null) { o.i = c.ai; o.o = c.ao; } const n = siteOf(c), q = o.s.get(n) || { s: n, i: 0, o: 0, n: 0 }; q.i += c.ei; q.o += c.eo; q.n++; o.s.set(n, q); }
   const l = [...m.values()].sort((a, b) => b.i + b.o - a.i - a.o), out = [], arrows = x => (x.o > x.i ? '↑ ' : '↓ ') + rate(Math.max(x.i, x.o)), feeds = feeding(p);
   for (const o of l.slice(0, 20)) {
     const s = [...o.s.values()].sort((a, b) => b.i + b.o - a.i - a.o), open = p.open.has(o.k), r = el('button', 'row netrow' + (picked(p, 'app', o.k) ? ' picked' : ''));
@@ -207,6 +208,7 @@ function onTick(t) {
   $('#cost').title = own && all - own > 1 ? `The recorder uses ${mb(own)}. This window uses ${mb(all - own)}, which you get back by closing it. Recording carries on.` : 'The recorder and this window. Closing the window gives its memory back, and recording carries on.';
   if (S.page === 'tuning') tuneLive(t);
   if (S.page !== 'board') return headline();
+  if (CALM.mode && S.live && Date.now() - CALM.at > (S.span > 2400 ? 15e3 : 1900)) calmApps();
   if (S.live) { load(); for (const p of on('programs')) programs(p); netList(); }
 }
 const ON = {

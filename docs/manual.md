@@ -31,9 +31,22 @@ Before it switches, LookyLook checks that the file was signed with the maker's k
 | Click a column name | Sort by it. Click again to turn it round. The arrow on the left goes back to the usual order |
 | Click an orange marker | See what caused that lag |
 | Click a program | What it is, why it runs, whether you need it, and what stands out |
+| Hold Ctrl | See everything as a lagging average |
+| Hold Alt | See everything as a percentile |
 | Press ? | The full list of mouse and keyboard actions |
 
 The same recording can be seen four ways: **Timeline** (every reading on one clock), **By program** (each program's six resources over time), **Who uses what** (programs flowing into the resources they draw on) and **Dial** (the whole PC at a glance, with its usual range and the last hour around it).
+
+## Averages and percentiles
+
+A single second jumps about. Hold a key and the whole Board shows something steadier: the timeline, the programs, the network and your own panels. Let go and it's back to normal. A label at the bottom says which view you're in.
+
+- **Ctrl, the lagging average.** Every value becomes the average of the 30 seconds before it. If you've rewound, it's the 30 seconds before that moment.
+- **Alt, the percentile.** Every value becomes the level it was at or better for 95% of the stretch shown, drawn as one line across. Bad seconds don't hide in it the way they do in an average. For frame rate and clock speed the low end is the bad one, so there it's the level they stayed above. A lost ping counts as worse than any slow one.
+
+Both numbers can be changed under Settings, Mouse and keyboard: 10 seconds to 10 minutes, and p50, p95, p99 or your own. Over stretches longer than two hours the lines and the percentile go by minutes instead of seconds. A minute counts with its average for load, and with its worst second for ping and temperature.
+
+The keys do nothing extra when you use them together with something else, like Ctrl C or Alt Tab.
 
 ## Arranging the board
 

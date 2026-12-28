@@ -238,6 +238,8 @@ button.row:hover,.tr:hover{background:var(--raise)}
 @keyframes grow{from{transform:scale(.3)}to{transform:scale(1)}}
 #card b{display:block;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}
 #card small{display:block;color:var(--ink2);margin-top:4px;font-size:12px;overflow-wrap:anywhere}
+#calm{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:12px;align-items:baseline;background:var(--fill);color:var(--onfill);padding:11px 22px;border-radius:var(--pill);box-shadow:0 12px 34px rgba(0,0,0,.28);z-index:59;font-size:13px;white-space:nowrap;pointer-events:none}
+#calm[hidden]{display:none}#calm b{font-size:15px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:12px 24px;border-radius:var(--pill);box-shadow:0 12px 34px rgba(0,0,0,.28);z-index:60;font-weight:700;max-width:80vw}
 
 #page{flex:1;min-height:0;overflow:auto;padding:6px 20px 30px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
@@ -720,3 +722,5 @@ b .mine{margin-left:10px}
 .xadd div{flex:1}
 .xadd .solid{flex:none}
 @media (max-width:760px){.xt{grid-template-columns:18px minmax(0,1fr) 90px 14px}.xt>:nth-child(3){display:none}.xt.hd>:nth-child(3){display:none}.xto,.xadd{flex-wrap:wrap}.xopen{padding-left:22px}}
+
+.pctl{display:flex;align-items:center;gap:8px}

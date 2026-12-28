@@ -3,7 +3,7 @@
 const impact = a => (a.c || 0) * 1.6 + (a.g || 0) * .8 + (a.e || 0) * .25 + Math.min(40, RES.d.of(a) / 5e6) + Math.min(30, RES.n.of(a) / 5e5) + (a.m || 0) / 700;
 const COLS = [{ k: 'name', t: 'Program', kind: 'text', of: a => a.k === '#win' ? 'The small parts' : app(a.k).name }, ...RK.map(k => ({ k, t: RES[k].short || RES[k].name, kind: 'num', of: RES[k].of, sw: k, cls: 'r' }))];
 function side() { if (S.page !== 'board') return; if (S.open) casePanel(); else closeCase(); for (const p of on('programs')) programs(p, true); }
-const whenText = () => S.open && S.pinTick ? 'at ' + clock(S.pinTick.t) : S.sel ? 'average, ' + clock(S.sel[0]) + ' to ' + clock(S.sel[1]) : S.pin != null ? 'at ' + clock(S.pin) : 'right now';
+const whenText = () => CALM.mode ? calmWhen() : S.open && S.pinTick ? 'at ' + clock(S.pinTick.t) : S.sel ? 'average, ' + clock(S.sel[0]) + ' to ' + clock(S.sel[1]) : S.pin != null ? 'at ' + clock(S.pin) : 'right now';
 
 // Programs in the groups people think in: mine, the helpers, and Windows.
 const GROUPS = ['Your programs', 'Helpers in the background', 'Windows itself'];
@@ -30,7 +30,7 @@ function programs(p, fresh) {
     ptab.body.onpointerenter = () => ptab.hold = true; ptab.body.onpointerleave = () => ptab.hold = false;
     add(ptab, ptab.know, ptab.th, ptab.body); box.replaceChildren(h, ptab); p.chip = h.insertBefore(el('span', 'from'), w); chipOf(p); p.orderAt = 0;
   }
-  const t = (S.pin != null || S.sel) ? S.pinTick : S.last, live = S.pin == null && !S.sel;
+  const t = calmMoment((S.pin != null || S.sel) ? S.pinTick : S.last), live = S.pin == null && !S.sel;
   ptab.w.textContent = whenText();
   if (!t) { ptab.body.replaceChildren(el('p', 'empty', S.pin != null ? 'Nothing was recorded at that moment.' : 'Waiting for the first readings.')); ptab.rows.clear(); ptab.know.replaceChildren(); return; }
   if (!ptab.rows.size) ptab.body.replaceChildren();
@@ -478,7 +478,13 @@ function settingsPage() {
     const d = el('small', '', 'Optional. Without one, Explain opens the Claude app. With one, answers appear in LookyLook and are billed to your API account. '); const g = el('a', 'lnk', 'Get a key'); g.href = 'https://platform.claude.com/settings/keys'; g.target = '_blank'; g.rel = 'noopener'; d.append(g); crow('API key', d, kf); }
   crow('Model', cl.key ? 'Used for answers inside LookyLook.' : 'Used once a key is set. The Claude app uses the one picked there.', pick('Model', (cl.models || []).map(m => [m.id, `${m.name}, ${m.note}`]), S.set.model, v => save({ model: v }).then(() => toast('Saved')).catch(e => toast(e.message))));
   crow('What Claude gets', 'The readings, programs and log entries for the stretch you pick, with what came just before and what is usual. User names and addresses are always left out, websites too unless you tick them. You can read it before it goes.', el('span')); if (tab === 'claude') w.append(cb);
-  const mk = el('div', 'box'); add(mk, add(el('div', 'helpcols inpage'), ...keyList()), el('p', 'fine', 'On an MX Master, the gesture button and the haptic panel send nothing by themselves. In Logi Options+ you can give them any of these keys.')); if (tab === 'keys') w.append(mk);
+  const mk = el('div', 'box'); add(mk, add(el('div', 'helpcols inpage'), ...keyList()), el('p', 'fine', 'On an MX Master, the gesture button and the haptic panel send nothing by themselves. In Logi Options+ you can give them any of these keys.')); if (tab === 'keys') {
+    b = el('div', 'box'); b.append(el('h2', '', 'Hold a key, see it differently'));
+    row('Hold Ctrl for the average of the last', 'Every value on the Board becomes the average of the seconds before it. Short spikes flatten and the trend shows.', pick('Length of the average', [...new Set([10, 30, 60, 120, 300, 600, calmSec()])].sort((a, c) => a - c).map(s => [s, s === 60 ? '1 minute' : howFar(s)]), calmSec(), v => save({ avg: +v }).then(() => toast('Saved')).catch(e => toast(e.message))));
+    const own = field('Your own percentile, 1 to 99.9', calmPct(), (v, h) => { const n = Number(v.replace(',', '.').replace(/[p%\s]/gi, '')); if (!(n >= 1 && n <= 99.9)) { toast('Pick a number from 1 to 99.9'); h.value = calmPct(); return; } save({ pct: Math.round(n * 10) / 10 }).then(() => { toast('Saved'); settingsPage(); }).catch(e => { toast(e.message); h.value = calmPct(); }); }, '58px');
+    row('Hold Alt for the percentile', 'p95 is the level it was at or better for 95% of the stretch shown. For frame rate and clock speed better means higher, for the rest it means lower.', add(el('span', 'pctl'), seg([50, 95, 99].map(n => [n, 'p' + n]), calmPct(), v => save({ pct: +v }).then(() => { toast('Saved'); settingsPage(); }).catch(e => toast(e.message)), 'Percentile'), own));
+    w.append(b, mk);
+  }
   if (S.toClaude) { S.toClaude = false; requestAnimationFrame(() => { const i = cb.querySelector('input'); i && i.focus(); }); }
   const hd = el('div', 'bar inbox'), cp = btn('ghost', 'Copy report', async () => { const r = await (await fetch('/api/report')).text(); try { await navigator.clipboard.writeText(r); toast('Report copied. It names no programs or websites.'); } catch { toast('Copying was blocked by the browser'); } }); add(hd, el('h2', '', 'Where the data comes from'), cp); s.append(hd); if (tab === 'data') w.append(s);
   const lb = el('div', 'box'), ll = btn('ghost', 'Show licences', async () => { ll.disabled = true; try { const l = await api('/api/licences'); ll.remove(); for (const x of l) lb.append(add(el('details', 'lic'), add(el('summary', '', x.name + ' '), el('small', '', x.what)), el('pre', 'sel', x.text))); } catch (e) { toast(e.message); ll.disabled = false; } });

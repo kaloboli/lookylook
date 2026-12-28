@@ -32,6 +32,8 @@ type Settings struct {
 	Price    float64 `json:"price"` // per kWh, 0 when not set
 	Money    string  `json:"money"`
 	Model    string  `json:"model"`   // which Claude answers inside LookyLook
+	Avg      int     `json:"avg"`     // seconds the average looks back while Ctrl is held
+	Pct      float64 `json:"pct"`     // the percentile shown while Alt is held
 	Updates  string  `json:"updates"` // look for new versions: "on", "off", or "" when not asked yet
 }
 
@@ -130,7 +132,7 @@ func New(dir string, demo bool) (*Hub, error) {
 	os.MkdirAll(filepath.Join(dir, "inc"), 0o755)
 	h := &Hub{store: st, det: detect.New(), fl: flags.NewFlagger(), ev: events.NewEventLog(), apps: map[string]*model.AppInfo{},
 		sources: map[string]*model.SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
-		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Money: "€"}}
+		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Avg: 30, Pct: 95, Money: "€"}}
 	st.LoadJSON("settings.json", &h.set)
 	h.set.Model = ModelOf(h.set.Model).ID
 	if h.set.Cap < 200 {

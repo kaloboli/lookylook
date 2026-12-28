@@ -69,12 +69,13 @@ function drawReading(p, fetch) {
   p.name.textContent = who && !got ? l.name + ', ' + app(who).name : l.name; if (l.res && p.swk !== l.res) { p.swk = l.res; p.name.parentNode.querySelectorAll('.swatch').forEach(x => x.remove()); p.name.before(swatch(l.res)); } p.el.style.setProperty('--c', `var(${col})`);
   if (who) {
     const key = [who, l.res, fixedView(p, [v0, v1])].join(); if (fetch) pull1(p, key, `/api/program?id=${who}&from=${Math.round(v0)}&to=${Math.round(v1)}&n=300`, gapFor(span));
-    const d = p.dkey && p.dkey.startsWith(who + ',') && p.data; pts = d ? d.s[l.res].map((v, i) => ({ t: d.grid.from + i * d.grid.step, v: d.grid.ok[i] ? v : null })).filter(x => x.v != null) : [];
+    const d = p.dkey && p.dkey.startsWith(who + ',') && p.data; pts = d ? calmRow(d.s[l.res], d.grid.step, d.grid.ok).map((v, i) => ({ t: d.grid.from + i * d.grid.step, v: d.grid.ok[i] ? v : null })).filter(x => x.v != null) : [];
     lane = { max: { c: 10, g: 10, p: 20, d: 1e6, n: 1e5, m: 200 }[l.res], fmt: r.fmt, a: x => x.v, v: x => r.fmt(x.v), s: () => { const t = r.of((S.last && S.last.a || []).find(a => a.k === who) || {}); return t || !d || d.ran ? app(who).name : app(who).name + ' wasn’t running'; } };
   } else pts = wholePC(p, v0, v1, fetch);
-  const m = markNow(p), at = m != null ? closest(pts, m) : who ? pts[pts.length - 1] : S.live ? S.last : pts[pts.length - 1]; p.big.textContent = at ? lane.v(at) : ''; p.warm.textContent = who ? '' : warmth(l, at); sayLane(lane, p.sub, at);
+  const calm = who ? null : calmFor(v0, v1), m = markNow(p); if (calm && calm.pts) pts = calm.pts;
+  const at = calm && calmAt(calm, m) || (m != null ? closest(pts, m) : who ? pts[pts.length - 1] : S.live ? S.last : pts[pts.length - 1]); p.big.textContent = at ? lane.v(at) : ''; p.warm.textContent = who ? '' : warmth(l, at); sayLane(lane, p.sub, at);
   const f = fit(p.cv); if (!f) return; const { g, w } = f, h = f.h - AX, step = pts.length > 1 ? median(pts.slice(-200).map((q, i, a) => i ? q.t - a[i - 1].t : 1000)) : 1000, x = t => (t - v0) / (v1 - v0) * w, near = pts.filter(q => q.t >= v0 - step * 2 && q.t <= v1 + step);
-  lagBands(g, v0, v1, w, 0, h, i => i.causes[0] && (HOT[i.causes[0].lane] === p.set.lane || i.causes[0].lane === 'ping' && lane.over) ? .36 : .13); const top = laneLines(g, lane, near, x, step, 8, h - 2, css(col), w * step / (v1 - v0)); scaleText(g, top, w, 0); chartEnds(g, p, w, h, v0, v1);
+  lagBands(g, v0, v1, w, 0, h, i => i.causes[0] && (HOT[i.causes[0].lane] === p.set.lane || i.causes[0].lane === 'ping' && lane.over) ? .36 : .13); const top = laneLines(g, lane, near, x, step, 8, h - 2, css(col), w * step / (v1 - v0), calm && calm.level, w); scaleText(g, top, w, 0); chartEnds(g, p, w, h, v0, v1);
 }
 
 // ---------- one program: everything it uses, on one clock ----------
@@ -93,9 +94,9 @@ function drawActivity(p, fetch) {
   if (!d) { g.fillStyle = css('--ink3'); g.textBaseline = 'top'; g.fillText('Reading the recording', 4, 8); return; }
   const m = markNow(p), at = m != null ? Math.floor((m - gr.from) / gr.step) : -1, live = m == null && S.live && (S.last && S.last.a || []).find(a => a.k === who); lagBands(g, v0, v1, w, 0, h, i => blamed(i, who) ? .3 : .1);
   RK.forEach((k, i) => {
-    const y = i * rh, s = d.s[k], mx = niceMax(Math.max({ c: 5, g: 5, p: 10, d: 1e5, n: 1e4, m: 100 }[k], ...s)), col = css(RES[k].col), pts = s.map((v, j) => ({ t: gr.from + j * gr.step, v: gr.ok[j] ? v : null })).filter(q => q.v != null); if (i) { g.fillStyle = css('--line'); g.fillRect(0, Math.round(y), w, 1); }
+    const y = i * rh, s = calmRow(d.s[k], gr.step, gr.ok), mx = niceMax(Math.max({ c: 5, g: 5, p: 10, d: 1e5, n: 1e4, m: 100 }[k], ...s)), col = css(RES[k].col), pts = s.map((v, j) => ({ t: gr.from + j * gr.step, v: gr.ok[j] ? v : null })).filter(q => q.v != null); if (i) { g.fillStyle = css('--line'); g.fillRect(0, Math.round(y), w, 1); }
     laneLines(g, { fix: mx, a: q => q.v }, pts, x, gr.step, y + 7, y + rh - 3, col); scaleText(g, RES[k].fmt(mx), w, y);
-    let last = s.length - 1; while (last > 0 && !gr.ok[last]) last--; const v = m != null ? s[at] : live ? RES[k].of(live) : S.live ? 0 : s[last]; p.vals[k].textContent = v == null ? '–' : RES[k].fmt(v);
+    let last = s.length - 1; while (last > 0 && !gr.ok[last]) last--; const v = m != null ? s[at] : live && !CALM.mode ? RES[k].of(live) : S.live && !CALM.mode ? 0 : s[last]; p.vals[k].textContent = v == null ? '–' : RES[k].fmt(v);
   });
   chartEnds(g, p, w, h, v0, v1);
 }
@@ -103,7 +104,7 @@ function drawActivity(p, fetch) {
 // ---------- temperatures ----------
 // One row each. What gives no reading says what it would take.
 function drawHeat(p, fetch) {
-  const [v0, v1] = p.view = viewOf(p), pts = wholePC(p, v0, v1, fetch), got = given(p), m = markNow(p), at = m != null ? closest(pts, m) : S.live && !(got && got.time) ? S.last : pts[pts.length - 1], seen = pts.filter(q => q.t >= v0 && q.t <= v1);
+  const [v0, v1] = p.view = viewOf(p), pts = wholePC(p, v0, v1, fetch), got = given(p), m = markNow(p), at = calmAt(calmFor(v0, v1), m) || (m != null ? closest(pts, m) : S.live && !(got && got.time) ? S.last : pts[pts.length - 1]), seen = pts.filter(q => q.t >= v0 && q.t <= v1);
   const drives = [...new Set([at, ...seen].flatMap(t => t && t.kt || []).map(d => d.n))].sort(), past = m != null || !S.live || got && got.time; p.when.textContent = at && past ? clock(at.t, false) : '';
   const row = (k, art, name, of, none) => {
     const v = at && of(at), top = Math.max(0, ...seen.map(t => of(t) || 0)), r = el('div', 'row heatrow'); r.tabIndex = 0; r.style.setProperty('--c', `var(${RES[k].col})`);

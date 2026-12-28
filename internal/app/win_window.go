@@ -336,6 +336,10 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		r := *(*[4]int32)(win.Ptr(lp))
 		pSetWinPos.Call(h, 0, uintptr(r[0]), uintptr(r[1]), uintptr(r[2]-r[0]), uintptr(r[3]-r[1]), 0x14)
 		return 0
+	case 0x112: // Alt by itself would move the keys to a menu this window doesn't have
+		if wp&0xFFF0 == 0xF100 && lp == 0 {
+			return 0
+		}
 	case 0x10: // close
 		w.remember()
 		if w.ctl != 0 {

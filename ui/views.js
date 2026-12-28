@@ -11,7 +11,7 @@ const LANES = {
   frames: { name: 'Frames', max: 40, fmt: ms, a: t => t.fp ? t.fx : null, b: t => t.fp ? t.fm : null, an: 'slowest frame', bn: 'typical frame', v: t => t.fp ? Math.round(t.fp) + ' fps' : 'No game', s: t => t.fp ? 'worst ' + ms(t.fx) : 'waits for a game in front' },
   cpu: { name: 'Processor', res: 'c', warm: t => t.ct, fix: 100, fmt: pct, a: t => t.c, b: t => t.cm, an: 'all cores', bn: 'busiest core', v: t => pct(t.c), s: t => 'busiest core ' + pct(t.cm) },
   gpu: { name: 'Graphics card', res: 'g', warm: t => t.gt, fix: 100, fmt: pct, a: t => t.g, b: t => t.vt ? t.v / t.vt * 100 : null, an: 'load', bn: 'its memory', v: t => pct(t.g), s: t => t.vt ? 'its memory ' + (t.v / 1024).toFixed(1) + ' of ' + Math.round(t.vt / 1024) + ' GB' : '' },
-  power: { name: 'Power', res: 'p', max: 100, fmt: watt, a: t => (t.gw || 0) + (t.cw || 0) || null, b: t => t.cw && t.gw ? t.cw : null, an: 'processor and graphics card', bn: 'processor alone', v: t => (t.gw || t.cw) ? watt((t.gw || 0) + (t.cw || 0)) : 'No reading', s: t => t.cw && t.gw ? 'processor ' + cpuW(t) : t.gw ? 'graphics card only' : t.cw ? 'processor only' : '' },
+  power: { name: 'Power', res: 'p', max: 100, fmt: watt, a: t => t.pw || (t.gw || 0) + (t.cw || 0) || null, b: t => t.cw && t.gw ? t.cw : null, an: 'processor and graphics card', bn: 'processor alone', v: t => (t.gw || t.cw) ? watt(t.pw || (t.gw || 0) + (t.cw || 0)) : 'No reading', s: t => t.cw && t.gw ? 'processor ' + cpuW(t) : t.gw ? 'graphics card only' : t.cw ? 'processor only' : '' },
   cpuw: { name: 'Processor power', res: 'p', max: 60, fmt: watt, a: t => t.cw || null, an: 'watts it draws', v: t => t.cw ? cpuW(t) : '–', s: t => t.ce ? 'estimated from load' : t.cw ? 'measured' : 'no reading' },
   gpuw: { name: 'Graphics power', res: 'p', max: 100, fmt: watt, a: t => t.gw || null, an: 'watts it draws', v: t => t.gw ? watt(t.gw) : '–', s: t => t.gw ? 'measured' : 'no reading' },
   mem: { name: 'Memory', res: 'm', fix: 100, fmt: pct, a: t => t.mt ? t.m / t.mt * 100 : 0, b: t => t.cl ? t.cc / t.cl * 100 : null, an: 'in use', bn: 'promised', v: t => mb(t.m), s: t => 'of ' + Math.round((t.mt || 0) / 1024) + ' GB, promised ' + mb(t.cc) },
@@ -80,8 +80,8 @@ const T = x => S.view[0] + x / W * (S.view[1] - S.view[0]);
 function draw() {
   const f = fit(cv); if (!f) return; const g = f.g; W = f.w; H = f.h;
   const C = { line: css('--line'), own: css('--r-x'), ink2: css('--ink2'), ink3: css('--ink3'), lag: css('--lag'), panel: css('--halo') };
-  const [v0, v1] = S.view, step = S.pts.length > 1 ? median(S.pts.slice(-200).map((p, i, a) => i ? p.t - a[i - 1].t : 1000)) : 1000;
-  const pts = S.pts.filter(p => p.t >= v0 - step * 2 && p.t <= v1 + step), hot = S.open && S.inc.get(S.open);
+  const [v0, v1] = S.view, step = S.pts.length > 1 ? median(S.pts.slice(-200).map((p, i, a) => i ? p.t - a[i - 1].t : 1000)) : 1000, calm = calmFor(v0, v1);
+  const pts = (calm && calm.pts || S.pts).filter(p => p.t >= v0 - step * 2 && p.t <= v1 + step), hot = S.open && S.inc.get(S.open);
   const wide = 4.6, unit = (H - AX) / shown.reduce((s, k) => s + (k === S.lens ? wide : 1), 0);
   let y = 0; spots = [];
   for (const k of shown) { const h = unit * (k === S.lens ? wide : 1); spots.push({ k, y, h }); y += h; }
@@ -91,14 +91,15 @@ function draw() {
     lagBands(g, v0, v1, W, y, y + h, i => i.causes[0] && hotLane(i.causes[0].lane, k) ? (hot && hot.id !== i.id ? .12 : .42) : 0);
     g.fillStyle = C.line; g.fillRect(0, Math.round(y), W, 1);
     if (k === S.lens) { stack(g, l, y, h, C); continue; }
-    scaleText(g, laneLines(g, l, pts, X, step, top, bot, col, W * step / (v1 - v0)), W, y);
+    scaleText(g, laneLines(g, l, pts, X, step, top, bot, col, W * step / (v1 - v0), calm && calm.level, W), W, y);
   }
   g.fillStyle = C.line; g.fillRect(0, H - AX, W, 1);
   timeAxis(g, v0, v1, W, H - AX / 2 + 1);
   marks();
 }
 // The line, the pale line and the lost checks of one reading. It gives back the top of its scale.
-function laneLines(g, l, pts, x, step, top, bot, col, wide) {
+function laneLines(g, l, pts, x, step, top, bot, col, wide, level, w) { // level draws one height across, with the line itself faint behind it
+  const dim = level ? .28 : 1;
   let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
   const Y = v => bot - Math.min(1, v / mx) * (bot - top);
   const lostAt = f => { g.fillStyle = css('--lag'); for (const p of pts) if (f(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }; let mo;
@@ -108,8 +109,8 @@ function laneLines(g, l, pts, x, step, top, bot, col, wide) {
     for (const r of runs) {
       g.beginPath(); for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[0], r[1]);
       if (r.length === 2) g.lineTo(r[0] + 1.5, r[1]);
-      g.strokeStyle = c; g.lineWidth = area ? 2.2 : thick; g.lineJoin = g.lineCap = 'round'; g.globalAlpha = area || thick > 1.3 ? 1 : .75; g.stroke();
-      if (area) { g.lineTo(r[r.length - 2], bot); g.lineTo(r[0], bot); g.closePath(); g.globalAlpha = 1; g.fillStyle = fade(g, c, top, bot, .46, .04); g.fill(); } g.globalAlpha = 1;
+      g.strokeStyle = c; g.lineWidth = area ? 2.2 : thick; g.lineJoin = g.lineCap = 'round'; g.globalAlpha = (area || thick > 1.3 ? 1 : .75) * dim; g.stroke();
+      if (area) { g.lineTo(r[r.length - 2], bot); g.lineTo(r[0], bot); g.closePath(); g.globalAlpha = dim; g.fillStyle = fade(g, c, top, bot, .46, .04); g.fill(); } g.globalAlpha = 1;
     }
   };
   if (l.each) for (const k in l.each) line(l.each[k], css(RES[k].col), false, 2);
@@ -117,13 +118,15 @@ function laneLines(g, l, pts, x, step, top, bot, col, wide) {
   if (l.a) line(l.a, col, true);
   if (l.over) { const o = l.over; mo = niceMax(Math.max(o.max, ...pts.map(p => o.a(p) || 0))); if (o.lost) lostAt(o.lost); line(p => { const v = o.a(p); return v == null ? null : v / mo * mx; }, css('--ink'), false, 1.6); }
   if (l.lost) lostAt(l.lost);
+  const across = (v, c, m, t) => { if (v == null) return; const h = bot - Math.min(1, v / m) * (bot - top); g.fillStyle = c; g.globalAlpha = 1; g.fillRect(0, h - t / 2, w, t); };
+  if (level) { if (l.each) for (const k in l.each) across(l.each[k](level), css(RES[k].col), mx, 2.4); else across(l.a(level), col, mx, 2.6); if (l.over) across(l.over.a(level), css('--ink'), mo, 1.8); }
   return l.fmt(mx) + (l.over ? ', ' + l.over.fmt(mo) : '');
 }
 function scaleText(g, s, w, y) { const n = g.measureText(s).width; g.globalAlpha = .78; g.fillStyle = css('--halo'); g.fillRect(w - n - 6, y + 2, n + 6, 14); g.globalAlpha = 1; g.fillStyle = css('--ink3'); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(s, w - 2, y + 4); }
 // one lane opened up: the same reading, split by program
 function stackParts() {
   if (!S.who) return null; const w = S.who, r = RES[LANES[S.lens].res], gr = w.grid;
-  let list = w.apps.map(a => ({ k: a.k, s: a.s, tot: a.tot }));
+  let list = w.apps.map(a => ({ k: a.k, s: calmRow(a.s, gr.step), tot: a.tot }));
   const parts = list.slice(0, 5), rest = new Array(gr.n).fill(0);
   for (const a of list.slice(5)) for (let i = 0; i < gr.n; i++) rest[i] += a.s[i];
   if (list.length > 5) parts.push({ k: null, s: rest, name: (list.length - 5) + ' others' });
@@ -155,7 +158,8 @@ function sayLane(l, e, t) {
 }
 function labels() {
   const i = S.open && S.inc.get(S.open);
-  const t = S.hover != null ? nearest(S.hover) : i ? nearest((i.t0 + i.t1) / 2) : S.pin != null ? (S.pinTick || nearest(S.pin)) : S.last;
+  let t = S.hover != null ? nearest(S.hover) : i ? nearest((i.t0 + i.t1) / 2) : S.pin != null ? (S.pinTick || nearest(S.pin)) : S.last;
+  if (CALM.mode) { const c = calmHere(S.hover ?? (i ? (i.t0 + i.t1) / 2 : S.pin), S.hover != null); if (c) t = c; }
   const lane = i && i.causes[0] && i.causes[0].lane;
   for (const k of shown) {
     const l = LANES[k]; if (!l.e) continue;
@@ -271,7 +275,7 @@ function drawScore() {
   apps.forEach((a, n) => {
     const y = n * rh; g.fillStyle = css('--line'); g.fillRect(0, Math.round(y), w, 1);
     on.forEach((r, i) => {
-      const yy = y + 5 + i * th, s = a.s[r], col = css(RES[r].col); g.fillStyle = col; g.globalAlpha = .22; g.fillRect(0, yy + th - 1.5, w, .7);
+      const yy = y + 5 + i * th, s = a.s[r] && calmRow(a.s[r], grid.step), col = css(RES[r].col); g.fillStyle = col; g.globalAlpha = .22; g.fillRect(0, yy + th - 1.5, w, .7);
       if (!s) { g.globalAlpha = 1; return; }
       for (let j = 0; j < grid.n; j++) { const q = s[j] / top[r]; if (q < .004) continue; const m = Math.pow(q, .45), hh = Math.max(1.2, m * (th - 1.5)); g.globalAlpha = .55 + .45 * m; g.fillRect(x(grid.from + j * grid.step), yy + th - 1 - hh, cw, hh); }
       g.globalAlpha = 1;
@@ -288,7 +292,8 @@ function drawScore() {
 // ---------- flow: programs on the left, what they draw on to the right ----------
 const NS = 'http://www.w3.org/2000/svg';
 function buildFlow() { const s = document.createElementNS(NS, 'svg'); s.id = 'flow'; $('#alt').append(s); }
-function moment() { return (S.pin != null || S.sel) ? S.pinTick : S.open && S.pinTick ? S.pinTick : S.last; }
+const moment = () => calmMoment(second());
+function second() { return (S.pin != null || S.sel) ? S.pinTick : S.open && S.pinTick ? S.pinTick : S.last; }
 function drawFlow() {
   const s = $('#flow'), t = moment(); if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W) return;
   const mk = (n, a, txt) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
