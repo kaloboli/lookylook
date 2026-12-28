@@ -1,9 +1,8 @@
 'use strict';
-// ---------- themes: twenty sets of colours, shapes and type (themes.css), each dark and light, and the glass one's optics ----------
-const LOOKS = [['slate', 'Midnight', 'Deep blue, electric charts'], ['glass', 'Liquid glass', 'Bends what’s behind it'], ['windows', 'Windows 11', 'Fits in with the rest'], ['graphite', 'Graphite', 'Quiet greys, loud charts'], ['oled', 'OLED', 'Pure black, or pure white'],
-  ['ocean', 'Ocean', 'Deep water, shallow water'], ['fjord', 'Fjord', 'Ice, moss and northern light'], ['mint', 'Mint', 'Fresh and cool'], ['forest', 'Forest', 'Leaves, moss and bark'], ['royal', 'Emerald', 'Green velvet and gold'],
-  ['cobalt', 'Cobalt', 'Blue all the way through'], ['dusk', 'Dusk', 'Violet, at either end of the day'], ['neon', 'Neon', 'An arcade after midnight'], ['sakura', 'Sakura', 'Blossom pink'], ['sunset', 'Sunset', 'Pink, gold and purple'],
-  ['ember', 'Ember', 'Red light for a dark room'], ['espresso', 'Espresso', 'Dark roast, or with milk'], ['citrus', 'Citrus', 'Lime and lemon'], ['terminal', 'Terminal', 'Green on black, typed'], ['contrast', 'High contrast', 'The most readable']];
+// ---------- styles: six kinds, five presets each and one of your own (style.js, themes.css), dark and light, and the optics of glass ----------
+// Styles come in kinds (style.js), five presets each and one to make yourself. High contrast stands apart.
+const LOOKS = [...Object.entries(STYLE.PRESETS).flatMap(([kind, l]) => l.map(([id, name]) => [`${kind}-${id}`, name, kind])), ['contrast', 'High contrast', 'contrast']];
+const kindOf = v => v === 'contrast' ? v : v.replace(/^mine-/, '').split('-')[0], known = v => v.startsWith('mine-') ? kindOf(v) in STYLE.KINDS : LOOKS.some(l => l[0] === v);
 const MODES = [['system', 'Same as Windows'], ['dark', 'Dark'], ['light', 'Light']], root = document.documentElement, daylight = matchMedia('(prefers-color-scheme:light)');
 // Our own window has no title bar: the page draws its buttons, and tells the frame which colour to be.
 const host = window.chrome && chrome.webview, tell = s => { if (host) host.postMessage(s); }, frameTone = () => tell('tone ' + css('--page').slice(1) + ' ' + root.dataset.mode);
@@ -12,16 +11,26 @@ if (host) {
   f.firstChild.onpointerdown = e => { if (!e.button) tell('stretch'); };
   host.addEventListener('message', e => { const big = e.data === 'maximised'; root.classList.toggle('filled', big); const b = $('[data-do=maximise]'); b.title = big ? 'Restore' : 'Maximise'; b.setAttribute('aria-label', b.title); }); tell('hello');
 }
-const lookNow = () => { const v = root.dataset.theme; return LOOKS.some(l => l[0] === v) ? v : 'slate'; };
+const lookNow = () => { const v = root.dataset.theme; return known(v) ? v : FIRST; }, FIRST = 'mono-cobalt';
+// The one you make yourself: two hues and a strength for each kind, worked out here with the presets' own recipe.
+const mineOf = kind => ({ a: STYLE.PRESETS[kind][1][2], b: STYLE.PRESETS[kind][1][3], k: 1, ...(store('mine') || {})[kind] });
+function mineCss(only) {
+  let e = $('#mine'); if (!e) { e = document.createElement('style'); e.id = 'mine'; document.head.append(e); }
+  const now = root.dataset.theme, of = k => { const m = mineOf(k); return [true, false].map(d => STYLE.css('mine-' + k, k, m.a, m.b, m.k, d)).join(''); };
+  e.textContent = [...new Set([only, kindOf(now)])].filter(k => k in STYLE.KINDS).map(of).join('');
+  if (now.startsWith('mine-')) store('minecss', of(kindOf(now))); // early.js puts it back before anything is drawn
+}
 const modeNow = () => { const m = store('mode'); return MODES.some(x => x[0] === m) ? m : 'dark'; }, isDark = () => root.dataset.mode !== 'light';
 function theme(v, m) {
-  if (m) store('mode', m); m = modeNow(); root.dataset.theme = v; root.dataset.mode = m === 'system' ? (daylight.matches ? 'light' : 'dark') : m; store('theme', v); { const e = $('meta[name=theme-color]'); if (e) e.content = css('--page'); } frameTone(); optics();
-  if (!S.last) return; if (S.page === 'board') { paint(); drawDay(); side(); lagList(); lookList(); } else if (S.page === 'settings') { const y = $('#page').scrollTop; settingsPage(); $('#page').scrollTop = y; } else route(true);
+  if (v !== root.dataset.theme) S.kind = kindOf(v) in STYLE.KINDS ? kindOf(v) : S.kind || kindOf(root.dataset.theme); // the picker shows the kind of what's on
+  if (m) store('mode', m); m = modeNow(); root.dataset.theme = v; root.dataset.kind = kindOf(v); root.dataset.mode = m === 'system' ? (daylight.matches ? 'light' : 'dark') : m; store('theme', v); { const e = $('meta[name=theme-color]'); if (e) e.content = css('--page'); } frameTone(); optics();
+  if (!S.last) return; if (S.page === 'board') { paint(); drawDay(); side(); lagList(); lookList(); } else if (S.page === 'settings') { const y = $('#page').scrollTop, a = document.activeElement, at = a && (a.dataset.look ? `[data-look="${a.dataset.look}"]` : a.dataset.slide && `[data-slide=${a.dataset.slide}]`); settingsPage(); $('#page').scrollTop = y; const e = at && $(at); if (e) e.focus({ preventScroll: true }); } else route(true);
 }
 function setMode(m) { const was = modeNow(); if (m === was) return; theme(lookNow(), m); toast(m === 'system' ? `Same as Windows, ${isDark() ? 'dark' : 'light'} now` : MODES.find(x => x[0] === m)[1], () => theme(lookNow(), was)); }
 const flipMode = () => setMode(isDark() ? 'light' : 'dark');
 daylight.addEventListener('change', () => { if (modeNow() === 'system') theme(lookNow()); });
-function nextLook(d) { const i = LOOKS.findIndex(l => l[0] === lookNow()), was = lookNow(), n = LOOKS[(i + d + LOOKS.length) % LOOKS.length]; theme(n[0]); toast(n[1], () => theme(was)); }
+function nextLook(d) { const was = lookNow(), own = was.startsWith('mine-'), i = own ? LOOKS.findLastIndex(l => l[2] === kindOf(was)) + (d < 0) : LOOKS.findIndex(l => l[0] === was), n = LOOKS[(i + d + LOOKS.length) % LOOKS.length]; // your own comes after its kind's five
+  theme(n[0]); toast(n[1], () => theme(was)); }
 
 // ---------- the typeface ----------
 // Typefaces differ in how wide and tall they draw at the same size. Each one is
@@ -48,7 +57,7 @@ function radios(cls, name, list, now, tile, pick) {
   g.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const i = Math.max(0, list.findIndex(l => l[0] === now)), n = list[(i + d + list.length) % list.length][0]; pick(n); const t = $(`.${cls} [data-pick="${n}"]`); t && t.focus({ preventScroll: true }); };
   return g;
 }
-function fontTile([k, name]) { const b = btn('fttile', ''), s = el('span', 'ftp', 'Lag 86%'); if (k) { const f = fontFit(k); s.style.cssText = `--font:${f.css};--fsa:${f.fsa}`; } else { s.dataset.theme = lookNow(); s.dataset.mode = root.dataset.mode; } add(b, s, el('b', '', name)); return b; }
+function fontTile([k, name]) { const b = btn('fttile', ''), s = el('span', 'ftp', 'Lag 86%'); if (k) { const f = fontFit(k); s.style.cssText = `--font:${f.css};--fsa:${f.fsa}`; } else { s.dataset.theme = lookNow(); s.dataset.kind = kindOf(lookNow()); s.dataset.mode = root.dataset.mode; } add(b, s, el('b', '', name)); return b; }
 function iconTile([k, name, note]) { const b = btn('ictile', ''), s = el('span', 'icp'); s.dataset.icons = k; for (const t of ['gpu', 'mem', 'router', 'printer']) s.append(thing(t)); add(b, s, el('b', '', name), el('small', '', note)); return b; }
 function amountTile([k, name, note]) {
   const b = btn('amtile', ''), s = el('span', 'amp'); s.dataset.amounts = k; for (const [c, g, p] of [[.76, .31, .39], [.12, .06, .22], [0, 0, 0]]) s.append(amount(c ? Math.round(c * 100) + '%' : '0.1%', c, 'c'), amount(g ? Math.round(g * 100) + '%' : '–', g, 'g'), amount(p ? Math.round(p * 200) + ' W' : '0.1 W', p, 'p'));
@@ -56,23 +65,30 @@ function amountTile([k, name, note]) {
 }
 
 // A small board drawn with the look's own names, so the picture can't lie.
-function lookTile(k, name, note) {
-  const b = el('button', 'lktile'), p = el('span', 'lkp'), on = k === lookNow(), P = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); p.dataset.theme = k; p.dataset.mode = root.dataset.mode; if (fontNow()) p.style.setProperty('--font', store('font').css); b.dataset.look = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+function lookTile(k, name) {
+  const b = el('button', 'lktile'), p = el('span', 'lkp'), on = k === lookNow(), P = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); p.dataset.theme = k; p.dataset.kind = kindOf(k); p.dataset.mode = root.dataset.mode; if (fontNow()) p.style.setProperty('--font', store('font').css); b.dataset.look = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
   P.setAttribute('viewBox', '0 0 100 48'); P.setAttribute('preserveAspectRatio', 'none'); P.setAttribute('aria-hidden', 'true');
   const wave = (s, a, y) => Array.from({ length: 26 }, (_, i) => `${i ? 'L' : 'M'}${i * 4},${(y - a * (.5 + .5 * Math.sin(i * s + a) * Math.cos(i * .7 + s))).toFixed(1)}`).join('');
   const line = (d, c, w) => { const x = document.createElementNS(P.namespaceURI, 'path'); x.setAttribute('d', d); x.setAttribute('vector-effect', 'non-scaling-stroke'); x.style.cssText = `fill:none;stroke:var(${c});stroke-width:${w}px`; P.append(x); }, bar = document.createElementNS(P.namespaceURI, 'rect'); for (const [a, v] of [['x', 58], ['y', 0], ['width', 5], ['height', 48]]) bar.setAttribute(a, v); bar.style.cssText = 'fill:var(--lag);opacity:.4'; P.append(bar);
   for (const y of [16, 32]) line(`M0,${y}H100`, '--line', 1); line(wave(.9, 7, 13), '--r-c', 1.6); line(wave(1.7, 5, 28), '--r-g', 1.6); line(wave(2.3, 9, 46), '--r-n', 1.6);
   const l = el('span', 'lkl'), s = el('span', 'lks'); for (const [n, c] of [['22%', '--r-c'], ['86%', '--r-g'], ['8 KB/s', '--r-n']]) { const r = el('span'), i = el('i'); i.style.background = `var(${c})`; add(r, i, el('b', '', n)); l.append(r); } for (let i = 0; i < 4; i++) { const r = el('span'), q = el('i'), u = el('u'); q.style.width = [70, 48, 60, 38][i] + '%'; u.style.cssText = `width:${[26, 14, 9, 5][i]}px;background:var(${['--r-g', '--r-c', '--r-m', '--r-p'][i]})`; add(r, q, u); s.append(r); }
-  add(p, el('em', '', 'Smooth for 3 min'), add(el('span', 'lkm'), l, P), s); add(b, p, el('b', '', name), el('small', '', note)); b.onclick = () => { const was = lookNow(); if (was === k) return; theme(k); toast(name, () => theme(was)); }; return b;
+  add(p, el('em', '', 'Smooth for 3 min'), add(el('span', 'lkm'), l, P), s); add(b, p, el('b', '', name)); b.onclick = () => { const was = lookNow(); if (was === k) return; theme(k); toast(name, () => theme(was)); }; return b;
+}
+// Sliders that show what they do: the tile beside them, and the whole window, change as you drag.
+function diyTile(kind) {
+  mineCss(kind); const id = 'mine-' + kind, m = mineOf(kind), b = lookTile(id, 'Your own'), box = el('div', 'diy'), wheel = Array.from({ length: 25 }, (_, i) => STYLE.oklch(.72, .17, STYLE.atHue(i * 306 / 24))).join(',');
+  const slide = (name, key, max, track, now) => { const l = el('label', '', name), i = el('input'); i.type = 'range'; i.dataset.slide = key; i.min = 0; i.max = max; i.value = now; i.style.setProperty('--track', track); const show = () => i.style.setProperty('--knob', key === 'k' ? STYLE.oklch(.72, .17 * m.k, m.a) : STYLE.oklch(.72, .17, m[key])); show(); i.oninput = () => { m[key] = key === 'k' ? i.value / 100 : STYLE.atHue(+i.value); show(); store('mine', { ...(store('mine') || {}), [kind]: m }); cancelAnimationFrame(diyTile.q); diyTile.q = requestAnimationFrame(() => { mineCss(kind); if (lookNow() !== id) store('theme', id); root.dataset.theme = id; root.dataset.kind = kind; frameTone(); b.setAttribute('aria-checked', 'true'); }); }; i.onchange = () => theme(id); return add(l, i); };
+  add(box, slide(STYLE.KINDS[kind].two ? 'First colour' : 'Colour', 'a', 306, `linear-gradient(90deg,${wheel})`, STYLE.toPlace(m.a))); if (STYLE.KINDS[kind].two) box.append(slide('Second colour', 'b', 306, `linear-gradient(90deg,${wheel})`, STYLE.toPlace(m.b))); box.append(slide('Strength', 'k', 100, `linear-gradient(90deg,#8a8a8a,${STYLE.oklch(.72, .17, m.a)})`, m.k * 100));
+  const f = document.createDocumentFragment(); f.append(b, add(el('div', 'diyw'), box, el('small', '', 'Drag to make your own. There is no orange, because orange always means lag'))); return f;
 }
 function looksBox() {
-  const b = el('div', 'box looks'), g = el('div', 'lkgrid'); b.id = 'looks'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Theme'); for (const l of LOOKS) g.append(lookTile(...l));
-  g.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const i = LOOKS.findIndex(l => l[0] === lookNow()), n = LOOKS[(i + d + LOOKS.length) % LOOKS.length][0]; theme(n); const t = $(`[data-look=${n}]`); t && t.focus({ preventScroll: true }); };
+  const b = el('div', 'box looks'), g = el('div', 'lkgrid'); b.id = 'looks'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Theme'); const kind = S.kind || (kindOf(lookNow()) in STYLE.KINDS ? kindOf(lookNow()) : 'mono'), here = LOOKS.filter(l => l[2] === kind); for (const l of here) g.append(lookTile(...l)); g.append(diyTile(kind));
+  g.onkeydown = e => { if (e.target.tagName === 'INPUT') return; const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const i = here.findIndex(l => l[0] === lookNow()), n = here[(i + d + here.length) % here.length][0]; theme(n); const t = $(`[data-look=${n}]`); t && t.focus({ preventScroll: true }); };
   const have = S.fonts || [], fl = FONTS.filter(f => !f[0] || f[0] === 'B612' || have.includes(f[0])), now = fontNow(), sel = el('select', 'ftsel'), own = now && !fl.some(f => f[0] === now);
   sel.setAttribute('aria-label', 'Any other font on this PC'); sel.append(new Option(have.length ? 'Any other on this PC' : 'Reading the fonts on this PC', '')); for (const f of have) if (!fl.some(x => x[0] === f)) sel.append(new Option(f, f, false, f === now)); sel.classList.toggle('on', !!own); sel.onchange = () => { if (sel.value) font(sel.value); };
   if (!S.fonts) { S.fonts = []; api('/api/fonts').then(l => { S.fonts = l || []; if (S.page === 'settings') { const y = $('#page').scrollTop; settingsPage(); $('#page').scrollTop = y; } }).catch(() => { }); }
-  return add(b, add(el('div', 'lkh lkmode'), el('h2', '', 'Dark or light'), seg(MODES, modeNow(), setMode, 'Dark or light'), el('span', 'fine2', 'Every theme has both. D switches from anywhere')),
-    add(el('div', 'lkh'), el('h2', '', 'Theme'), el('span', 'fine2', `Shown in ${isDark() ? 'dark' : 'light'}. T tries the next one from anywhere`)), g,
+  return add(b, add(el('div', 'lkh lkmode'), el('h2', '', 'Dark or light'), seg(MODES, modeNow(), setMode, 'Dark or light'), el('span', 'fine2', 'Every style has both. D switches from anywhere')),
+    add(el('div', 'lkh'), el('h2', '', 'Style'), el('span', 'fine2', STYLE.KINDS[kind].note + '. T tries the next one from anywhere')), add(el('div', 'kinds'), seg([...Object.entries(STYLE.KINDS).map(([k, v]) => [k, v.name])], kind, k => { S.kind = k; theme(lookNow()); }, 'Kind of style'), radios('kindx', 'For reading', [['contrast', 'High contrast']], lookNow(), ([, n]) => btn('chip', n), theme)), g,
     add(el('div', 'lkh'), el('h2', '', 'Font'), el('span', 'fine2', 'Each is sized to fit, so nothing gets cut off'), sel), radios('ftgrid', 'Font', fl, now, fontTile, font),
     add(el('div', 'lkh'), el('h2', '', 'Icons')), radios('icgrid', 'Icons', ICONS, iconsNow(), iconTile, icons),
     add(el('div', 'lkh'), el('h2', '', 'Readings'), el('span', 'fine2', 'How a number shows how much it is, in every table')), radios('amgrid', 'Readings', AMOUNTS, amountsNow(), amountTile, amounts));
@@ -104,9 +120,10 @@ function lens(e) {
   e.style.backdropFilter = `url(#${id})`;
 }
 function optics() {
-  const on = lookNow() === 'glass' && !matchMedia('(prefers-reduced-transparency:reduce)').matches; if (watch) { watch.disconnect(); watch = null; } removeEventListener('pointermove', follow);
+  const on = kindOf(lookNow()) === 'glass' && !matchMedia('(prefers-reduced-transparency:reduce)').matches; if (watch) { watch.disconnect(); watch = null; } removeEventListener('pointermove', follow);
   for (const q of GLASS) { const e = $(q); e.style.backdropFilter = ''; e.lens = ''; } $('#optics').replaceChildren(); if (!on) return;
   watch = new ResizeObserver(l => { for (const x of l) lens(x.target); }); for (const q of GLASS) watch.observe($(q)); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) addEventListener('pointermove', follow, { passive: true });
 }
 // the rim catches the light nearest the pointer
 function follow(e) { if (glint) return; glint = setTimeout(() => { glint = 0; for (const x of $$('#strip,#side,.panel,.box,#top')) { x.style.setProperty('--mx', e.clientX + 'px'); x.style.setProperty('--my', e.clientY + 'px'); } }, 33); }
+mineCss(); root.dataset.kind = kindOf(root.dataset.theme);

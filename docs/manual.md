@@ -41,7 +41,11 @@ LookyLook has a window without a title bar: drag it by the menu row, pull the to
 
 ## Looks
 
-Twenty themes, in Settings, Looks, each shown as it will appear and each made for both dark and light. Dark or light is a choice of its own: always dark, always light, or whatever Windows is set to. Press D to switch between dark and light, T for the next theme and Shift and T for the one before. A theme changes everything at once: background, panels, buttons, and the colours of every chart, graph and reading. Within a theme, a resource has the same colour on every page. Orange always means lag, in every theme. The same page has the font (any on this PC, each sized so that nothing gets cut off), four styles of icons, and six ways for a number to show how much it is: bars, coloured squares, gauges, a heat map, rings or nothing at all. Liquid glass bends what is behind the header and menus, and turns still when Windows asks for less motion or transparency.
+Settings, Looks has six kinds of style: monochrome, two-tone, pastel, gradient, metal and glass. Each kind has five presets, shown as they will appear, and one you make yourself: drag the colour and strength sliders and the whole window follows. The text stays readable whatever you pick, because its shades are worked out from your colours. High contrast stands apart, for reading.
+
+![The board in six styles: monochrome, two-tone and pastel above, gradient, metal and glass below](styles.jpg)
+
+Every style is made for both dark and light, and that's a choice of its own: always dark, always light, or whatever Windows is set to. Press D to switch between dark and light, T for the next preset and Shift and T for the one before. A style changes everything at once: background, panels, buttons, and the colours of every chart, graph and reading. Within a style, a resource has the same colour on every page. Orange always means lag, so the sliders leave it out. The same page has the font (any on this PC, each sized so that nothing gets cut off), four styles of icons, and six ways for a number to show how much it is: bars, coloured squares, gauges, a heat map, rings or nothing at all. Liquid glass bends what is behind the header and menus, and turns still when Windows asks for less motion or transparency.
 
 ## Archiving
 

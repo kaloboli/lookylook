@@ -100,7 +100,7 @@ func TestCarryFromEdge(t *testing.T) {
 		b, _ := os.ReadFile(filepath.Join(dataIn(local), "window", "tone"))
 		tone = string(b)
 	}
-	if tone != "dae7ff light" { // Cobalt, light
+	if tone != "e5edfc light" { // Cobalt became the monochrome Cobalt preset, light
 		t.Errorf("the new window opened in %q", tone)
 	}
 }
