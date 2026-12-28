@@ -85,7 +85,7 @@ let toastT;
 function toast(t, undo) {
   const e = $('#toast'); e.replaceChildren(document.createTextNode(t));
   if (undo) { const b = btn('', 'Undo', () => { e.hidden = true; undo(); }); e.append(b); }
-  e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, undo ? 8000 : 4200);
+  e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, Math.max(undo ? 8000 : 4200, t.length * 65));
 }
 
 // ---------- pictures ----------

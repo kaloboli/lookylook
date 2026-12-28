@@ -5,10 +5,12 @@
 // Coloured lanes are resources being used. Plain lanes are how it feels.
 const cpuW = t => (t.ce ? '≈ ' : '') + watt(t.cw);
 const warmest = t => Math.max(0, ...(t.kt || []).map(d => d.c)); // the hottest drive
+const warmth = (l, t) => l.warm && t && l.warm(t) ? `(${Math.round(l.warm(t))}°)` : ''; // goes beside the name
+const NOCPU = 'Windows doesn’t give out the processor’s temperature. Leave Core Temp running, or AIDA64 with Shared Memory on, and it shows up here.';
 const LANES = {
   frames: { name: 'Frames', max: 40, fmt: ms, a: t => t.fp ? t.fx : null, b: t => t.fp ? t.fm : null, an: 'slowest frame', bn: 'typical frame', v: t => t.fp ? Math.round(t.fp) + ' fps' : 'No game', s: t => t.fp ? 'worst ' + ms(t.fx) : 'waits for a game in front' },
-  cpu: { name: 'Processor', res: 'c', fix: 100, fmt: pct, a: t => t.c, b: t => t.cm, an: 'all cores', bn: 'busiest core', v: t => pct(t.c), s: t => 'busiest core ' + pct(t.cm) },
-  gpu: { name: 'Graphics card', res: 'g', fix: 100, fmt: pct, a: t => t.g, b: t => t.vt ? t.v / t.vt * 100 : null, an: 'load', bn: 'its memory', v: t => pct(t.g), s: t => t.vt ? 'its memory ' + (t.v / 1024).toFixed(1) + ' of ' + Math.round(t.vt / 1024) + ' GB' : '' },
+  cpu: { name: 'Processor', res: 'c', warm: t => t.ct, fix: 100, fmt: pct, a: t => t.c, b: t => t.cm, an: 'all cores', bn: 'busiest core', v: t => pct(t.c), s: t => 'busiest core ' + pct(t.cm) },
+  gpu: { name: 'Graphics card', res: 'g', warm: t => t.gt, fix: 100, fmt: pct, a: t => t.g, b: t => t.vt ? t.v / t.vt * 100 : null, an: 'load', bn: 'its memory', v: t => pct(t.g), s: t => t.vt ? 'its memory ' + (t.v / 1024).toFixed(1) + ' of ' + Math.round(t.vt / 1024) + ' GB' : '' },
   power: { name: 'Power', res: 'p', max: 100, fmt: watt, a: t => (t.gw || 0) + (t.cw || 0) || null, b: t => t.cw && t.gw ? t.cw : null, an: 'processor and graphics card', bn: 'processor alone', v: t => (t.gw || t.cw) ? watt((t.gw || 0) + (t.cw || 0)) : 'No reading', s: t => t.cw && t.gw ? 'processor ' + cpuW(t) : t.gw ? 'graphics card only' : t.cw ? 'processor only' : '' },
   cpuw: { name: 'Processor power', res: 'p', max: 60, fmt: watt, a: t => t.cw || null, an: 'watts it draws', v: t => t.cw ? cpuW(t) : '–', s: t => t.ce ? 'estimated from load' : t.cw ? 'measured' : 'no reading' },
   gpuw: { name: 'Graphics power', res: 'p', max: 100, fmt: watt, a: t => t.gw || null, an: 'watts it draws', v: t => t.gw ? watt(t.gw) : '–', s: t => t.gw ? 'measured' : 'no reading' },
@@ -40,8 +42,9 @@ function buildLanes() {
   for (const k of shown) {
     const l = LANES[k], e = el(l.res ? 'button' : 'div', 'lane'); e.dataset.lane = k; e.style.setProperty('--c', `var(${l.res ? RES[l.res].col : '--r-x'})`);
     l.e = { box: e, v: el('b', 'v'), s: el('span', 's'), list: el('div', 'parts') };
-    const n = el('span', 'n', l.name); if (l.res) n.prepend(swatch(l.res));
+    const n = el('span', 'n', l.name); if (l.res) n.prepend(swatch(l.res)); if (l.warm) n.append(l.e.t = el('span', 'warm'));
     add(e, n, l.e.v, add(el('span', 'k'), l.b ? el('i', 'pale') : null, l.e.s), l.e.list);
+    if (k === 'temp') { l.e.how = btn('lnk', 'No processor?', () => toast(NOCPU)); l.e.how.title = NOCPU; l.e.how.hidden = true; l.e.s.after(l.e.how); }
     if (l.res) { e.title = 'Show which programs used it'; e.append(chev(false)); e.onclick = () => setLens(S.lens === k ? null : k); }
     ctx(e, () => laneMenu(k)); box.append(e);
   }
@@ -151,6 +154,7 @@ function labels() {
   const lane = i && i.causes[0] && i.causes[0].lane;
   for (const k of shown) {
     const l = LANES[k]; if (!l.e) continue;
+    if (l.e.t) l.e.t.textContent = warmth(l, t); if (l.e.how) l.e.how.hidden = !S.last || !!S.last.ct || !!(t && t.ct);
     l.e.v.textContent = t ? l.v(t) : ''; const s = t ? l.s(t) : ''; sayLane(l, l.e.s, t); l.e.box.classList.toggle('bare', !s);
     l.e.box.classList.toggle('hot', HOT[lane] === k);
     if (k === S.lens) {

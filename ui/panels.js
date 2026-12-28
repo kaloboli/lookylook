@@ -59,7 +59,7 @@ function chartEnds(g, p, w, h, v0, v1) { // time along the bottom, and where the
 }
 
 // ---------- one reading, large ----------
-function makeReading(p) { p.name = el('span'); p.big = el('b', 'cval'); p.sub = el('p', 'csub'); const h = heading(p, [p.name], p.big); p.el.append(h, p.sub, chartBox(p)); }
+function makeReading(p) { p.name = el('span'); p.warm = el('span', 'warm'); p.big = el('b', 'cval'); p.sub = el('p', 'csub'); const h = heading(p, [p.name, p.warm], p.big); p.el.append(h, p.sub, chartBox(p)); }
 function wholePC(p, v0, v1, fetch) {
   const span = (v1 - v0) / 1000, got = given(p); if (v0 === S.view[0] && v1 === S.view[1]) return S.pts; if (S.live && span <= 900 && !(got && got.time)) return S.ring;
   const key = 'pc,' + fixedView(p, [v0, v1]); if (fetch) pull1(p, key, `/api/range?from=${Math.round(v0)}&to=${Math.round(v1)}&n=500`, gapFor(span)); return p.dkey && p.dkey.startsWith('pc,') && Array.isArray(p.data) ? p.data : [];
@@ -72,7 +72,7 @@ function drawReading(p, fetch) {
     const d = p.dkey && p.dkey.startsWith(who + ',') && p.data; pts = d ? d.s[l.res].map((v, i) => ({ t: d.grid.from + i * d.grid.step, v: d.grid.ok[i] ? v : null })).filter(x => x.v != null) : [];
     lane = { max: { c: 10, g: 10, p: 20, d: 1e6, n: 1e5, m: 200 }[l.res], fmt: r.fmt, a: x => x.v, v: x => r.fmt(x.v), s: () => { const t = r.of((S.last && S.last.a || []).find(a => a.k === who) || {}); return t || !d || d.ran ? app(who).name : app(who).name + ' wasn’t running'; } };
   } else pts = wholePC(p, v0, v1, fetch);
-  const m = markNow(p), at = m != null ? closest(pts, m) : who ? pts[pts.length - 1] : S.live ? S.last : pts[pts.length - 1]; p.big.textContent = at ? lane.v(at) : ''; sayLane(lane, p.sub, at);
+  const m = markNow(p), at = m != null ? closest(pts, m) : who ? pts[pts.length - 1] : S.live ? S.last : pts[pts.length - 1]; p.big.textContent = at ? lane.v(at) : ''; p.warm.textContent = who ? '' : warmth(l, at); sayLane(lane, p.sub, at);
   const f = fit(p.cv); if (!f) return; const { g, w } = f, h = f.h - AX, step = pts.length > 1 ? median(pts.slice(-200).map((q, i, a) => i ? q.t - a[i - 1].t : 1000)) : 1000, x = t => (t - v0) / (v1 - v0) * w, near = pts.filter(q => q.t >= v0 - step * 2 && q.t <= v1 + step);
   lagBands(g, v0, v1, w, 0, h, i => i.causes[0] && HOT[i.causes[0].lane] === p.set.lane ? .36 : .13); const mx = laneLines(g, lane, near, x, step, 8, h - 2, css(col), w * step / (v1 - v0)); scaleText(g, lane.fmt(mx), w, 0); chartEnds(g, p, w, h, v0, v1);
 }
@@ -112,7 +112,7 @@ function drawHeat(p, fetch) {
     return ctx(r, () => ({ title: { text: name }, items: [{ t: 'Add the temperature lane to the timeline', off: shown.includes('temp') ? 'It’s already there' : '', fn: () => { shown.push('temp'); saveLanes(); toast('Temperature is on the timeline'); } }, { t: 'Open devices', fn: () => go('devices') }] }));
   };
   const y = p.list.scrollTop; p.list.replaceChildren(
-    row('c', 'cpu', S.pc.cpu || 'Processor', t => t.ct, 'Windows doesn’t give this one out. Leave Core Temp running, or AIDA64 with Shared Memory on, and it shows up here.'),
+    row('c', 'cpu', S.pc.cpu || 'Processor', t => t.ct, NOCPU),
     row('g', 'gpu', S.pc.gpu || 'Graphics card', t => t.gt, 'Read from NVIDIA cards only so far.'),
     ...(drives.length ? drives.map(n => row('d', 'disk', n, t => ((t.kt || []).find(d => d.n === n) || {}).c, '')) : [row('d', 'disk', 'Drives', () => 0, 'None of them says how warm it is.')])); p.list.scrollTop = y;
 }
