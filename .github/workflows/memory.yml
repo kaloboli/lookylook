@@ -1,0 +1,36 @@
+name: Memory
+on:
+  push:
+    branches: ["try/memory"]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Build
+        shell: bash
+        run: |
+          mkdir -p /d/m/now && go build -trimpath -ldflags "-s -w -H windowsgui" -o /d/m/now/LookyLook.exe ./cmd/lookylook
+          for v in v0.5.6 v0.5.8 v0.6.0; do git worktree add -q /d/w/$v $v; mkdir -p /d/m/$v; (cd /d/w/$v && if [ -d cmd/lookylook ]; then go build -trimpath -ldflags "-s -w -H windowsgui" -o /d/m/$v/LookyLook.exe ./cmd/lookylook; else go build -trimpath -ldflags "-s -w -H windowsgui" -o /d/m/$v/LookyLook.exe .; fi); done
+      - name: Measure
+        shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "resolution stays: $_" }
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.ToString()
+          $m = 'tools\winmem.ps1'
+          & $m -Exe D:\m\now\LookyLook.exe -Name warmup -Wait 15
+          foreach ($v in 'v0.5.6','v0.5.8','v0.6.0') { & $m -Exe D:\m\$v\LookyLook.exe -Name $v }
+          & $m -Exe D:\m\now\LookyLook.exe -Name now -Steps
+          & $m -Exe D:\m\now\LookyLook.exe -Name 'no gpu' -Flags '--disable-gpu'
+          & $m -Exe D:\m\now\LookyLook.exe -Name 'gpu in process' -Flags '--in-process-gpu'
+          & $m -Exe D:\m\now\LookyLook.exe -Name 'small js' -Flags '--js-flags=--optimize-for-size'
+          & $m -Exe D:\m\now\LookyLook.exe -Name 'lean' -Flags '--disable-extensions --disable-component-update --disable-background-networking --renderer-process-limit=1 --disable-features=SpareRendererForSitePerProcess,msSmartScreenProtection,BackForwardCache'
