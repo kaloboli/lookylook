@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/demo"
 )
 
 // TestWindow opens the real window on a real desktop and works its buttons with
@@ -34,7 +36,7 @@ func TestWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop := make(chan struct{})
-	go NewSim(h).Run(1.5, stop)
+	go demo.New(h).Run(1.5, stop)
 	go http.Serve(ln, s)
 	defer h.Close()
 	defer close(stop)

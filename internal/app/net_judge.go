@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"lookylook/internal/detect"
 	"lookylook/internal/model"
 )
 
@@ -333,7 +334,7 @@ func (d *NetDev) judge(now int64, l *devLive, routerLoss float64, link *NetLink)
 		}
 		return v
 	}
-	shared := routerLoss >= badShare
+	shared := routerLoss >= detect.BadShare
 	if h.asked >= 20 && h.lost >= 4 && float64(h.lost)/float64(h.asked) >= .1 {
 		v := Verdict{State: "look", Say: fmt.Sprintf("Missed %d of its last %d checks", h.lost, h.asked)}
 		if shared {
@@ -455,30 +456,30 @@ type Way struct {
 }
 
 type WayPart struct {
-	linkStat
+	detect.LinkStat
 	Bad bool `json:"bad"`
 }
 
 func (n *HomeNet) way() (w Way) {
 	n.h.mu.RLock()
 	defer n.h.mu.RUnlock()
-	var r, i tally
+	var r, i detect.Tally
 	from := n.h.ring.Last.T - 300_000
 	n.h.ring.Base(func(t *model.Tick) {
 		if t.T <= from {
 			return
 		}
 		if t.PG != -2 {
-			r.add(t.PG)
+			r.Add(t.PG)
 		}
 		if t.PN != -2 {
-			i.add(t.Inet())
+			i.Add(t.Inet())
 		}
 	})
-	w.Router = WayPart{linkStat: r.stat()}
-	w.Router.Bad = w.Router.bad() && w.Router.Lost < w.Router.N // one that never answers proves nothing
-	w.Inet = WayPart{linkStat: i.stat()}
-	w.Inet.Bad = w.Inet.lossy()
+	w.Router = WayPart{LinkStat: r.Stat()}
+	w.Router.Bad = w.Router.AtFault() && w.Router.Lost < w.Router.N // one that never answers proves nothing
+	w.Inet = WayPart{LinkStat: i.Stat()}
+	w.Inet.Bad = w.Inet.Lossy()
 	return
 }
 

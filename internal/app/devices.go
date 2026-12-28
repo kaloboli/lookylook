@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/detect"
 	"lookylook/internal/model"
 )
 
@@ -445,7 +446,7 @@ func (c *Devices) List() (map[string]any, error) {
 			for k, l := range lag {
 				if drvKind[k] == d.Kind && (d.Lag == nil || l.Max > d.Lag.Max) {
 					x := *l
-					x.Via, _ = driverName(k)
+					x.Via, _ = detect.DriverName(k)
 					d.Lag = &x
 				}
 			}

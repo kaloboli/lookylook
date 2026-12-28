@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/detect"
 	"lookylook/internal/events"
 	"lookylook/internal/flags"
 	"lookylook/internal/know"
@@ -33,16 +34,14 @@ type Settings struct {
 	Updates  string  `json:"updates"` // look for new versions: "on", "off", or "" when not asked yet
 }
 
-type PCInfo struct {
-	Name  string `json:"name"`
-	CPU   string `json:"cpu"`
-	Cores int    `json:"cores"`
-	GPU   string `json:"gpu"`
-	RAM   int    `json:"ram"` // GB
-	OS    string `json:"os"`
-	Boot  int64  `json:"boot"`
-	Admin bool   `json:"admin"`
+// RecordedBy takes the PC that is recorded, and where its frame times can be had.
+// Whoever records asks a second address when the first is silent.
+func (h *Hub) RecordedBy(pc model.PCInfo, frames func(app string, t0, t1 int64) []model.FramePt) {
+	h.pc, h.det.Frames, h.det.AsksTwo = pc, frames, true
 }
+
+// Flags is what looks out for things worth a flag.
+func (h *Hub) Flags() *flags.Flagger { return h.fl }
 
 // Launch notes who started a program and when.
 func (h *Hub) Launch(id, by string, began int64) {
@@ -99,7 +98,7 @@ type Hub struct {
 	store   *store.Store
 	hist    *History
 	mins    *store.Minutes
-	det     *Detector
+	det     *detect.Detector
 	fl      *flags.Flagger
 	ev      *events.EventLog
 	apps    map[string]*model.AppInfo
@@ -108,7 +107,7 @@ type Hub struct {
 	sources map[string]*model.SourceState
 	order   []string
 	set     Settings
-	pc      PCInfo
+	pc      model.PCInfo
 	subs    map[chan []byte]bool
 	ctl     Control
 	demo    bool
@@ -134,7 +133,7 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 		return nil, err
 	}
 	os.MkdirAll(filepath.Join(dir, "inc"), 0o755)
-	h := &Hub{store: st, det: NewDetector(), fl: flags.NewFlagger(), ev: events.NewEventLog(), apps: map[string]*model.AppInfo{},
+	h := &Hub{store: st, det: detect.New(), fl: flags.NewFlagger(), ev: events.NewEventLog(), apps: map[string]*model.AppInfo{},
 		sources: map[string]*model.SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
 		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Money: "€"}}
 	st.LoadJSON("settings.json", &h.set)
@@ -172,11 +171,11 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 	}
 	h.hist = NewHistory(st, h.App)
 	h.mins = store.NewMinutes(dir)
-	h.det.name = h.AppName
-	h.det.info = h.App
-	h.det.events = h.ev.Between
-	h.det.emit = h.addIncident
-	h.det.remove = h.dropIncident
+	h.det.Name = h.AppName
+	h.det.Info = h.App
+	h.det.Events = h.ev.Between
+	h.det.Emit = h.addIncident
+	h.det.Remove = h.dropIncident
 	return h, nil
 }
 
@@ -439,17 +438,17 @@ func (h *Hub) CheckRestart(last *model.Tick, boot int64) {
 		}
 	}
 	h.mu.RUnlock()
-	d := NewDetector()
-	d.name, d.info, d.events = h.AppName, h.App, h.ev.Between
+	d := detect.New()
+	d.Name, d.Info, d.Events = h.AppName, h.App, h.ev.Between
 	h.store.Each(last.T-110_000, last.T, func(t *model.Tick) {
 		c := t.Full()
-		d.ring = append(d.ring, c)
-		d.learn(&c, false)
+		d.Ring = append(d.Ring, c)
+		d.Learn(&c, false)
 	})
 	in := &model.Incident{ID: id, Kind: "restart", T0: last.T, T1: last.T + 999, Sev: 3, Title: "The PC went down without shutting down",
 		What: "Recording stopped at " + time.UnixMilli(last.T).Format("15:04:05") + ", Windows came back at " + time.UnixMilli(boot).Format("15:04")}
-	if k := d.window(last.T-6000, last.T); len(k) > 0 {
-		in.Causes = d.causes(in, k)
+	if k := d.Window(last.T-6000, last.T); len(k) > 0 {
+		in.Causes = d.Causes(in, k)
 	}
 	if len(in.Causes) == 0 || in.Causes[0].Score < .6 {
 		in.Causes = append([]model.Cause{{Kind: "none", Lane: "intr", Text: "Nothing stood out in the last seconds, which points at power or hardware", Score: .4,

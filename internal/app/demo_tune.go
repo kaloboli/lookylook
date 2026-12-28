@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"lookylook/internal/demo"
 	"lookylook/internal/model"
 )
 
@@ -35,9 +36,6 @@ func (d *demoTune) Restore(id string, was Prev) error {
 	return nil
 }
 
-// The memory profile went on this long ago in the demo, and made the game faster.
-const demoTuned = 50 * time.Minute
-
 func demoTuner(h *Hub) *Tuner {
 	now := time.Now().UnixMilli()
 	io := &demoTune{TuneFacts{Boot: now - 5*3600_000, Eleven: true, Screens: []ScreenFact{{"DEMO4K", 3840, 2160, 120, 240}, {"DEMO1440", 2560, 1440, 144, 144}}, GPU: "Demo RTX 4070 SUPER", VRAM: 12282, Bar: 256, Lanes: 16, LanesMax: 16,
@@ -49,7 +47,7 @@ func demoTuner(h *Hub) *Tuner {
 		t.st.Router = RouterInfo{Maker: "TP-Link", Model: "Demo AX1500", Told: true}
 	}
 	if len(t.st.Trials) == 0 {
-		at := now - demoTuned.Milliseconds()
+		at := now - demo.Tuned.Milliseconds()
 		t.st.Trials = []*Trial{{ID: "demoexpo", Item: "expo", Title: "Run the memory at the speed you paid for", Area: "play", Icon: "mem", Metric: "slow", Made: at, At: at, From: at - 14*86400_000, By: "seen"},
 			{ID: "demoqueue", Item: "queue", Title: "Give this PC the right of way in the router", Area: "net", Icon: "router", Metric: "busy", Made: now - 9*60_000, At: now - 9*60_000, From: at - 14*86400_000, By: "you"}}
 	}

@@ -8,12 +8,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	"lookylook/internal/demo"
 	"lookylook/internal/model"
 )
 
 func simStart() int64 {
 	s := int64(1_760_004_000_000)
-	return s - (s/1000%simCycle)*1000
+	return s - (s/1000%demo.Cycle)*1000
 }
 
 func grab(t *testing.T, v any, into any) {
@@ -40,20 +41,20 @@ type progOut struct {
 func TestProgramHistory(t *testing.T) {
 	dir := t.TempDir()
 	h, _ := NewHub(dir, true)
-	s := NewSim(h)
+	s := demo.New(h)
 	st := simStart()
-	end := st + 4*simCycle*1000
+	end := st + 4*demo.Cycle*1000
 	half := st + 5000_000 // restart in the middle of an hour
 	for x := st; x < half; x += 1000 {
 		h.Push(s.Tick(x))
 	}
 	h.Close()
 	h, _ = NewHub(dir, true)
-	s = NewSim(h)
+	s = demo.New(h)
 	for x := half; x < end; x += 1000 {
 		h.Push(s.Tick(x))
 	}
-	steam, av, wow, spot := s.id["steam.exe"], s.id["MsMpEng.exe"], s.id["wow.exe"], s.id["Spotify.exe"]
+	steam, av, wow, spot := s.ID["steam.exe"], s.ID["MsMpEng.exe"], s.ID["wow.exe"], s.ID["Spotify.exe"]
 
 	var p progOut
 	grab(t, h.Program(steam, st, end, 600), &p)
@@ -153,19 +154,5 @@ func TestProgramHistory(t *testing.T) {
 	}
 	if n < 7190 || n > 7210 {
 		t.Errorf("hours cover %d s after look back", n)
-	}
-}
-
-func TestShareWatts(t *testing.T) {
-	idle := [2]float32{20, 15}
-	a := map[string]*model.AppS{"game": {C: 10, G: 90}, "idle": {}, "chat": {C: 10}}
-	shareWatts(&idle, 60, 215, a)
-	if a["game"].E != 220 || a["chat"].E != 20 || a["idle"].E != 0 {
-		t.Errorf("%v %v %v", a["game"].E, a["chat"].E, a["idle"].E)
-	}
-	b := map[string]*model.AppS{"x": {G: 50}}
-	shareWatts(&idle, 0, 115, b) // no processor reading
-	if b["x"].E < 99 || b["x"].E > 101 {
-		t.Errorf("%v", b["x"].E)
 	}
 }

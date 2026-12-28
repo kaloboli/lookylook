@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"lookylook/internal/detect"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
 )
@@ -487,8 +488,8 @@ func (h *Hub) Brief(a ask) string {
 		p("| %s | %s | %s | %s | %s |\n", r.name, bf, av, r.fmt(s.peak), clock(s.at))
 	}
 	hung := 0
-	var toNet, toRouter, toSecond, toBox linkStat
-	count := func(s *linkStat, v, none float32) {
+	var toNet, toRouter, toSecond, toBox detect.LinkStat
+	count := func(s *detect.LinkStat, v, none float32) {
 		if v != none {
 			s.N++
 			if v == -1 {

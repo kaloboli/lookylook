@@ -1,4 +1,4 @@
-package app
+package power
 
 import (
 	"math"
@@ -19,8 +19,8 @@ var (
 	reUltra = regexp.MustCompile(`(?i)Ultra\s+(\d)\s+(\d{3})([A-Z]*)`)
 )
 
-// cpuRange is roughly what a processor draws doing nothing and doing everything.
-func cpuRange(name string) (idle, most float64) {
+// Range is roughly what a processor draws doing nothing and doing everything.
+func Range(name string) (idle, most float64) {
 	if m := reRyzen.FindStringSubmatch(name); m != nil {
 		tier, n, x := m[1], 0, strings.ToUpper(m[3])
 		n, _ = strconv.Atoi(m[2])
@@ -76,8 +76,41 @@ func cpuRange(name string) (idle, most float64) {
 	return 15, 100
 }
 
-// guessWatts follows the usual shape: the first busy cores cost the most, because
+// Guess follows the usual shape: the first busy cores cost the most, because
 // they run fastest.
-func guessWatts(idle, most, load float64) float32 {
+func Guess(idle, most, load float64) float32 {
 	return float32(idle + (most-idle)*math.Pow(model.Clamp(load, 0, 100)/100, .65))
+}
+
+// Share splits the power above idle between programs by how hard each one
+// worked the processor and the graphics card. Nothing measures this directly, so
+// it is an estimate; the totals it splits are measured.
+func Share(idle *[2]float32, cpuW, gpuW float32, apps map[string]*model.AppS) {
+	var c, g float32
+	for _, x := range apps {
+		c += x.C
+		g += x.G
+	}
+	load := [2]float32{c, g}
+	guess := [2]float32{22, 18} // typical desktop parts, until this PC has been seen resting
+	for i, w := range []float32{cpuW, gpuW} {
+		switch {
+		case w <= 0:
+		case idle[i] == 0:
+			idle[i] = min(w, guess[i])
+		case w < idle[i]:
+			idle[i] = w
+		case load[i] < 5: // resting: this is what just being on costs
+			idle[i] += .02 * (w - idle[i])
+		}
+	}
+	for _, x := range apps {
+		if cpuW > 0 && c > .5 {
+			x.E += (cpuW - idle[0]) * x.C / c
+		}
+		if gpuW > 0 && g > .5 {
+			x.E += (gpuW - idle[1]) * x.G / g
+		}
+		x.E = model.R1(x.E)
+	}
 }

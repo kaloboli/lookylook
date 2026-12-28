@@ -263,3 +263,14 @@ func (t *Tick) Inet() float32 {
 	}
 	return t.PN
 }
+
+type PCInfo struct {
+	Name  string `json:"name"`
+	CPU   string `json:"cpu"`
+	Cores int    `json:"cores"`
+	GPU   string `json:"gpu"`
+	RAM   int    `json:"ram"` // GB
+	OS    string `json:"os"`
+	Boot  int64  `json:"boot"`
+	Admin bool   `json:"admin"`
+}

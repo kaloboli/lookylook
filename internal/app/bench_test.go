@@ -5,13 +5,14 @@ import (
 	"testing"
 	"time"
 
+	"lookylook/internal/demo"
 	"lookylook/internal/model"
 )
 
 // A real PC has around 200 programs. The recorder must stay cheap with that many.
 func TestCost(t *testing.T) {
 	h, _ := NewHub(t.TempDir(), true)
-	s := NewSim(h)
+	s := demo.New(h)
 	st := simStart()
 	var extra []model.AppS
 	for i := 0; i < 200; i++ {
@@ -31,7 +32,7 @@ func TestCost(t *testing.T) {
 		name string
 		fn   func() any
 	}{{"who 5 min", func() any { return h.Who(model.ResN, st+(n-300)*1000, st+n*1000, 300) }}, {"who 2 h", func() any { return h.Who(model.ResC, st, st+n*1000, 300) }}, {"score 2 h", func() any { return h.Score(st, st+n*1000, 300, 14) }},
-		{"score 30 min", func() any { return h.Score(st+(n-1800)*1000, st+n*1000, 300, 14) }}, {"program", func() any { return h.Program(s.id["steam.exe"], st, st+n*1000, 600) }}, {"hours", func() any { return h.Hours(s.id["steam.exe"], st+n*1000) }}} {
+		{"score 30 min", func() any { return h.Score(st+(n-1800)*1000, st+n*1000, 300, 14) }}, {"program", func() any { return h.Program(s.ID["steam.exe"], st, st+n*1000, 600) }}, {"hours", func() any { return h.Hours(s.ID["steam.exe"], st+n*1000) }}} {
 		t1 := time.Now()
 		f.fn()
 		fmt.Printf("%-13s %v\n", f.name, time.Since(t1).Round(time.Millisecond))

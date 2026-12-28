@@ -645,10 +645,10 @@ func (t *procTable) drivers() ([]driverMod, error) {
 	return out, nil
 }
 
-func pcInfo() PCInfo {
+func pcInfo() model.PCInfo {
 	k := `HARDWARE\DESCRIPTION\System\CentralProcessor\0`
 	cv := `SOFTWARE\Microsoft\Windows NT\CurrentVersion`
-	p := PCInfo{Name: regGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\ComputerName\ActiveComputerName`, "ComputerName"),
+	p := model.PCInfo{Name: regGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\ComputerName\ActiveComputerName`, "ComputerName"),
 		CPU: strings.TrimSpace(regGet(syscall.HKEY_LOCAL_MACHINE, k, "ProcessorNameString")), Cores: runtime.NumCPU(), Admin: isAdmin()}
 	build, _ := strconv.Atoi(regGet(syscall.HKEY_LOCAL_MACHINE, cv, "CurrentBuild"))
 	p.OS = "Windows 10"

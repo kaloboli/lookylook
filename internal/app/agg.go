@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"lookylook/internal/model"
+	"lookylook/internal/power"
 )
 
 // Agg collects everything the collectors report, sorted into seconds, and turns
@@ -507,12 +508,12 @@ func (a *Agg) Finish(s int64) *model.Tick {
 	t.CPU, t.CPUp, t.Core, t.Dpc = model.R1(t.CPU), model.R1(t.CPUp), model.R1(t.Core), model.R1(t.Dpc)
 	t.DR, t.DW, t.HF = model.R0(t.DR), model.R0(t.DW), model.R0(t.HF)
 	if t.CpuW <= 0 && a.cpuBand[1] > 0 && d.sys != nil {
-		t.CpuW, t.CpuE = model.R1(guessWatts(a.cpuBand[0], a.cpuBand[1], float64(t.CPU))), true
+		t.CpuW, t.CpuE = model.R1(power.Guess(a.cpuBand[0], a.cpuBand[1], float64(t.CPU))), true
 	}
 	if t.CpuE != a.guessed { // measured and estimated watts rest at different levels
 		a.guessed, a.idleW[0] = t.CpuE, 0
 	}
-	shareWatts(&a.idleW, t.CpuW, t.GpuW, apps)
+	power.Share(&a.idleW, t.CpuW, t.GpuW, apps)
 	for _, x := range apps {
 		x.C, x.P, x.G, x.V, x.M = model.R1(x.C), model.R1(x.P), model.R1(x.G), model.R0(x.V), model.R0(x.M)
 		x.R, x.W, x.I, x.O, x.HF = model.R0(x.R), model.R0(x.W), model.R0(x.I), model.R0(x.O), model.R0(x.HF)
@@ -520,37 +521,4 @@ func (a *Agg) Finish(s int64) *model.Tick {
 	}
 	sort.Slice(t.Apps, func(i, j int) bool { return t.Apps[i].K < t.Apps[j].K })
 	return t
-}
-
-// shareWatts splits the power above idle between programs by how hard each one
-// worked the processor and the graphics card. Nothing measures this directly, so
-// it is an estimate; the totals it splits are measured.
-func shareWatts(idle *[2]float32, cpuW, gpuW float32, apps map[string]*model.AppS) {
-	var c, g float32
-	for _, x := range apps {
-		c += x.C
-		g += x.G
-	}
-	load := [2]float32{c, g}
-	guess := [2]float32{22, 18} // typical desktop parts, until this PC has been seen resting
-	for i, w := range []float32{cpuW, gpuW} {
-		switch {
-		case w <= 0:
-		case idle[i] == 0:
-			idle[i] = min(w, guess[i])
-		case w < idle[i]:
-			idle[i] = w
-		case load[i] < 5: // resting: this is what just being on costs
-			idle[i] += .02 * (w - idle[i])
-		}
-	}
-	for _, x := range apps {
-		if cpuW > 0 && c > .5 {
-			x.E += (cpuW - idle[0]) * x.C / c
-		}
-		if gpuW > 0 && g > .5 {
-			x.E += (gpuW - idle[1]) * x.G / g
-		}
-		x.E = model.R1(x.E)
-	}
 }

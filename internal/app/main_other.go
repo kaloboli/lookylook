@@ -13,6 +13,8 @@ import (
 	"runtime/debug"
 	"runtime/pprof"
 	"syscall"
+
+	"lookylook/internal/demo"
 )
 
 var keySealer sealer // the demo keeps a key in memory only
@@ -24,7 +26,7 @@ func Main() {
 	flag.Bool("demo", true, "")
 	flag.StringVar(&apiBase, "api", apiBase, "stand-in for the Claude API, for tests")
 	flag.BoolVar(&demoFound, "found", true, "start with the home network already known")
-	flag.IntVar(&simBusy, "busy", 0, "extra quiet programs, to measure memory under a real load")
+	flag.IntVar(&demo.Busy, "busy", 0, "extra quiet programs, to measure memory under a real load")
 	flag.Parse()
 	go memOnSignal()
 	debug.SetGCPercent(50)
@@ -37,7 +39,7 @@ func Main() {
 		log.Fatal(err)
 	}
 	stop := make(chan struct{})
-	go NewSim(h).Run(*hours, stop)
+	go demo.New(h).Run(*hours, stop)
 	go http.Serve(ln, s)
 	fmt.Println(s.Link())
 	c := make(chan os.Signal, 1)

@@ -1,4 +1,4 @@
-package app
+package demo
 
 import (
 	"fmt"
@@ -9,6 +9,7 @@ import (
 
 	"lookylook/internal/flags"
 	"lookylook/internal/model"
+	"lookylook/internal/power"
 )
 
 // Demo mode replays scripted trouble through the same detector, store and page
@@ -45,11 +46,22 @@ var simApps = []simApp{
 	{"QuietTray64.exe", "QuietTray64", "app", "Lakeside Tools Ltd", `C:\Program Files\QuietTray\QuietTray64.exe`, "", 1, .1, 0, 0, 36, 1},
 }
 
+// Host is what the demo hands its made-up seconds to.
+type Host interface {
+	App(id string) *model.AppInfo
+	PutApp(a model.AppInfo)
+	AddEvent(e *model.RawEvent)
+	Source(key, name string, ok int, note string)
+	Push(t *model.Tick)
+	Flags() *flags.Flagger
+	RecordedBy(pc model.PCInfo, frames func(app string, t0, t1 int64) []model.FramePt)
+}
+
 type Sim struct {
 	tuned  int64
-	h      *Hub
+	h      Host
 	r      *rand.Rand
-	id     map[string]string
+	ID     map[string]string
 	mu     sync.Mutex
 	frames []model.FramePt
 	walk   [8]float64
@@ -57,12 +69,12 @@ type Sim struct {
 	t0     int64
 }
 
-func NewSim(h *Hub) *Sim {
-	s := &Sim{h: h, r: rand.New(rand.NewSource(7)), id: map[string]string{}, idle: [2]float32{21, 14}}
+func New(h Host) *Sim {
+	s := &Sim{h: h, r: rand.New(rand.NewSource(7)), ID: map[string]string{}, idle: [2]float32{21, 14}}
 	now := time.Now().UnixMilli()
 	for _, a := range simApps {
 		id := model.HashID(a.path + a.exe + a.svc)
-		s.id[a.exe+a.svc] = id
+		s.ID[a.exe+a.svc] = id
 		inf := model.AppInfo{ID: id, Name: a.name, Exe: a.exe, Path: a.path, Signer: a.signer, Signed: a.signed, First: now - 40*86400_000, Kind: a.kind, Svc: a.svc}
 		inf.Began = now - 5*3600_000
 		switch a.exe {
@@ -82,9 +94,7 @@ func NewSim(h *Hub) *Sim {
 		}
 		h.PutApp(inf)
 	}
-	h.det.frames = s.window
-	h.det.asksTwo = true
-	h.pc = PCInfo{Name: "DEMO-PC", CPU: "Demo 6-core processor", Cores: 12, GPU: "Demo graphics card", RAM: 64, OS: "Windows 11", Boot: now - 5*3600_000, Admin: true}
+	h.RecordedBy(model.PCInfo{Name: "DEMO-PC", CPU: "Demo 6-core processor", Cores: 12, GPU: "Demo graphics card", RAM: 64, OS: "Windows 11", Boot: now - 5*3600_000, Admin: true}, s.window)
 	return s
 }
 
@@ -110,10 +120,10 @@ var simPlan = []struct {
 	what  string
 }{{70, 7, "defender"}, {250, 1, "driver"}, {420, 22, "download"}, {640, 8, "vram"}, {830, 1, "unknown"}, {895, 46, "provider"}, {1010, 2, "freeze"}, {1230, 9, "update"}, {1420, 5, "router"}, {1610, 6, "defender"}, {1700, 1, "driver"}}
 
-const simCycle = 1800
+const Cycle = 1800
 
 func (s *Sim) Tick(t int64) *model.Tick {
-	sec := int((t / 1000) % simCycle)
+	sec := int((t / 1000) % Cycle)
 	what, phase := "", 0
 	for _, p := range simPlan {
 		if sec >= p.at && sec < p.at+p.n {
@@ -124,14 +134,14 @@ func (s *Sim) Tick(t int64) *model.Tick {
 	pos := func(v float32) float32 { return max(0, v) }
 	k := &model.Tick{T: t, Clk: 118 + n(1.5), CpuT: 62 + n(1) + float32(s.w(0, .3, -5, 6)), GPU: model.Clampf(88+n(3)+float32(s.w(1, .8, -9, 8)), 0, 100), GpuT: 64 + float32(s.w(2, .15, -3, 5)), GpuW: 176 + n(5), GpuMz: 2610,
 		VTot: 12282, MTot: 65200, CTot: 69300, DpcMs: pos(.18 + n(.05)), DpcDrv: "nvlddmkm.sys", Dpc: pos(.4 + n(.1)), DAct: pos(3 + n(2)), DLat: pos(.8 + n(.4)), DNam: "C:",
-		PG: pos(.6 + n(.12)), PN: 27 + n(1.3), HF: pos(6 + n(6)), Fg: s.id["wow.exe"], Game: s.id["wow.exe"]}
+		PG: pos(.6 + n(.12)), PN: 27 + n(1.3), HF: pos(6 + n(6)), Fg: s.ID["wow.exe"], Game: s.ID["wow.exe"]}
 	apps := map[string]*model.AppS{}
 	for _, a := range simApps {
 		if a.exe == "TiWorker.exe" && what != "update" {
 			continue
 		}
 		j := 1 + float32(s.r.NormFloat64())*.12
-		x := &model.AppS{K: s.id[a.exe+a.svc], N: a.n, C: pos(a.cpu * j), G: pos(a.gpu * j), V: a.vram, M: a.mem * (1 + n(.004))}
+		x := &model.AppS{K: s.ID[a.exe+a.svc], N: a.n, C: pos(a.cpu * j), G: pos(a.gpu * j), V: a.vram, M: a.mem * (1 + n(.004))}
 		x.P = x.C * 1.25
 		apps[a.exe+a.svc] = x
 	}
@@ -256,7 +266,7 @@ func (s *Sim) Tick(t int64) *model.Tick {
 	}
 	k.CpuW = 21 + cpu*1.35 + n(1.2)
 	k.GpuW = 14 + k.GPU*1.9 + n(3)
-	shareWatts(&s.idle, k.CpuW, k.GpuW, apps)
+	power.Share(&s.idle, k.CpuW, k.GpuW, apps)
 	for _, a := range simApps {
 		x := apps[a.exe+a.svc]
 		if x == nil {
@@ -301,12 +311,12 @@ func (s *Sim) Tick(t int64) *model.Tick {
 	return k
 }
 
-// simBusy adds this many quiet programs, so that memory can be measured under
+// Busy adds this many quiet programs, so that memory can be measured under
 // the load of a real PC rather than the tidy one in the script.
-var simBusy int
+var Busy int
 
 func (s *Sim) filler(k *model.Tick) {
-	for i := 0; i < simBusy; i++ {
+	for i := 0; i < Busy; i++ {
 		id := model.HashID(fmt.Sprint("filler", i))
 		if s.h.App(id) == nil {
 			s.h.PutApp(model.AppInfo{ID: id, Name: fmt.Sprint("Background helper ", i), Exe: fmt.Sprint("helper", i, ".exe"), Path: fmt.Sprintf(`C:\\Program Files\\Helper %d\\helper%d.exe`, i, i), Kind: []string{"app", "service", "windows"}[i%3], Signed: 1, Signer: "Demo Publisher", First: k.T})
@@ -343,10 +353,10 @@ func (s *Sim) seedLogs(now int64) {
 	for i := 0; i < 40; i++ {
 		add(time.Duration(i*170)*time.Minute, "System", "Service Control Manager", 7040, 4, "The start type of the Background Intelligent Transfer Service service was changed.", nil)
 	}
-	m := s.h.App(s.id["MapSniffer.exe"])
-	s.h.fl.Online(now-3000_000, m, "203.0.113.200:8443")
-	s.h.fl.Base.Autos = map[string]string{"x": "x"}
-	s.h.fl.Autos(now-2800_000, []flags.Auto{{Key: "run|MapSniffer", Where: "your sign-in programs (registry)", Name: "MapSniffer", Cmd: m.Path + " /tray", Path: m.Path, Signed: 2}})
+	m := s.h.App(s.ID["MapSniffer.exe"])
+	s.h.Flags().Online(now-3000_000, m, "203.0.113.200:8443")
+	s.h.Flags().Base.Autos = map[string]string{"x": "x"}
+	s.h.Flags().Autos(now-2800_000, []flags.Auto{{Key: "run|MapSniffer", Where: "your sign-in programs (registry)", Name: "MapSniffer", Cmd: m.Path + " /tray", Path: m.Path, Signed: 2}})
 }
 
 // Run fills in the past few hours, then carries on live.
@@ -357,7 +367,7 @@ func (s *Sim) Run(hours float64, stop <-chan struct{}) {
 		s.h.Source(k.a, k.b, 1, "Demo data")
 	}
 	t := now - int64(hours*3600_000)
-	s.tuned = now - demoTuned.Milliseconds()
+	s.tuned = now - Tuned.Milliseconds()
 	for ; t < now; t += 1000 {
 		s.h.Push(s.Tick(t))
 	}
@@ -375,3 +385,6 @@ func (s *Sim) Run(hours float64, stop <-chan struct{}) {
 		}
 	}
 }
+
+// The memory profile went on this long ago in the demo, and made the game faster.
+const Tuned = 50 * time.Minute

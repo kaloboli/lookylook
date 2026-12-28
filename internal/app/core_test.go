@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"lookylook/internal/demo"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
 )
@@ -18,9 +19,9 @@ func runSim(t *testing.T, secs int) *Hub {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NewSim(h)
+	s := demo.New(h)
 	start := int64(1_760_000_400_000) // multiple of the cycle
-	start -= (start / 1000 % simCycle) * 1000
+	start -= (start / 1000 % demo.Cycle) * 1000
 	for i := 0; i < secs; i++ {
 		h.Push(s.Tick(start + int64(i)*1000))
 	}
@@ -29,7 +30,7 @@ func runSim(t *testing.T, secs int) *Hub {
 }
 
 func TestVerdicts(t *testing.T) {
-	h := runSim(t, simCycle+30)
+	h := runSim(t, demo.Cycle+30)
 	want := []struct{ kind, top, conf string }{
 		{"stutter", "Microsoft Defender", "strong"},
 		{"stutter", "NVIDIA graphics driver", "strong"},
@@ -67,9 +68,9 @@ func TestVerdicts(t *testing.T) {
 func TestNoFalseAlarms(t *testing.T) {
 	h, _ := NewHub(t.TempDir(), true)
 	defer h.Close() // Windows deletes no folder with an open file in it
-	s := NewSim(h)
+	s := demo.New(h)
 	for i := 0; i < 20000; i++ {
-		h.Push(s.Tick(1_800_000_000_000/simCycle/1000*simCycle*1000 + int64(1800+100+i%140)*1000*0 + int64(i)*1000*0 + int64(100+i%140)*1000 + int64(i/140)*simCycle*1000))
+		h.Push(s.Tick(1_800_000_000_000/demo.Cycle/1000*demo.Cycle*1000 + int64(1800+100+i%140)*1000*0 + int64(i)*1000*0 + int64(100+i%140)*1000 + int64(i/140)*demo.Cycle*1000))
 	}
 	if n := len(h.incs); n != 0 {
 		t.Errorf("%d false alarms, first: %s / %s", n, h.incs[0].Title, h.incs[0].Causes[0].Text)
@@ -108,15 +109,15 @@ func TestStoreRoundTrip(t *testing.T) {
 func TestHardCrash(t *testing.T) {
 	dir := t.TempDir()
 	h, _ := NewHub(dir, true)
-	s := NewSim(h)
+	s := demo.New(h)
 	start := int64(1_760_000_400_000)
-	start -= (start / 1000 % simCycle) * 1000
+	start -= (start / 1000 % demo.Cycle) * 1000
 	for i := 0; i <= 250; i++ { // ends on the driver scene
 		h.Push(s.Tick(start + int64(i)*1000))
 	}
 	// no Close: the power went
 	h2, _ := NewHub(dir, true)
-	NewSim(h2)
+	demo.New(h2)
 	last := h2.store.Last()
 	if last == nil || last.T != start+250_000 {
 		t.Fatalf("lost the last second: %+v", last)

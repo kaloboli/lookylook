@@ -159,15 +159,3 @@ func TestUpdateCheck(t *testing.T) {
 		t.Errorf("missing driver: %+v", o)
 	}
 }
-
-func TestWattsGuess(t *testing.T) {
-	for n, want := range map[string]float64{"AMD Ryzen 5 7600 6-Core Processor": 88, "AMD Ryzen 7 7800X3D 8-Core Processor": 120, "AMD Ryzen 9 7950X 16-Core Processor": 200, "13th Gen Intel(R) Core(TM) i7-13700K": 230, "AMD Ryzen 7 7840HS w/ Radeon": 54, "Something else": 100} {
-		if _, m := cpuRange(n); m != want {
-			t.Errorf("%s: %v", n, m)
-		}
-	}
-	i, m := cpuRange("AMD Ryzen 5 7600 6-Core Processor")
-	if a, b, c := guessWatts(i, m, 0), guessWatts(i, m, 8), guessWatts(i, m, 100); a != 24 || c != 88 || b < 30 || b > 45 {
-		t.Errorf("%v %v %v", a, b, c)
-	}
-}

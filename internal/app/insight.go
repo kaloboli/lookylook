@@ -335,5 +335,5 @@ func (h *Hub) About(id string) any {
 	}
 	h.mu.RUnlock()
 	sort.Strings(kids)
-	return map[string]any{"app": a, "insights": ins, "week": w, "usual": usual, "mins": mins, "lag": lag, "lagLast": last, "kids": kids, "since": max(h.oldest(), now-7*86400_000), "fix": h.det.fixFor(id)}
+	return map[string]any{"app": a, "insights": ins, "week": w, "usual": usual, "mins": mins, "lag": lag, "lagLast": last, "kids": kids, "since": max(h.oldest(), now-7*86400_000), "fix": h.det.FixFor(id)}
 }

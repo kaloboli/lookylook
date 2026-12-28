@@ -1,4 +1,4 @@
-package app
+package detect
 
 import (
 	"fmt"
@@ -23,26 +23,26 @@ type base struct {
 type Detector struct {
 	mu     sync.Mutex // a last reading can come in while LookyLook closes
 	over   bool
-	name   func(id string) string
-	info   func(id string) *model.AppInfo
-	frames func(app string, t0, t1 int64) []model.FramePt
-	events func(t0, t1 int64) []model.RawEvent
-	emit   func(*model.Incident)
-	remove func(id string)
+	Name   func(id string) string
+	Info   func(id string) *model.AppInfo
+	Frames func(app string, t0, t1 int64) []model.FramePt
+	Events func(t0, t1 int64) []model.RawEvent
+	Emit   func(*model.Incident)
+	Remove func(id string)
 
-	ring   []model.Tick
+	Ring   []model.Tick
 	apps   map[string]*base
 	seen   map[string]int64
 	pnBase float64
 	pgBase float64
 	clk    float64
-	maxNet float64
+	MaxNet float64
 	open   map[string]*track
 	done   []*model.Incident
 	ticks  int
 
 	drop    *dropout // connection trouble going on now
-	asksTwo bool     // the recorder asks a second address when the first is silent
+	AsksTwo bool     // the recorder asks a second address when the first is silent
 	twoLost uint32   // the second address's last pings, one bit each, set when lost
 	mute    int      // seconds in a row in which only the first address was silent
 	muted   bool
@@ -65,7 +65,7 @@ var feltKinds = map[string]bool{"stutter": true, "freeze": true, "hang": true}
 
 var rules = []rule{
 	{"stutter", 1, 3, func(d *Detector, t *model.Tick) (bool, float32, float32, int) {
-		if len(t.Hit) < 2 || t.Fg != t.Game || len(d.ring) < 3 || d.ring[len(d.ring)-2].Fg != t.Game || d.ring[len(d.ring)-3].Fg != t.Game {
+		if len(t.Hit) < 2 || t.Fg != t.Game || len(d.Ring) < 3 || d.Ring[len(d.Ring)-2].Fg != t.Game || d.Ring[len(d.Ring)-3].Fg != t.Game {
 			return false, 0, 0, 0
 		}
 		var worst, lost float32
@@ -96,7 +96,7 @@ var rules = []rule{
 	}},
 }
 
-func NewDetector() *Detector {
+func New() *Detector {
 	return &Detector{apps: map[string]*base{}, seen: map[string]int64{}, open: map[string]*track{}}
 }
 
@@ -106,21 +106,21 @@ func (d *Detector) Push(t *model.Tick) {
 	if d.over {
 		return
 	}
-	if n := len(d.ring); n > 0 && (float32(t.T-d.ring[n-1].T) > 5000+t.Stall*1.5 || t.T < d.ring[n-1].T) {
+	if n := len(d.Ring); n > 0 && (float32(t.T-d.Ring[n-1].T) > 5000+t.Stall*1.5 || t.T < d.Ring[n-1].T) {
 		// The PC slept or the clock moved. Nothing before this can explain anything after.
-		d.ring = d.ring[:0]
+		d.Ring = d.Ring[:0]
 		for k, tr := range d.open {
 			if tr.inc != nil {
 				d.finish(tr.inc)
 			}
 			delete(d.open, k)
 		}
-		d.closeNet()
+		d.CloseNet()
 	}
-	d.ring = append(d.ring, *t)
-	d.ring[len(d.ring)-1].Conns = nil // verdicts never look at single connections
-	if len(d.ring) > 120 {
-		d.ring = append(d.ring[:0], d.ring[len(d.ring)-120:]...)
+	d.Ring = append(d.Ring, *t)
+	d.Ring[len(d.Ring)-1].Conns = nil // verdicts never look at single connections
+	if len(d.Ring) > 120 {
+		d.Ring = append(d.Ring[:0], d.Ring[len(d.Ring)-120:]...)
 	}
 	d.ticks++
 	busy := false
@@ -171,7 +171,7 @@ func (d *Detector) Push(t *model.Tick) {
 		}
 	}
 	busy = d.watchNet(t) || busy
-	d.learn(t, busy)
+	d.Learn(t, busy)
 }
 
 func (d *Detector) victim(kind string, t *model.Tick) string {
@@ -188,8 +188,8 @@ func (d *Detector) victim(kind string, t *model.Tick) string {
 	return ""
 }
 
-// learn keeps track of what normal looks like, slowly, and not while something is wrong.
-func (d *Detector) learn(t *model.Tick, busy bool) {
+// Learn keeps track of what normal looks like, slowly, and not while something is wrong.
+func (d *Detector) Learn(t *model.Tick, busy bool) {
 	a := 0.03
 	if busy {
 		a = 0.004
@@ -235,12 +235,12 @@ func (d *Detector) learn(t *model.Tick, busy bool) {
 	if t.CPU > 15 {
 		ew(&d.clk, t.Clk)
 	}
-	d.maxNet = math.Max(d.maxNet*0.99998, float64(t.NI+t.NO))
+	d.MaxNet = math.Max(d.MaxNet*0.99998, float64(t.NI+t.NO))
 }
 
-func (d *Detector) window(t0, t1 int64) []model.Tick {
+func (d *Detector) Window(t0, t1 int64) []model.Tick {
 	var w []model.Tick
-	for _, t := range d.ring {
+	for _, t := range d.Ring {
 		if t.T >= t0-1000 && t.T <= t1+1000 {
 			w = append(w, t)
 		}
@@ -297,14 +297,14 @@ func sorted(m map[string]*peak, by func(*peak) float64) []*peak {
 
 func (d *Detector) finish(in *model.Incident) {
 	in.Open = false
-	w := d.window(in.T0, in.T1)
+	w := d.Window(in.T0, in.T1)
 	if len(w) == 0 {
 		return
 	}
-	in.Causes = d.causes(in, w)
+	in.Causes = d.Causes(in, w)
 	d.describe(in, w)
-	if d.frames != nil && in.App != "" && (in.Kind == "stutter" || in.Kind == "freeze") {
-		in.FT = thin(d.frames(in.App, in.T0-2000, in.T1+2000), 900)
+	if d.Frames != nil && in.App != "" && (in.Kind == "stutter" || in.Kind == "freeze") {
+		in.FT = thin(d.Frames(in.App, in.T0-2000, in.T1+2000), 900)
 	}
 
 	// A resource being maxed out is only evidence if lag was actually felt then.
@@ -320,8 +320,8 @@ func (d *Detector) finish(in *model.Incident) {
 			return
 		case (feltKinds[in.Kind] && !feltKinds[o.Kind]) || (in.Kind == "freeze" && o.Kind == "stutter"):
 			d.done = append(d.done[:i], d.done[i+1:]...)
-			if d.remove != nil {
-				d.remove(o.ID)
+			if d.Remove != nil {
+				d.Remove(o.ID)
 			}
 		}
 	}
@@ -338,7 +338,7 @@ func (d *Detector) finish(in *model.Incident) {
 				o.Causes, o.Conf = in.Causes, in.Conf
 			}
 			d.what(o)
-			d.emit(o)
+			d.Emit(o)
 			return
 		}
 	}
@@ -346,7 +346,7 @@ func (d *Detector) finish(in *model.Incident) {
 	if len(d.done) > 40 {
 		d.done = d.done[len(d.done)-40:]
 	}
-	d.emit(in)
+	d.Emit(in)
 }
 
 func thin(v []model.FramePt, n int) []model.FramePt {
@@ -392,7 +392,7 @@ var appFix = []struct{ match, fix string }{
 	{"dwm.exe", "Windows' own screen drawing. Mixed refresh rates between screens can trigger this."},
 }
 
-func (d *Detector) fixFor(id string) string {
+func (d *Detector) FixFor(id string) string {
 	i := d.appInfo(id)
 	if i == nil {
 		return ""
@@ -410,15 +410,15 @@ func (d *Detector) fixFor(id string) string {
 }
 
 func (d *Detector) appInfo(id string) *model.AppInfo {
-	if d.info == nil {
+	if d.Info == nil {
 		return nil
 	}
-	return d.info(id)
+	return d.Info(id)
 }
 
 func (d *Detector) nm(id string) string {
-	if d.name != nil {
-		if n := d.name(id); n != "" {
+	if d.Name != nil {
+		if n := d.Name(id); n != "" {
 			return n
 		}
 	}
@@ -449,7 +449,7 @@ var driverNames = map[string][2]string{
 	"bthport.sys":  {"the Bluetooth driver", "Update the Bluetooth driver, or try with Bluetooth off."},
 }
 
-func driverName(sys string) (string, string) {
+func DriverName(sys string) (string, string) {
 	l := strings.ToLower(sys)
 	if n, ok := driverNames[l]; ok {
 		return n[0], n[1]
@@ -485,7 +485,7 @@ var evCauses = []evCause{
 	{"microsoft-windows-kernel-processor-power", []int{37}, "clock", "cpu", "The motherboard held the processor back", "Check the power plan, cooling and BIOS power limits.", .72},
 }
 
-func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
+func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 	m := store.MergeTicks(w)
 	pk := d.peaks(w)
 	vic := in.App
@@ -506,8 +506,8 @@ func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
 	}
 
 	// What Windows itself wrote down in those seconds.
-	if d.events != nil {
-		for _, e := range d.events(in.T0-8000, in.T1+8000) {
+	if d.Events != nil {
+		for _, e := range d.Events(in.T0-8000, in.T1+8000) {
 			for _, c := range evCauses {
 				if c.prov == strings.ToLower(e.Prov) {
 					for _, id := range c.ids {
@@ -523,7 +523,7 @@ func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
 
 	// Drivers
 	if m.DpcMs >= 1 || m.Dpc >= 8 {
-		who, fix := driverName(m.DpcDrv)
+		who, fix := DriverName(m.DpcDrv)
 		s := .35
 		switch {
 		case m.DpcMs >= 8:
@@ -550,7 +550,7 @@ func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
 				break
 			}
 			add(model.Cause{Kind: "cpu", App: p.K, Lane: "cpu", Text: fmt.Sprintf("%s used %.0f%% of the processor", d.nm(p.K), p.C),
-				Fix: d.fixFor(p.K), Score: .35 + float64(p.C)/100*.65, Ev: append([]string{fmt.Sprintf("Normally around %.0f%%", p.base.cpu)}, started(p)...)})
+				Fix: d.FixFor(p.K), Score: .35 + float64(p.C)/100*.65, Ev: append([]string{fmt.Sprintf("Normally around %.0f%%", p.base.cpu)}, started(p)...)})
 		}
 	} else {
 		for i, p := range sorted(pk, func(p *peak) float64 { return float64(p.P) - p.base.cpu }) {
@@ -566,7 +566,7 @@ func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
 				s += .06
 			}
 			add(model.Cause{Kind: "cpu", App: p.K, Lane: "cpu", Text: fmt.Sprintf("%s jumped to %.0f%% of the processor", d.nm(p.K), p.P),
-				Fix: d.fixFor(p.K), Score: s,
+				Fix: d.FixFor(p.K), Score: s,
 				Ev: append([]string{fmt.Sprintf("Normally around %.0f%%", p.base.cpu), fmt.Sprintf("Processor peaked at %.0f%% overall", m.CPUp)}, started(p)...)})
 		}
 		if v := pk[vic]; v != nil && m.Core >= 97 && float64(v.C) >= 80/cores && m.GPU < 85 && in.Kind == "stutter" {
@@ -604,7 +604,7 @@ func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
 				if p.start {
 					s += .05
 				}
-				add(model.Cause{Kind: "disk", App: p.K, Lane: "disk", Text: d.nm(p.K) + " kept the disk busy", Score: s, Ev: ev, Fix: d.fixFor(p.K)})
+				add(model.Cause{Kind: "disk", App: p.K, Lane: "disk", Text: d.nm(p.K) + " kept the disk busy", Score: s, Ev: ev, Fix: d.FixFor(p.K)})
 			}
 		}
 		if len(pk) > 0 && m.DLat >= 400 && m.DR+m.DW < 5e6 {
@@ -674,7 +674,7 @@ func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
 		}
 		if p.K != vic && float64(p.G)-p.base.gpu >= 10 && m.GPU >= 80 {
 			add(model.Cause{Kind: "gpu", App: p.K, Lane: "gpu", Text: fmt.Sprintf("%s took %.0f%% of the graphics card", d.nm(p.K), p.G), Score: .55 + .25*model.Clamp(float64(p.G)/50, 0, 1),
-				Ev: []string{fmt.Sprintf("Normally around %.0f%%", p.base.gpu)}, Fix: d.fixFor(p.K)})
+				Ev: []string{fmt.Sprintf("Normally around %.0f%%", p.base.gpu)}, Fix: d.FixFor(p.K)})
 		}
 	}
 

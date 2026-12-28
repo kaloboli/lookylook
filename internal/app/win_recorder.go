@@ -19,6 +19,7 @@ import (
 	"lookylook/internal/decode"
 	"lookylook/internal/flags"
 	"lookylook/internal/model"
+	"lookylook/internal/power"
 )
 
 type Recorder struct {
@@ -71,7 +72,6 @@ func NewRecorder(h *Hub) *Recorder {
 		defer r.rttMu.RUnlock()
 		return r.rtt[k]
 	}
-	h.det.frames = r.agg.Frames
 	r.Apply(h.set)
 	return r
 }
@@ -223,10 +223,10 @@ func (r *Recorder) every(d time.Duration, fn func() error) error {
 
 func (r *Recorder) Start() {
 	h := r.hub
-	h.pc = pcInfo()
-	r.agg.cpuBand[0], r.agg.cpuBand[1] = cpuRange(h.pc.CPU)
-	h.det.asksTwo = true
-	admin := h.pc.Admin
+	pc := pcInfo()
+	h.RecordedBy(pc, r.agg.Frames)
+	r.agg.cpuBand[0], r.agg.cpuBand[1] = power.Range(pc.CPU)
+	admin := pc.Admin
 	if admin {
 		enablePrivilege("SeDebugPrivilege")
 		enablePrivilege("SeSystemProfilePrivilege")
@@ -282,7 +282,7 @@ func (r *Recorder) Start() {
 	go func() {
 		select {
 		case <-first:
-			safely(func() { h.CheckRestart(last, h.pc.Boot) })
+			safely(func() { h.CheckRestart(last, pc.Boot) })
 		case <-r.stop:
 		case <-time.After(3 * time.Minute):
 		}

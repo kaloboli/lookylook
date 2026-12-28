@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lookylook/internal/demo"
 )
 
 func demoHub(t *testing.T) *Hub { return demoHubFor(t, .6) }
@@ -26,7 +28,7 @@ func demoHubFor(t *testing.T, hours float64) *Hub {
 	t.Cleanup(h.Close)
 	stop := make(chan struct{})
 	close(stop)
-	NewSim(h).Run(hours, stop)
+	demo.New(h).Run(hours, stop)
 	if h.ring.Empty() || len(h.incs) == 0 {
 		t.Fatalf("demo recorded nothing, or no incidents (%d)", len(h.incs))
 	}

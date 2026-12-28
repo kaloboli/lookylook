@@ -1,13 +1,10 @@
-package app
+package detect
 
 import (
 	"fmt"
 	"math"
 	"math/bits"
-	"os"
-	"path/filepath"
 	"slices"
-	"time"
 
 	"lookylook/internal/model"
 )
@@ -16,8 +13,8 @@ import (
 // second. A line that flaps for six minutes is one event with one cause, and a
 // single slow reply says nothing about a cable.
 
-// linkStat is what a run of pings to one place says.
-type linkStat struct {
+// LinkStat is what a run of pings to one place says.
+type LinkStat struct {
 	N    int     `json:"n"`
 	Lost int     `json:"lost"`
 	Mid  float32 `json:"mid"` // typical answer, ms
@@ -25,27 +22,27 @@ type linkStat struct {
 }
 
 const (
-	badShare = .04 // this many lost, and a link counts as bad
+	BadShare = .04 // this many lost, and a link counts as bad
 	badMid   = 25  // or this slow to answer, typically
 )
 
-// bad is the one rule for whether the way to the router is at fault. The
+// AtFault is the one rule for whether the way to the router is at fault. The
 // Network page and the lag verdicts both ask here.
-func (s linkStat) bad() bool {
-	return s.N > 0 && (s.lossy() || s.N >= 10 && s.Mid > badMid)
+func (s LinkStat) AtFault() bool {
+	return s.N > 0 && (s.Lossy() || s.N >= 10 && s.Mid > badMid)
 }
 
-func (s linkStat) lossy() bool { return s.Lost > 0 && float64(s.Lost) >= badShare*float64(s.N) }
+func (s LinkStat) Lossy() bool { return s.Lost > 0 && float64(s.Lost) >= BadShare*float64(s.N) }
 
-func (s linkStat) share() float64 { return float64(s.Lost) / float64(max(s.N, 1)) }
+func (s LinkStat) share() float64 { return float64(s.Lost) / float64(max(s.N, 1)) }
 
-// tally adds up pings without keeping them, however long the trouble lasts.
-type tally struct {
-	linkStat
+// Tally adds up pings without keeping them, however long the trouble lasts.
+type Tally struct {
+	LinkStat
 	bins [64]uint32 // answers by time, in steps of a fifth
 }
 
-func (t *tally) add(v float32) {
+func (t *Tally) Add(v float32) {
 	t.N++
 	if v < 0 {
 		t.Lost++
@@ -55,8 +52,8 @@ func (t *tally) add(v float32) {
 	t.bins[int(model.Clamp(math.Log(math.Max(float64(v), .1)/.1)/math.Log(1.2), 0, 63))]++
 }
 
-func (t *tally) stat() linkStat {
-	s := t.linkStat
+func (t *Tally) Stat() LinkStat {
+	s := t.LinkStat
 	half, sum := uint32(s.N-s.Lost)/2, uint32(0)
 	for i, n := range t.bins {
 		if sum += n; n > 0 && sum > half {
@@ -71,8 +68,8 @@ func (t *tally) stat() linkStat {
 // because the seconds themselves are forgotten after two minutes.
 type dropout struct {
 	t0, last    int64 // first and last bad second
-	router, net tally
-	second, hop tally   // only asked around a lost ping
+	router, net Tally
+	second, hop Tally   // only asked around a lost ping
 	bad         []int64 // the last few
 	badN        int
 	opened      bool
@@ -89,8 +86,8 @@ type pinged struct {
 }
 
 const (
-	joinGap   = 60_000 // quiet for this long, and it's over
-	openAhead = 10_000 // how far back a single lost ping still belongs to it
+	JoinGap   = 60_000 // quiet for this long, and it's over
+	OpenAhead = 10_000 // how far back a single lost ping still belongs to it
 	muteAfter = 10     // seconds of silence from the first address alone before the second takes over
 )
 
@@ -126,16 +123,16 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 		slow := t.PN > 0 && d.pnBase > 0 && float64(t.PN) > math.Max(80, d.pnBase*3)
 		shaky := bits.OnesCount32(d.twoLost&(1<<30-1)) >= 2 // the second address keeps losing some too
 		bad = slow || t.PN == -1 && (t.P2 <= 0 || shaky)
-		sure = slow || t.P2 == -1 || shaky || !d.asksTwo // one silent address is not an outage
+		sure = slow || t.P2 == -1 || shaky || !d.AsksTwo // one silent address is not an outage
 		if t.PN == -1 && t.P2 > 0 && !shaky {
 			p.pn = t.P2
 		}
 	}
 	o := d.drop
-	if o != nil && !o.opened && t.T-o.t0 > openAhead { // a ping lost now and then is just that
+	if o != nil && !o.opened && t.T-o.t0 > OpenAhead { // a ping lost now and then is just that
 		var k []int64
 		for _, b := range o.bad {
-			if t.T-b <= openAhead {
+			if t.T-b <= OpenAhead {
 				k = append(k, b)
 			}
 		}
@@ -159,8 +156,8 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 			o.opened = true
 			d.tellNet(true)
 		}
-	} else if o.opened && t.T-o.last >= joinGap {
-		d.closeNet()
+	} else if o.opened && t.T-o.last >= JoinGap {
+		d.CloseNet()
 		return false
 	}
 	if o.opened && t.T-o.told >= 10_000 {
@@ -172,8 +169,8 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 // startAt begins again at a later lost ping, from the seconds still at hand.
 func (d *Detector) startAt(bad []int64) *dropout {
 	o := &dropout{t0: bad[0]}
-	for i := range d.ring[:max(len(d.ring)-1, 0)] {
-		if t := &d.ring[i]; t.T >= bad[0] {
+	for i := range d.Ring[:max(len(d.Ring)-1, 0)] {
+		if t := &d.Ring[i]; t.T >= bad[0] {
 			o.take(pinged{t.T, t.PG, t.PN, t.P2, t.PH}, slices.Contains(bad, t.T), t)
 		}
 	}
@@ -187,16 +184,16 @@ func (o *dropout) take(p pinged, bad bool, t *model.Tick) {
 	}
 	for _, q := range o.tail {
 		if q.pg != -2 {
-			o.router.add(q.pg)
+			o.router.Add(q.pg)
 		}
 		if q.pn != -2 {
-			o.net.add(q.pn)
+			o.net.Add(q.pn)
 		}
 		if q.p2 != 0 {
-			o.second.add(q.p2)
+			o.second.Add(q.p2)
 		}
 		if q.ph != 0 {
-			o.hop.add(q.ph)
+			o.hop.Add(q.ph)
 		}
 	}
 	o.tail = o.tail[:0]
@@ -219,11 +216,11 @@ func (o *dropout) take(p pinged, bad bool, t *model.Tick) {
 func (d *Detector) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.closeNet()
+	d.CloseNet()
 	d.over = true
 }
 
-func (d *Detector) closeNet() {
+func (d *Detector) CloseNet() {
 	if d.drop != nil && d.drop.opened {
 		d.tellNet(false)
 	}
@@ -274,7 +271,7 @@ func (d *Detector) tellNet(open bool) {
 	if open {
 		in.What += " so far"
 	}
-	d.emit(in)
+	d.Emit(in)
 }
 
 // lasted writes a length of time the way people say it.
@@ -294,25 +291,25 @@ func lasted(ms int64) string {
 
 // verdict names the link that explains the losses.
 func (o *dropout) verdict(d *Detector) []model.Cause {
-	r, n, two, hop := o.router.stat(), o.net.stat(), o.second.stat(), o.hop.stat()
+	r, n, two, hop := o.router.Stat(), o.net.Stat(), o.second.Stat(), o.hop.Stat()
 	var cs []model.Cause
 	flooded := false
-	if tot := float64(o.in + o.out); tot > 1.5e6 && tot > d.maxNet*.35 {
+	if tot := float64(o.in + o.out); tot > 1.5e6 && tot > d.MaxNet*.35 {
 		flooded = true
 		dir, v := "downloading", o.in
 		if o.out > o.in {
 			dir, v = "uploading", o.out
 		}
 		cs = append(cs, model.Cause{Kind: "traffic", App: o.app, Lane: "net", Text: fmt.Sprintf("%s was %s at %s/s and filled the connection", d.nm(o.app), dir, model.FmtBytes(float64(v))),
-			Score: .6 + .3*model.Clamp(tot/math.Max(d.maxNet, 1), 0, 1), Fix: model.FirstOf(d.fixFor(o.app), "Limit its speed, or turn on smart queue (SQM/QoS) in your router."),
-			Ev: []string{fmt.Sprintf("%.0f%% of the most this connection has carried", model.Clamp(tot/math.Max(d.maxNet, 1)*100, 0, 100))}})
+			Score: .6 + .3*model.Clamp(tot/math.Max(d.MaxNet, 1), 0, 1), Fix: model.FirstOf(d.FixFor(o.app), "Limit its speed, or turn on smart queue (SQM/QoS) in your router."),
+			Ev: []string{fmt.Sprintf("%.0f%% of the most this connection has carried", model.Clamp(tot/math.Max(d.MaxNet, 1)*100, 0, 100))}})
 	}
 	reply := ""
 	if r.N > r.Lost {
 		reply = fmt.Sprintf(", typically answering in %s", model.FmtMs(float64(r.Mid)))
 	}
 	router := fmt.Sprintf("Your router missed %d of %s%s", r.Lost, model.Plural(r.N, "ping", "pings"), reply)
-	if r.bad() {
+	if r.AtFault() {
 		// What gets lost on the way to the router is lost to the internet too. If
 		// that explains less than half of the losses, the rest happened further on.
 		s := .88
@@ -331,7 +328,7 @@ func (o *dropout) verdict(d *Detector) []model.Cause {
 			switch {
 			case two.N == 0:
 				c.Ev = append(c.Ev, "Only one address was asked, so that address itself could have been the silent one")
-			case two.Lost >= 2 && two.share() >= math.Max(badShare, n.share()/3):
+			case two.Lost >= 2 && two.share() >= math.Max(BadShare, n.share()/3):
 				c.Score = .9
 				c.Ev = append(c.Ev, fmt.Sprintf("A second address was silent too, %d of %d times", two.Lost, two.N))
 			default:
@@ -370,96 +367,3 @@ func (o *dropout) verdict(d *Detector) []model.Cause {
 }
 
 // ---- judging what's already on record ----
-
-// Rejudge goes over the connection trouble of the past week with the rules of
-// today, so that "same cause 8 times" counts like with like.
-func (h *Hub) Rejudge(now int64) {
-	type span struct{ a, b int64 }
-	var spans []span
-	h.mu.RLock()
-	for _, i := range h.incs {
-		if i.Kind != "net" || i.V >= 2 {
-			continue
-		}
-		if n := len(spans); n > 0 && i.T0-spans[n-1].b < 3*joinGap {
-			spans[n-1].b = max(spans[n-1].b, i.T1)
-		} else {
-			spans = append(spans, span{i.T0, i.T1})
-		}
-	}
-	h.mu.RUnlock()
-	if len(spans) == 0 {
-		return
-	}
-	top := 0.0
-	for _, t := range h.store.Roll(now-7*86400_000, now) {
-		top = math.Max(top, float64(t.NI+t.NO))
-	}
-	for _, s := range spans {
-		var found []*model.Incident
-		d := NewDetector()
-		d.name, d.info, d.maxNet = h.AppName, h.App, top
-		d.emit = func(in *model.Incident) {
-			if in.Open || in.Kind != "net" {
-				return
-			}
-			c := *in
-			found = append(found, &c)
-		}
-		secs := 0
-		h.store.Each(s.a-5*60_000, s.b+joinGap+10_000, func(t *model.Tick) {
-			if t.T >= s.a-openAhead {
-				secs++
-			}
-			d.Push(t)
-		})
-		d.closeNet()
-		h.replaceNet(s.a, s.b, found, secs > 0)
-		time.Sleep(20 * time.Millisecond) // stay out of the way
-	}
-	h.Flush()
-}
-
-// replaceNet swaps the old verdicts in a stretch for the new ones. Where the
-// seconds are gone, the old event stays but no longer counts as "the same".
-func (h *Hub) replaceNet(a, b int64, found []*model.Incident, have bool) {
-	found = slices.DeleteFunc(found, func(i *model.Incident) bool { return i.T1 < a-joinGap || i.T0 > b+joinGap })
-	h.mu.Lock()
-	votes := map[string]int{}
-	var gone []string
-	keep := h.incs[:0:0]
-	for _, i := range h.incs {
-		if i.Kind != "net" || i.V >= 2 || i.T0 < a || i.T0 > b {
-			keep = append(keep, i)
-			continue
-		}
-		if !have {
-			c := *i
-			c.V, c.Sig = 2, c.Sig+"|before"
-			keep = append(keep, &c)
-			continue
-		}
-		if i.Vote != 0 && len(i.Causes) > 0 {
-			votes[i.Causes[0].Kind] = i.Vote
-		}
-		gone = append(gone, i.ID)
-	}
-	for _, f := range found {
-		if have && !slices.ContainsFunc(keep, func(k *model.Incident) bool { return k.ID == f.ID }) {
-			f.Vote = votes[f.Causes[0].Kind] // a yes or no to a verdict that still stands
-			keep = append(keep, f)
-		}
-	}
-	slices.SortStableFunc(keep, func(x, y *model.Incident) int { return int(model.Clamp(float64(x.T0-y.T0), -1, 1)) })
-	h.incs, h.incDirty = keep, true
-	h.mu.Unlock()
-	for _, id := range gone {
-		os.Remove(filepath.Join(h.store.Dir, "inc", id+".json"))
-		h.cast("drop", id)
-	}
-	if have {
-		for _, f := range found {
-			h.cast("incident", f)
-		}
-	}
-}

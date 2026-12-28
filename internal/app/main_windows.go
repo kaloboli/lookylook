@@ -25,6 +25,7 @@ import (
 
 	"lookylook"
 	"lookylook/internal/decode"
+	"lookylook/internal/demo"
 	"lookylook/internal/model"
 )
 
@@ -135,7 +136,7 @@ func elevate() bool {
 }
 
 func Main() {
-	demo := flag.Bool("demo", false, "show scripted demo data instead of this PC")
+	pretend := flag.Bool("demo", false, "show scripted demo data instead of this PC")
 	dir := flag.String("dir", "", "where to keep recordings")
 	background := flag.Bool("background", false, "started by Windows")
 	elevated := flag.Bool("elevated", false, "")
@@ -186,7 +187,7 @@ func Main() {
 		return
 	}
 	old := ""
-	if !*demo {
+	if !*pretend {
 		if old = running(); old != "" && !newer(model.Version, old) {
 			if !*noui {
 				wake()
@@ -194,7 +195,7 @@ func Main() {
 			return
 		}
 	}
-	if !*demo && !*elevated && !isAdmin() {
+	if !*pretend && !*elevated && !isAdmin() {
 		if elevate() {
 			return
 		}
@@ -207,19 +208,19 @@ func Main() {
 		say("An older version is still recording.\n\nRight-click its icon next to the clock, choose Stop recording and quit, then open this file again.")
 		return
 	}
-	if !*demo && *dir == "" && isAdmin() { // without those rights the old program can't be cleared away either
+	if !*pretend && *dir == "" && isAdmin() { // without those rights the old program can't be cleared away either
 		moveData(filepath.Dir(dataDir()))
 	}
 	if *dir != "" {
 		*portable = true // a folder of its own means a copy for trying things
 	} else {
 		*dir = dataDir()
-		if *demo {
+		if *pretend {
 			*dir = filepath.Join(os.TempDir(), "LookyLook demo")
 			os.RemoveAll(*dir)
 		}
 	}
-	if !*demo {
+	if !*pretend {
 		pCreateMutex.Call(0, 0, up(u16(oldLock))) // so the old program doesn't start beside this one
 		m, _, e := pCreateMutex.Call(0, 0, up(u16(`Local\LookyLookRecorder`)))
 		if m != 0 && e == syscall.Errno(183) {
@@ -243,7 +244,7 @@ func Main() {
 	debug.SetGCPercent(50)
 	debug.SetMemoryLimit(300 << 20)
 
-	h, err := NewHub(*dir, *demo)
+	h, err := NewHub(*dir, *pretend)
 	if err != nil {
 		say("Can't open the recording folder.\n\n" + err.Error())
 		return
@@ -256,8 +257,8 @@ func Main() {
 	a := &app{h: h, s: s}
 	h.ctl = a
 	stop := make(chan struct{})
-	if *demo {
-		go NewSim(h).Run(1.5, stop)
+	if *pretend {
+		go demo.New(h).Run(1.5, stop)
 	} else {
 		a.r = NewRecorder(h)
 		a.r.Start()
