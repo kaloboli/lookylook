@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 )
 
 var keySealer sealer // the demo keeps a key in memory only
@@ -30,7 +31,7 @@ func Main() {
 	flag.Parse()
 	go memOnSignal()
 	debug.SetGCPercent(50)
-	h, err := NewHub(*dir, true)
+	h, err := hub.New(*dir, true)
 	if err != nil {
 		log.Fatal(err)
 	}

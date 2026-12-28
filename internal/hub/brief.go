@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"fmt"
@@ -18,7 +18,7 @@ import (
 // The brief is a stretch of the recording written out for Claude to read. It is
 // the only thing Explain hands over, and the person can read it first.
 
-type ask struct {
+type Ask struct {
 	From  int64  `json:"from"`
 	To    int64  `json:"to"`
 	Focus string `json:"focus,omitempty"` // program the question is about
@@ -31,7 +31,7 @@ type ask struct {
 
 const maxQuestion = 600
 
-func (a *ask) ok(now int64) bool {
+func (a *Ask) OK(now int64) bool {
 	a.Q = strings.TrimSpace(strings.Map(func(r rune) rune {
 		if r < 32 && r != '\n' {
 			return ' '
@@ -313,7 +313,7 @@ func spanText(ms int64) string {
 }
 
 // Brief writes the recording between two moments out as text.
-func (h *Hub) Brief(a ask) string {
+func (h *Hub) Brief(a Ask) string {
 	from, to := a.From, a.To
 	if now := time.Now().UnixMilli(); to > now {
 		to = now
@@ -386,13 +386,13 @@ func (h *Hub) Brief(a ask) string {
 
 	os := pc.OS
 	p("## The PC\n\n%s, %s (%d threads), %s, %d GB memory\n\n", os, model.FirstNonEmpty(sc.text(pc.CPU, 80), "processor not named"), pc.Cores, model.FirstNonEmpty(sc.text(pc.GPU, 80), "graphics card not named"), pc.RAM)
-	if a.Dev != "" && h.devText != nil {
-		if t := h.devText(a.Dev); t != "" {
+	if a.Dev != "" && h.help.Device != nil {
+		if t := h.help.Device(a.Dev); t != "" {
 			p("## The part the question is about\n\n%s\n", sc.lines(t))
 		}
 	}
-	if a.Home != "" && h.homeText != nil {
-		if t := h.homeText(a.Home); t != "" {
+	if a.Home != "" && h.help.Home != nil {
+		if t := h.help.Home(a.Home); t != "" {
 			p("## The home network\n\nEvery device was asked directly by this PC. Phones and laptops are only counted, names were taken out, and how much each device downloads can't be seen from a PC.\n\n%s\n", sc.lines(t))
 		}
 	}

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
 )
@@ -51,13 +53,13 @@ func perfect() TuneFacts {
 const t0 = int64(1_800_000_000_000)
 
 func tuner(t *testing.T, x *fakeTune, minutes []store.Minute) *Tuner {
-	h, err := NewHub(t.TempDir(), false)
+	h, err := hub.New(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(h.Close)
 	for _, m := range minutes {
-		h.mins.Write(m)
+		h.Minutes().Write(m)
 	}
 	return NewTuner(h, x)
 }
@@ -390,17 +392,17 @@ func TestChannelWidth(t *testing.T) {
 }
 
 func TestRouterTimesLookBack(t *testing.T) {
-	h := runSim(t, 600)
-	h.mins.Close()
-	last := h.store.Last().T
+	h := recorded(t, 600)
+	h.Minutes().Close()
+	last := h.Store().Last().T
 	var live []store.Minute
-	h.mins.Each(0, last+60_000, func(m *store.Minute) { live = append(live, *m) })
+	h.Minutes().Each(0, last+60_000, func(m *store.Minute) { live = append(live, *m) })
 	n := store.NewMinutes(t.TempDir())
 	for _, m := range live {
 		m.RW = 0
 		n.Write(m)
 	}
-	n.Router(h.store, last+60_000)
+	n.Router(h.Store(), last+60_000)
 	i := 0
 	n.Each(0, last+60_000, func(m *store.Minute) {
 		if *m != live[i] {
@@ -439,13 +441,13 @@ func TestSmallReaders(t *testing.T) {
 
 // The look back must give the same minutes as recording them live.
 func TestMinutesLookBack(t *testing.T) {
-	h := runSim(t, 1500)
-	h.mins.Close()
-	last := h.store.Last().T
+	h := recorded(t, 1500)
+	h.Minutes().Close()
+	last := h.Store().Last().T
 	var live, back []store.Minute
-	h.mins.Each(0, last+60_000, func(m *store.Minute) { live = append(live, *m) })
+	h.Minutes().Each(0, last+60_000, func(m *store.Minute) { live = append(live, *m) })
 	n := store.NewMinutes(t.TempDir())
-	n.LookBack(h.store, last/60_000*60_000)
+	n.LookBack(h.Store(), last/60_000*60_000)
 	n.Each(0, last+60_000, func(m *store.Minute) { back = append(back, *m) })
 	if len(live) < 24 || len(back) < len(live)-1 {
 		t.Fatalf("%d live, %d looked back", len(live), len(back))
@@ -485,4 +487,15 @@ func TestBiosStepsStartWithTheKey(t *testing.T) {
 	if n != 15 {
 		t.Errorf("want 15 BIOS suggestions, got %d", n)
 	}
+}
+
+// recorded is a closed hub with this many seconds of the demo in it.
+func recorded(t *testing.T, secs int) *hub.Hub {
+	h, err := hub.New(t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	demo.New(h).Play(secs)
+	h.Close()
+	return h
 }

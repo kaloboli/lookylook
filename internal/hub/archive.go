@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"bytes"
@@ -79,7 +79,7 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 		h.put.mu.Unlock()
 	}
 	if len(done) > 0 { // one message, however many there are
-		h.cast("arch", map[string]any{"what": what, "ids": done, "on": on})
+		h.Cast("arch", map[string]any{"what": what, "ids": done, "on": on})
 	}
 	return done
 }

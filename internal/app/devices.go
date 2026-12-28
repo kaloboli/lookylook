@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"lookylook/internal/detect"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 )
 
@@ -116,7 +117,7 @@ type checked struct {
 }
 
 type Devices struct {
-	h      *Hub
+	h      *hub.Hub
 	mu     sync.Mutex
 	hw     *Hardware
 	at     time.Time
@@ -131,10 +132,10 @@ type Devices struct {
 	amdAsk func(ctx context.Context, page string) (*Update, error)
 }
 
-func NewDevices(h *Hub) *Devices {
+func NewDevices(h *hub.Hub) *Devices {
 	d := &Devices{h: h, read: readHardware, offers: windowsOffers, hc: &http.Client{Timeout: 25 * time.Second}}
 	d.nvAsk, d.amdAsk = d.nvidia, d.amdChipset
-	h.store.LoadJSON("devices.json", &d.last)
+	h.Store().LoadJSON("devices.json", &d.last)
 	return d
 }
 
@@ -354,7 +355,7 @@ func (c *Devices) lagByDriver() map[string]*drvLag {
 	}
 	now := time.Now().UnixMilli()
 	m := map[string]*drvLag{}
-	rows := c.h.store.Roll(now-7*86400_000, now)
+	rows := c.h.Store().Roll(now-7*86400_000, now)
 	for i := range rows {
 		t := &rows[i]
 		if t.DpcMs < 1 || t.DpcDrv == "" {
@@ -407,7 +408,7 @@ func (c *Devices) List() (map[string]any, error) {
 	}
 	now := time.Now().UnixMilli()
 	lag := c.lagByDriver()
-	groups, _ := c.h.ev.Groups()
+	groups, _ := c.h.Events().Groups()
 	list := append([]Device{}, hw.Devices...)
 	if hw.Board.Model != "" {
 		mk, _ := boardMaker(hw.Board.Maker)
@@ -580,7 +581,7 @@ func (c *Devices) Check() error {
 			if d.Kind == "gpu" && makerOf(d.HW) == "NVIDIA" {
 				name := d.Name
 				run(func() {
-					u, link, err := c.nvAsk(ctx, name, strings.Contains(c.h.pc.OS, "Windows 11"))
+					u, link, err := c.nvAsk(ctx, name, strings.Contains(c.h.PC().OS, "Windows 11"))
 					if err != nil {
 						note("NVIDIA's version check didn't answer. Its page is linked on the graphics card.")
 						return
@@ -619,8 +620,8 @@ func (c *Devices) Check() error {
 		c.mu.Lock()
 		c.last, c.busy, c.at = n, false, time.Time{}
 		c.mu.Unlock()
-		c.h.store.SaveJSON("devices.json", n)
-		c.h.cast("devices", n.At)
+		c.h.Store().SaveJSON("devices.json", n)
+		c.h.Cast("devices", n.At)
 	}()
 	return nil
 }

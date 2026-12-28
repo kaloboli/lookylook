@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"lookylook/internal/flags"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 type fakeDev struct {
@@ -110,13 +112,13 @@ const (
 type netRig struct {
 	*HomeNet
 	f   *fakeNet
-	h   *Hub
+	h   *hub.Hub
 	t   int64
 	tst *testing.T
 }
 
 func newRig(t *testing.T) *netRig {
-	h, err := NewHub(t.TempDir(), false)
+	h, err := hub.New(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +159,7 @@ func (r *netRig) say(mac string) Verdict {
 	return d.judge(r.t, r.live[d.ID], r.routerLoss(), r.link)
 }
 func (r *netRig) flags(rule string) (out []*model.Flag) {
-	for _, f := range r.h.fl.List() {
+	for _, f := range r.h.Flags().List() {
 		if f.Rule == rule {
 			out = append(out, f)
 		}
@@ -332,10 +334,10 @@ func TestOwnOutageBlamesNobody(t *testing.T) {
 	r.Do("on", "", "", 0)
 	r.run(5 * time.Minute)
 	for i := 0; i < 60; i++ {
-		r.h.ring.Push(&model.Tick{T: r.t - int64(80-i)*1000, PG: 1})
+		r.h.Recent(func(q *store.Recent) { q.Push(&model.Tick{T: r.t - int64(80-i)*1000, PG: 1}) })
 	}
 	for i := 0; i < 20; i++ {
-		r.h.ring.Push(&model.Tick{T: r.t - int64(20-i)*1000, PG: -1})
+		r.h.Recent(func(q *store.Recent) { q.Push(&model.Tick{T: r.t - int64(20-i)*1000, PG: -1}) })
 	}
 	r.f.set("192.168.1.10", nil)
 	r.run(5 * time.Minute)

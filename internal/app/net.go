@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"lookylook"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // The home network, seen from this PC. There is no router login anywhere in
@@ -106,7 +108,7 @@ type devLive struct {
 }
 
 type HomeNet struct {
-	h    *Hub
+	h    *hub.Hub
 	io   NetIO
 	now  func() int64
 	nap  func(time.Duration)
@@ -142,9 +144,9 @@ const (
 	phoneGrace = 10 * 60_000
 )
 
-func NewHomeNet(h *Hub, io NetIO) *HomeNet {
+func NewHomeNet(h *hub.Hub, io NetIO) *HomeNet {
 	n := &HomeNet{h: h, io: io, now: func() int64 { return time.Now().UnixMilli() }, nap: time.Sleep, live: map[string]*devLive{}, slot: make(chan struct{}, 6)}
-	h.store.LoadJSON("net.json", &n.homes)
+	h.Store().LoadJSON("net.json", &n.homes)
 	n.homes = slices.DeleteFunc(n.homes, func(o *NetHome) bool { return o == nil || len(o.RMACs) == 0 })
 	for _, o := range n.homes {
 		if o.Devs == nil {
@@ -266,7 +268,7 @@ func (n *HomeNet) Save() {
 
 func (n *HomeNet) save() {
 	n.dirty, n.saved = false, n.now()
-	n.h.store.SaveJSON("net.json", n.homes)
+	n.h.Store().SaveJSON("net.json", n.homes)
 }
 
 // readLink notices which network this PC is on. A network is recognised by
@@ -412,20 +414,19 @@ func (n *HomeNet) check(id string, pings int) {
 
 // cutOff reports whether this PC can't even reach its router at the moment.
 func (n *HomeNet) cutOff() bool {
-	n.h.mu.RLock()
-	defer n.h.mu.RUnlock()
-	end := n.h.ring.Last.T
 	lost, ok, ever := 0, 0, false
-	n.h.ring.Base(func(t *model.Tick) {
-		ever = ever || t.PG >= 0 // a router that never answers pings proves nothing
-		if t.T <= end-10_000 {
-			return
-		}
-		if t.PG >= 0 {
-			ok++
-		} else if t.PG == -1 {
-			lost++
-		}
+	n.h.Recent(func(r *store.Recent) {
+		r.Base(func(t *model.Tick) {
+			ever = ever || t.PG >= 0 // a router that never answers pings proves nothing
+			if t.T <= r.Last.T-10_000 {
+				return
+			}
+			if t.PG >= 0 {
+				ok++
+			} else if t.PG == -1 {
+				lost++
+			}
+		})
 	})
 	return ever && lost > ok
 }
@@ -824,7 +825,7 @@ func (h *NetHome) prune(now int64) {
 
 // ---------- things worth a warning ----------
 
-func (n *HomeNet) flag(f model.Flag) string { return n.h.fl.Home(f) }
+func (n *HomeNet) flag(f model.Flag) string { return n.h.Flags().Home(f) }
 
 func (n *HomeNet) newcomer(d *NetDev) {
 	sev, k := 2, d.kind(n.link)
@@ -944,7 +945,7 @@ func (n *HomeNet) tell() {
 	k := fmt.Sprint(s)
 	if k != n.told {
 		n.told = k
-		go n.h.cast("net", s)
+		go n.h.Cast("net", s)
 	}
 }
 
@@ -953,7 +954,7 @@ func (n *HomeNet) tell2() {
 	s := n.sum()
 	n.told = fmt.Sprint(s)
 	n.mu.Unlock()
-	n.h.cast("net", s)
+	n.h.Cast("net", s)
 }
 
 type NetSum struct {

@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"encoding/json"
@@ -40,9 +40,6 @@ func (h *Hub) RecordedBy(pc model.PCInfo, frames func(app string, t0, t1 int64) 
 	h.pc, h.det.Frames, h.det.AsksTwo = pc, frames, true
 }
 
-// Flags is what looks out for things worth a flag.
-func (h *Hub) Flags() *flags.Flagger { return h.fl }
-
 // Launch notes who started a program and when.
 func (h *Hub) Launch(id, by string, began int64) {
 	h.mu.Lock()
@@ -60,7 +57,7 @@ func (h *Hub) Launch(id, by string, began int64) {
 	h.appsDirty = true
 	c := *a
 	h.mu.Unlock()
-	h.cast("app", c)
+	h.Cast("app", c)
 }
 
 // Autos notes which programs are set to start with Windows, by file.
@@ -78,7 +75,7 @@ func (h *Hub) Autos(where map[string]string) {
 	}
 	h.mu.Unlock()
 	for _, a := range out {
-		h.cast("app", a)
+		h.Cast("app", a)
 	}
 }
 
@@ -113,12 +110,8 @@ type Hub struct {
 	demo    bool
 	started int64
 	ins     insightCache
-	devText func(id string) string
-
-	homeText func(id string) string // the home network in words, for Claude
-	homeSays func() string
-	closing  func()
-	quit     chan struct{}
+	help    Help
+	quit    chan struct{}
 
 	appsDirty bool
 	incDirty  bool
@@ -127,7 +120,7 @@ type Hub struct {
 	storeErr  string
 }
 
-func NewHub(dir string, demo bool) (*Hub, error) {
+func New(dir string, demo bool) (*Hub, error) {
 	st, err := store.NewStore(dir)
 	if err != nil {
 		return nil, err
@@ -137,7 +130,7 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 		sources: map[string]*model.SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
 		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Money: "€"}}
 	st.LoadJSON("settings.json", &h.set)
-	h.set.Model = modelOf(h.set.Model).ID
+	h.set.Model = ModelOf(h.set.Model).ID
 	if h.set.Cap < 200 {
 		h.set.Cap = 1000
 	}
@@ -161,7 +154,7 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 	st.LoadJSON("flags.json", &fs)
 	var b flags.Baseline
 	st.LoadJSON("baseline.json", &b)
-	h.fl.Open(fs, b, func(f *model.Flag) { h.cast("flag", f) }, func(list []*model.Flag, b flags.Baseline) {
+	h.fl.Open(fs, b, func(f *model.Flag) { h.Cast("flag", f) }, func(list []*model.Flag, b flags.Baseline) {
 		st.SaveJSON("flags.json", list)
 		st.SaveJSON("baseline.json", b)
 	})
@@ -233,7 +226,7 @@ func (h *Hub) PutApp(a model.AppInfo) {
 	h.apps[a.ID] = &a
 	h.appsDirty = true
 	h.mu.Unlock()
-	h.cast("app", a)
+	h.Cast("app", a)
 }
 
 func (h *Hub) Source(key, name string, ok int, note string) {
@@ -252,11 +245,12 @@ func (h *Hub) Source(key, name string, ok int, note string) {
 		if ok == 2 {
 			log.Printf("source %s: %s", key, note)
 		}
-		h.cast("source", c)
+		h.Cast("source", c)
 	}
 }
 
-func (h *Hub) cast(kind string, d any) {
+// Cast tells every open window about something.
+func (h *Hub) Cast(kind string, d any) {
 	h.mu.RLock()
 	alone := len(h.subs) == 0
 	h.mu.RUnlock()
@@ -301,7 +295,7 @@ func (h *Hub) Push(t *model.Tick) {
 		a.Tag, h.appsDirty = "game", true // it draws frames like a game
 	}
 	h.mu.Unlock()
-	h.cast("tick", t)
+	h.Cast("tick", t)
 
 	h.det.Push(t)
 	h.hist.Add(t)
@@ -389,7 +383,7 @@ func (h *Hub) addIncident(in *model.Incident) {
 	}
 	h.incDirty = true
 	h.mu.Unlock()
-	h.cast("incident", &c)
+	h.Cast("incident", &c)
 }
 
 func (h *Hub) dropIncident(id string) {
@@ -403,14 +397,14 @@ func (h *Hub) dropIncident(id string) {
 	h.incDirty = true
 	h.mu.Unlock()
 	os.Remove(filepath.Join(h.store.Dir, "inc", id+".json"))
-	h.cast("drop", id)
+	h.Cast("drop", id)
 }
 
 func (h *Hub) AddEvent(e *model.RawEvent) {
 	g := h.ev.Add(e)
 	h.fl.Event(e)
 	g.Arch = h.put.covers(g.Key, g.Last)
-	h.cast("event", g)
+	h.Cast("event", g)
 }
 
 // CheckRestart works out whether the PC went down without a proper shutdown,
@@ -629,8 +623,8 @@ func (h *Hub) Span(from, to int64) *model.Tick {
 func (h *Hub) Close() {
 	close(h.quit)
 	h.det.Close()
-	if h.closing != nil {
-		h.closing()
+	if h.help.Closing != nil {
+		h.help.Closing()
 	}
 	h.fl.Close()
 	h.mu.Lock()
@@ -657,7 +651,7 @@ func (h *Hub) Vote(id string, v int) bool {
 	h.incDirty = true
 	h.mu.Unlock()
 	if c != nil {
-		h.cast("incident", c)
+		h.Cast("incident", c)
 	}
 	return c != nil
 }

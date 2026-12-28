@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"encoding/json"
@@ -11,11 +11,6 @@ import (
 	"lookylook/internal/demo"
 	"lookylook/internal/model"
 )
-
-func simStart() int64 {
-	s := int64(1_760_004_000_000)
-	return s - (s/1000%demo.Cycle)*1000
-}
 
 func grab(t *testing.T, v any, into any) {
 	b, err := json.Marshal(v)
@@ -40,7 +35,7 @@ type progOut struct {
 
 func TestProgramHistory(t *testing.T) {
 	dir := t.TempDir()
-	h, _ := NewHub(dir, true)
+	h, _ := New(dir, true)
 	s := demo.New(h)
 	st := simStart()
 	end := st + 4*demo.Cycle*1000
@@ -49,7 +44,7 @@ func TestProgramHistory(t *testing.T) {
 		h.Push(s.Tick(x))
 	}
 	h.Close()
-	h, _ = NewHub(dir, true)
+	h, _ = New(dir, true)
 	s = demo.New(h)
 	for x := half; x < end; x += 1000 {
 		h.Push(s.Tick(x))
@@ -135,7 +130,7 @@ func TestProgramHistory(t *testing.T) {
 	for _, f := range []string{"min", "hour", "habits.json", "links.json"} {
 		os.RemoveAll(filepath.Join(dir, f))
 	}
-	h, _ = NewHub(dir, true)
+	h, _ = New(dir, true)
 	h.hist.LookBack(h.store, end)
 	h.hist.Heal(end + 3600_000)
 	grab(t, h.Program(steam, st, end, 600), &p)

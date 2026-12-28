@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 )
 
@@ -36,7 +37,7 @@ func (d *demoTune) Restore(id string, was Prev) error {
 	return nil
 }
 
-func demoTuner(h *Hub) *Tuner {
+func demoTuner(h *hub.Hub) *Tuner {
 	now := time.Now().UnixMilli()
 	io := &demoTune{TuneFacts{Boot: now - 5*3600_000, Eleven: true, Screens: []ScreenFact{{"DEMO4K", 3840, 2160, 120, 240}, {"DEMO1440", 2560, 1440, 144, 144}}, GPU: "Demo RTX 4070 SUPER", VRAM: 12282, Bar: 256, Lanes: 16, LanesMax: 16,
 		RAMType: "DDR5", RAMNow: 6000, RAMRated: 6000, Board: "Demo", Sched: 1, Guard: 1, GameMode: 1, Replay: 1, Windowed: 0, Saver: 0, Plan: "Balanced", Trim: 1, Doze: 1,

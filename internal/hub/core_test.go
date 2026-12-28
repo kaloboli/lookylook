@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"fmt"
@@ -15,16 +15,11 @@ import (
 )
 
 func runSim(t *testing.T, secs int) *Hub {
-	h, err := NewHub(t.TempDir(), true)
+	h, err := New(t.TempDir(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := demo.New(h)
-	start := int64(1_760_000_400_000) // multiple of the cycle
-	start -= (start / 1000 % demo.Cycle) * 1000
-	for i := 0; i < secs; i++ {
-		h.Push(s.Tick(start + int64(i)*1000))
-	}
+	demo.New(h).Play(secs)
 	h.Close()
 	return h
 }
@@ -66,7 +61,7 @@ func TestVerdicts(t *testing.T) {
 
 // Ten quiet minutes must stay quiet.
 func TestNoFalseAlarms(t *testing.T) {
-	h, _ := NewHub(t.TempDir(), true)
+	h, _ := New(t.TempDir(), true)
 	defer h.Close() // Windows deletes no folder with an open file in it
 	s := demo.New(h)
 	for i := 0; i < 20000; i++ {
@@ -108,7 +103,7 @@ func TestStoreRoundTrip(t *testing.T) {
 // start the last recorded seconds have to explain it.
 func TestHardCrash(t *testing.T) {
 	dir := t.TempDir()
-	h, _ := NewHub(dir, true)
+	h, _ := New(dir, true)
 	s := demo.New(h)
 	start := int64(1_760_000_400_000)
 	start -= (start / 1000 % demo.Cycle) * 1000
@@ -116,7 +111,7 @@ func TestHardCrash(t *testing.T) {
 		h.Push(s.Tick(start + int64(i)*1000))
 	}
 	// no Close: the power went
-	h2, _ := NewHub(dir, true)
+	h2, _ := New(dir, true)
 	demo.New(h2)
 	last := h2.store.Last()
 	if last == nil || last.T != start+250_000 {
@@ -188,4 +183,9 @@ func TestFolderStaysSmall(t *testing.T) {
 	if _, err := os.Stat(files[len(files)-1]); err != nil {
 		t.Error("the newest is gone")
 	}
+}
+
+func simStart() int64 {
+	s := int64(1_760_004_000_000)
+	return s - (s/1000%demo.Cycle)*1000
 }

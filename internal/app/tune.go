@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
 )
@@ -200,7 +201,7 @@ type tuneState struct {
 }
 
 type Tuner struct {
-	h      *Hub
+	h      *hub.Hub
 	io     TuneIO
 	router func() RouterInfo // from the home network
 	pc     func() string
@@ -221,9 +222,9 @@ type cachedRes struct {
 	game string
 }
 
-func NewTuner(h *Hub, io TuneIO) *Tuner {
+func NewTuner(h *hub.Hub, io TuneIO) *Tuner {
 	t := &Tuner{h: h, io: io, res: map[string]cachedRes{}, router: func() RouterInfo { return RouterInfo{} }, pc: func() string { return "" }}
-	h.store.LoadJSON("tune.json", &t.st)
+	h.Store().LoadJSON("tune.json", &t.st)
 	for _, tr := range t.st.Trials {
 		if tr.By == "blackbox" { // the name until 1.5.3
 			tr.By = "lookylook"
@@ -241,7 +242,7 @@ func NewTuner(h *Hub, io TuneIO) *Tuner {
 	return t
 }
 
-func (t *Tuner) save() { t.h.store.SaveJSON("tune.json", &t.st) }
+func (t *Tuner) save() { t.h.Store().SaveJSON("tune.json", &t.st) }
 
 // Run looks at the settings after the start and every hour, so that a change
 // made in the BIOS or in Windows is noticed and measured from the right moment.
@@ -380,7 +381,7 @@ func (t *Tuner) readWeek(now int64) *weekStat {
 	var q, b, r, f []float32
 	games := map[string]int{}
 	full := 0
-	t.h.mins.Each(now-7*86400_000, now, func(m *store.Minute) {
+	t.h.Minutes().Each(now-7*86400_000, now, func(m *store.Minute) {
 		w.hours += float64(m.N) / 3600
 		if m.G != "" {
 			games[m.G] += m.GN
@@ -503,7 +504,7 @@ func (t *Tuner) View(now int64) *TuneView {
 		v.Items, v.Fine = append(v.Items, l...), append(v.Fine, f...)
 	}
 	v.Parts = t.parts()
-	v.Back = t.h.mins.Back()
+	v.Back = t.h.Minutes().Back()
 	w := t.readWeek(now)
 	v.Hours, v.Game, v.BusyAt = w.hours, w.game, math.Max(1.5e6, w.top*.4)
 	for _, m := range allMetrics {
@@ -558,7 +559,7 @@ func (t *Tuner) results(tr *Trial, now int64) ([]Result, string) {
 	}
 	var a, b []store.Minute
 	ga, gb := map[string]int{}, map[string]int{}
-	t.h.mins.Each(tr.From, end, func(m *store.Minute) {
+	t.h.Minutes().Each(tr.From, end, func(m *store.Minute) {
 		if m.T+60_000 <= tr.At {
 			a = append(a, *m)
 			if m.G != "" {
@@ -625,13 +626,11 @@ func (t *Tuner) results(tr *Trial, now int64) ([]Result, string) {
 // lagRate compares how often one cause of lag came back.
 func (t *Tuner) lagRate(tr *Trial, a, b []store.Minute, end int64) Result {
 	at := map[int64]int{}
-	t.h.mu.RLock()
-	for _, in := range t.h.incs {
+	for _, in := range t.h.Incidents() {
 		if in.Sig == tr.Sig && in.T0 >= tr.From && in.T0 <= end {
 			at[in.T0/60000*60000]++
 		}
 	}
-	t.h.mu.RUnlock()
 	m := Metric{Key: "sig", Name: "Times it caused lag, an hour", Unit: "h", need: 120, rate: func(r *store.Minute) (int, float64) { return at[r.T], float64(r.N) }}
 	return m.compare(a, b)
 }

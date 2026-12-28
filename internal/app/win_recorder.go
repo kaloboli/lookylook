@@ -18,12 +18,13 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/flags"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/power"
 )
 
 type Recorder struct {
-	hub   *Hub
+	hub   *hub.Hub
 	agg   *Agg
 	procs *procTable
 	hosts *hostBook
@@ -59,11 +60,11 @@ type signed struct {
 	Size  int64  `json:"z"`
 }
 
-func NewRecorder(h *Hub) *Recorder {
+func NewRecorder(h *hub.Hub) *Recorder {
 	r := &Recorder{hub: h, agg: NewAgg(), hosts: &hostBook{m: map[netip.Addr]string{}}, stop: make(chan struct{}), desc: map[string]string{}, signs: map[string]signed{}, rtt: map[connKey]float32{}}
 	r.procs = newProcTable(r)
 	r.syncClock()
-	h.store.LoadJSON("signatures.json", &r.signs)
+	h.Store().LoadJSON("signatures.json", &r.signs)
 	r.agg.appOf = r.procs.appOf
 	r.agg.hostOf = r.hosts.get
 	r.agg.hasDisk = r.diskOn.Load
@@ -72,11 +73,11 @@ func NewRecorder(h *Hub) *Recorder {
 		defer r.rttMu.RUnlock()
 		return r.rtt[k]
 	}
-	r.Apply(h.set)
+	r.Apply(h.Settings())
 	return r
 }
 
-func (r *Recorder) Apply(s Settings) {
+func (r *Recorder) Apply(s hub.Settings) {
 	r.ping.Store(s.Ping)
 	r.pingTo.Store(s.PingHost)
 	was := r.drivers.Swap(s.Drivers)
@@ -160,7 +161,7 @@ func (r *Recorder) sign(path string) (int, string) {
 // guard keeps one broken collector from taking the rest down. If a collector
 // ever crashed the whole program, it is skipped once on the next start.
 func (r *Recorder) guard(key, name string, fn func() error) {
-	mark := filepath.Join(r.hub.store.Dir, "trying-"+key)
+	mark := filepath.Join(r.hub.Store().Dir, "trying-"+key)
 	r.wg.Add(1)
 	go func() {
 		defer r.wg.Done()
@@ -278,7 +279,7 @@ func (r *Recorder) Start() {
 	r.guard("events", "Windows logs", func() error { return r.eventLoop(first) })
 
 	// Did the PC go down hard last time?
-	last := h.store.Last()
+	last := h.Store().Last()
 	go func() {
 		select {
 		case <-first:
@@ -315,28 +316,27 @@ func (r *Recorder) Start() {
 
 	go func() {
 		now := time.Now().UnixMilli()
-		h.hist.LookBack(h.store, now)
-		h.mins.LookBack(h.store, now/60000*60000)
-		h.mins.Router(h.store, now/60000*60000)
-		h.hist.Heal(now)
-		h.store.CompressLeftovers(time.Now().UnixMilli())
+		h.History().LookBack(h.Store(), now)
+		h.Minutes().LookBack(h.Store(), now/60000*60000)
+		h.Minutes().Router(h.Store(), now/60000*60000)
+		h.History().Heal(now)
+		h.Store().CompressLeftovers(time.Now().UnixMilli())
 		h.Rejudge(time.Now().UnixMilli())
 		r.every(time.Hour, func() error {
-			h.mu.RLock()
-			keep, most := h.set.Keep, h.set.Cap
-			h.mu.RUnlock()
-			h.store.Prune(keep, time.Now().UnixMilli())
-			h.hist.Tidy(time.Now().UnixMilli())
-			h.mins.Tidy(time.Now().UnixMilli())
+			set := h.Settings()
+			keep, most := set.Keep, set.Cap
+			h.Store().Prune(keep, time.Now().UnixMilli())
+			h.History().Tidy(time.Now().UnixMilli())
+			h.Minutes().Tidy(time.Now().UnixMilli())
 			h.Sweep()
-			h.store.Shrink(int64(most)<<20, time.Now().UnixMilli())
+			h.Store().Shrink(int64(most)<<20, time.Now().UnixMilli())
 			r.signMu.Lock()
 			c := make(map[string]signed, len(r.signs))
 			for k, v := range r.signs {
 				c[k] = v
 			}
 			r.signMu.Unlock()
-			h.store.SaveJSON("signatures.json", c)
+			h.Store().SaveJSON("signatures.json", c)
 			return nil
 		})
 	}()
@@ -456,9 +456,7 @@ func (r *Recorder) gpuLoop() error {
 	if nerr != nil {
 		note = "No temperature or power: " + nerr.Error()
 	} else {
-		r.hub.mu.Lock()
-		r.hub.pc.GPU = name
-		r.hub.mu.Unlock()
+		r.hub.NameGPU(name)
 	}
 	r.hub.Source("gpu", "Graphics card per program", 1, note)
 	return r.every(time.Second, func() error {
@@ -625,7 +623,7 @@ func (r *Recorder) online(pid uint32, to netip.Addr, port uint16) {
 			if host == "" {
 				host = to.String()
 			}
-			r.hub.fl.Online(a.Net, a, fmt.Sprintf("%s, port %d", host, port))
+			r.hub.Flags().Online(a.Net, a, fmt.Sprintf("%s, port %d", host, port))
 		}
 	})
 }
@@ -653,7 +651,7 @@ func (r *Recorder) started(ms int64, e decode.ProcEvent) {
 			s.Signed, s.Signer = r.sign(s.Path)
 			s.App = model.HashID(s.Path)
 		}
-		r.hub.fl.Started(s)
+		r.hub.Flags().Started(s)
 	})
 }
 
@@ -734,7 +732,7 @@ func (r *Recorder) pingLoop() error {
 		if n, err := readNetInfo(); err == nil {
 			r.net.Store(n)
 			if len(n.dns) > 0 {
-				r.hub.fl.NetConfig(time.Now().UnixMilli(), "dns", strings.Join(n.dns, ", "))
+				r.hub.Flags().NetConfig(time.Now().UnixMilli(), "dns", strings.Join(n.dns, ", "))
 			}
 		}
 	}
@@ -874,7 +872,7 @@ func (r *Recorder) connLoop() error {
 			switch {
 			case w.state == 2 && w.local.IsUnspecified():
 				if a := r.hub.App(r.procs.appOf(w.pid)); a != nil {
-					r.hub.fl.Listening(now, a, w.lport, "TCP")
+					r.hub.Flags().Listening(now, a, w.lport, "TCP")
 				}
 			case w.state == 5 && w.pid == fg && fg != 0 && w.remote.Is4() && !w.remote.IsLoopback() && len(still) < 8:
 				if v := roundTrip(w, !on[w.raw]); v > 0 {
@@ -918,7 +916,7 @@ func (r *Recorder) autoLoop() error {
 	return r.every(5*time.Minute, func() error {
 		now := time.Now().UnixMilli()
 		list := scanAutostart(r.sign)
-		r.hub.fl.Autos(now, list)
+		r.hub.Flags().Autos(now, list)
 		where := map[string]string{}
 		for _, a := range list {
 			if a.Path != "" && a.Where != "Windows drivers" {
@@ -935,7 +933,7 @@ func (r *Recorder) autoLoop() error {
 		if s := regGet(syscall.HKEY_CURRENT_USER, inet, "AutoConfigURL"); s != "" {
 			px += " script " + s
 		}
-		r.hub.fl.NetConfig(now, "proxy", strings.TrimSpace(px))
+		r.hub.Flags().NetConfig(now, "proxy", strings.TrimSpace(px))
 		if b, err := os.ReadFile(filepath.Join(sysdir, `drivers\etc\hosts`)); err == nil {
 			var lines []string
 			for _, l := range strings.Split(string(b), "\n") {
@@ -943,7 +941,7 @@ func (r *Recorder) autoLoop() error {
 					lines = append(lines, strings.Join(strings.Fields(l), " "))
 				}
 			}
-			r.hub.fl.NetConfig(now, "hosts", strings.Join(lines, "; "))
+			r.hub.Flags().NetConfig(now, "hosts", strings.Join(lines, "; "))
 		}
 		return nil
 	})

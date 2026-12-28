@@ -13,14 +13,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"lookylook"
-	"lookylook/internal/flags"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
 )
@@ -30,7 +29,7 @@ var uiFS = lookylook.UI
 // Server is only reachable from this PC, and only by a page that LookyLook
 // itself opened. Everything it serves is read-only apart from its own settings.
 type Server struct {
-	h        *Hub
+	h        *hub.Hub
 	cl       *Claude
 	dv       *Devices
 	home     *HomeNet
@@ -46,34 +45,27 @@ type Server struct {
 	carrying sync.Mutex
 }
 
-func NewServer(h *Hub) (*Server, net.Listener, error) {
+func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
 	s := &Server{h: h, cl: NewClaude(h, keySealer), dv: NewDevices(h), keys: map[string]time.Time{}}
-	h.devText = s.dv.Text
-	if h.demo {
+	if h.Demo() {
 		s.dv.demo()
 		s.home = demoHome(h, demoFound)
 	} else {
 		s.home = NewHomeNet(h, homeIO())
 	}
-	h.homeText = s.home.Text
-	if h.demo {
+	if h.Demo() {
 		s.tune = demoTuner(h)
 	} else {
 		s.tune = NewTuner(h, tuneIO(s.dv.Hardware))
 	}
-	s.tune.router, s.tune.pc = s.home.RouterInfo, func() string { return h.pc.Name }
-	go s.tune.Run(h.quit)
-	h.closing = s.home.Save
-	s.up = NewUpdater(func(u updateState) { h.cast("update", u) })
-	go s.up.Run(func() bool {
-		h.mu.RLock()
-		defer h.mu.RUnlock()
-		return h.set.Updates == "on"
-	}, h.quit)
-	h.homeSays = s.home.Report
-	go s.home.Run(h.quit)
-	go store.GiveBack(h.quit)
-	p := filepath.Join(h.store.Dir, "session.key")
+	s.tune.router, s.tune.pc = s.home.RouterInfo, func() string { return h.PC().Name }
+	go s.tune.Run(h.Quit())
+	s.up = NewUpdater(func(u updateState) { h.Cast("update", u) })
+	go s.up.Run(func() bool { return h.Settings().Updates == "on" }, h.Quit())
+	h.SetHelp(hub.Help{Device: s.dv.Text, Home: s.home.Text, HomeSum: s.home.Report, Closing: s.home.Save})
+	go s.home.Run(h.Quit())
+	go store.GiveBack(h.Quit())
+	p := filepath.Join(h.Store().Dir, "session.key")
 	if b, err := os.ReadFile(p); err == nil && len(b) == 64 {
 		s.secret, s.before = string(b), true
 	} else {
@@ -153,8 +145,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.opened = time.Now()
 		}
 		s.mu.Unlock()
-		if ok && s.h.ctl != nil {
-			go s.h.ctl.OpenUI()
+		if ok && s.h.Control() != nil {
+			go s.h.Control().OpenUI()
 		}
 		w.WriteHeader(204)
 		return
@@ -250,45 +242,14 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api/boot":
 		auto, autoNote, app := false, "", true
-		if h.ctl != nil {
-			auto, autoNote = h.ctl.Autostart()
-			app = h.ctl.ClaudeApp()
+		if h.Control() != nil {
+			auto, autoNote = h.Control().Autostart()
+			app = h.Control().ClaudeApp()
 		}
-		groups, total := h.ev.Groups()
-		for _, g := range groups {
-			g.Arch = h.put.covers(g.Key, g.Last)
-		}
-		size, oldest := h.store.Size(), h.store.Oldest()
-		h.mu.RLock()
-		var src []model.SourceState
-		for _, k := range h.order {
-			src = append(src, *h.sources[k])
-		}
-		incs := h.incs
-		if len(incs) > 800 {
-			incs = incs[len(incs)-800:]
-		}
-		apps := make(map[string]model.AppInfo, len(h.apps))
-		for k, v := range h.apps {
-			apps[k] = *v
-		}
-		var last *model.Tick
-		if !h.ring.Empty() {
-			c := h.ring.Last
-			last = &c
-		}
-		out := map[string]any{"version": model.Version, "demo": h.demo, "now": time.Now().UnixMilli(), "started": h.started, "pc": h.pc, "settings": h.set,
-			"autostart": auto, "autostartNote": autoNote, "sources": src, "incidents": append([]*model.Incident{}, incs...), "apps": apps, "last": last,
-			"events": groups, "eventTotal": total, "size": size, "oldest": oldest}
-		h.mu.RUnlock()
-		out["flags"] = h.fl.List()
-		out["boards"] = h.boards()
+		out := h.State()
+		out["autostart"], out["autostartNote"] = auto, autoNote
 		out["claude"] = s.cl.State(app)
 		out["update"] = s.up.State()
-		out["learning"] = !h.fl.Base.Ready
-		h.hist.mu.Lock()
-		out["fill"], out["learned"] = h.hist.fill, h.hist.link.Secs
-		h.hist.mu.Unlock()
 		s.json(w, r, out)
 	case "/api/range":
 		n := int(num("n"))
@@ -343,7 +304,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ft := []model.FramePt{}
-		h.store.LoadJSON(filepath.Join("inc", id+".json"), &ft)
+		h.Store().LoadJSON(filepath.Join("inc", id+".json"), &ft)
 		s.json(w, r, map[string]any{"ft": ft})
 	case "/api/lags":
 		s.json(w, r, h.Lags())
@@ -370,8 +331,8 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		}
 		s.json(w, r, h.About(id))
 	case "/api/brief", "/api/asked":
-		a := ask{From: num("from"), To: num("to"), Focus: q.Get("focus"), About: q.Get("about"), Dev: q.Get("dev"), Home: q.Get("home"), Sites: q.Get("sites") == "1", Q: q.Get("q")}
-		if !a.ok(time.Now().UnixMilli()) {
+		a := hub.Ask{From: num("from"), To: num("to"), Focus: q.Get("focus"), About: q.Get("about"), Dev: q.Get("dev"), Home: q.Get("home"), Sites: q.Get("sites") == "1", Q: q.Get("q")}
+		if !a.OK(time.Now().UnixMilli()) {
 			http.Error(w, "bad range", 400)
 			return
 		}
@@ -379,9 +340,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 			s.json(w, r, s.cl.Past(&a))
 			return
 		}
-		h.mu.RLock()
-		m := modelOf(h.set.Model)
-		h.mu.RUnlock()
+		m := hub.ModelOf(h.Settings().Model)
 		b := h.Brief(a)
 		s.json(w, r, map[string]any{"text": b, "cost": est(len(b), m), "model": m.Name})
 	case "/api/licences":
@@ -401,10 +360,10 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		Known  bool              `json:"known"`
 		On     bool              `json:"on"`
 		Vote   int               `json:"vote"`
-		Set    *Settings         `json:"settings"`
+		Set    *hub.Settings     `json:"settings"`
 		Key    string            `json:"key"`
 		What   string            `json:"what"`
-		Ask    *ask              `json:"ask"`
+		Ask    *hub.Ask          `json:"ask"`
 		More   bool              `json:"more"`
 		Text   string            `json:"text"`
 		Looks  map[string]string `json:"looks"`
@@ -419,8 +378,8 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/api/flag":
-		if f := h.fl.SetKnown(b.ID, b.Known); f != nil {
-			h.cast("flag", f)
+		if f := h.Flags().SetKnown(b.ID, b.Known); f != nil {
+			h.Cast("flag", f)
 			s.home.FlagKnown(b.ID, b.Known)
 		}
 	case "/api/looks":
@@ -429,7 +388,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "/api/boards":
-		if !h.keepBoards(b.Boards) {
+		if !h.KeepBoards(b.Boards) {
 			http.Error(w, "Couldn't keep the arrangement", 400)
 			return
 		}
@@ -442,11 +401,11 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "/api/autostart":
-		if h.ctl == nil {
+		if h.Control() == nil {
 			http.Error(w, "Not available here", 400)
 			return
 		}
-		if err := h.ctl.SetAutostart(b.On); err != nil {
+		if err := h.Control().SetAutostart(b.On); err != nil {
 			http.Error(w, err.Error(), 500)
 			return
 		}
@@ -496,10 +455,10 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		s.json(w, r, map[string]any{"note": note, "claude": s.cl.State(h.ctl == nil || h.ctl.ClaudeApp())})
+		s.json(w, r, map[string]any{"note": note, "claude": s.cl.State(h.Control() == nil || h.Control().ClaudeApp())})
 		return
 	case "/api/claude/hand", "/api/claude/text", "/api/claude/ask":
-		if b.Ask == nil || !b.Ask.ok(time.Now().UnixMilli()) {
+		if b.Ask == nil || !b.Ask.OK(time.Now().UnixMilli()) {
 			http.Error(w, "bad range", 400)
 			return
 		}
@@ -531,7 +490,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		n.Cap = max(200, min(n.Cap, 20000))
 		n.Price = max(0, min(n.Price, 100))
 		n.Money = model.Short(n.Money, 4)
-		n.Model = modelOf(n.Model).ID
+		n.Model = hub.ModelOf(n.Model).ID
 		if n.Updates != "on" && n.Updates != "off" {
 			n.Updates = ""
 		}
@@ -539,13 +498,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "That needs to be an address such as 1.1.1.1", 400)
 			return
 		}
-		h.mu.Lock()
-		h.set = n
-		h.mu.Unlock()
-		h.store.SaveJSON("settings.json", n)
-		if h.ctl != nil {
-			h.ctl.Apply(n)
-		}
+		h.KeepSettings(n)
 	default:
 		http.NotFound(w, r)
 		return
@@ -564,7 +517,7 @@ var winPages = map[string]string{
 // open shows something in Windows. The page names it by id; the path always
 // comes from the recording, never from the page.
 func (s *Server) open(what, id string) error {
-	if s.h.ctl == nil {
+	if s.h.Control() == nil {
 		return errors.New("This works in the Windows app, not in the demo")
 	}
 	switch what {
@@ -573,23 +526,23 @@ func (s *Server) open(what, id string) error {
 		if a == nil || a.Path == "" {
 			return errors.New("Windows doesn't say where this file is")
 		}
-		return s.h.ctl.Show("folder", a.Path)
+		return s.h.Control().Show("folder", a.Path)
 	case "device":
 		d := s.dv.find(id)
 		if d == nil || d.inst == "" {
 			return errors.New("This part has no page in Device Manager")
 		}
-		return s.h.ctl.Show("device", d.inst)
+		return s.h.Control().Show("device", d.inst)
 	case "page":
 		if p := winPages[id]; p != "" {
-			return s.h.ctl.Show("page", p)
+			return s.h.Control().Show("page", p)
 		}
 	}
 	return errors.New("Nothing to open")
 }
 
 // answer streams Claude's reply, one JSON object per line.
-func (s *Server) answer(w http.ResponseWriter, r *http.Request, a ask, more bool) {
+func (s *Server) answer(w http.ResponseWriter, r *http.Request, a hub.Ask, more bool) {
 	fl, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "no stream", 500)
@@ -614,11 +567,11 @@ func (s *Server) icon(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	p := filepath.Join(s.h.store.Dir, "icons", id+".png")
+	p := filepath.Join(s.h.Store().Dir, "icons", id+".png")
 	b, err := os.ReadFile(p)
 	if err != nil {
-		if a := s.h.App(id); a != nil && s.h.ctl != nil {
-			b = s.h.ctl.Icon(a)
+		if a := s.h.App(id); a != nil && s.h.Control() != nil {
+			b = s.h.Control().Icon(a)
 			if len(b) > 0 {
 				os.WriteFile(p, b, 0o644)
 			}
@@ -640,15 +593,8 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	c := make(chan []byte, 128)
-	s.h.mu.Lock()
-	s.h.subs[c] = true
-	s.h.mu.Unlock()
-	defer func() {
-		s.h.mu.Lock()
-		delete(s.h.subs, c)
-		s.h.mu.Unlock()
-	}()
+	c, done := s.h.Listen()
+	defer done()
 	fmt.Fprint(w, "retry: 1500\n\n")
 	fl.Flush()
 	beat := time.NewTicker(10 * time.Second)
@@ -667,48 +613,4 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			fl.Flush()
 		}
 	}
-}
-
-// Report is a plain text health summary that is safe to paste to someone helping.
-func (h *Hub) Report() string {
-	home := ""
-	if h.homeSays != nil {
-		home = h.homeSays()
-	}
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	var b strings.Builder
-	fmt.Fprintf(&b, "LookyLook %s\n%s, %s, %d threads, %s, %d GB\nAdministrator: %v\nRunning since %s\n\nSources\n", model.Version, h.pc.OS, h.pc.CPU, h.pc.Cores, h.pc.GPU, h.pc.RAM, h.pc.Admin, time.UnixMilli(h.started).Format("2006-01-02 15:04:05"))
-	for _, k := range h.order {
-		s := h.sources[k]
-		st := []string{"off", "ok", "FAILED"}[s.OK]
-		fmt.Fprintf(&b, "  %-7s %-26s %s\n", st, s.Name, s.Note)
-	}
-	if !h.ring.Empty() {
-		t := h.ring.Last
-		t.Apps, t.Conns = nil, nil
-		j, _ := json.Marshal(t)
-		fmt.Fprintf(&b, "\nLast second\n  %s\n  %d programs, %d connections\n", j, len(h.ring.Last.Apps), len(h.ring.Last.Conns))
-	}
-	right, wrong := 0, 0
-	for _, i := range h.incs {
-		if i.Vote > 0 {
-			right++
-		} else if i.Vote < 0 {
-			wrong++
-		}
-	}
-	fmt.Fprintf(&b, "\n%d lag events on record, verdicts rated: %d right, %d wrong\n", len(h.incs), right, wrong)
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-	mb := func(v uint64) float64 { return float64(v) / (1 << 20) }
-	self := float32(0)
-	for _, x := range h.ring.Last.Apps {
-		if a := h.apps[x.K]; a != nil && strings.EqualFold(a.Path, flags.OwnPath) {
-			self = x.M
-		}
-	}
-	fmt.Fprintf(&b, "\nMemory\n  %.1f MB in Windows' books, %.1f MB in use, %.1f MB spare, %.1f MB for Go itself, %d tasks\n", self, mb(m.HeapInuse), mb(m.HeapIdle-m.HeapReleased), mb(m.StackSys+m.MSpanSys+m.MCacheSys+m.GCSys+m.OtherSys+m.BuckHashSys), runtime.NumGoroutine())
-	fmt.Fprintf(&b, "\nHome network\n  %s\n", home)
-	return b.String()
 }

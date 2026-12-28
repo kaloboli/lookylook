@@ -9,6 +9,7 @@ import (
 
 	"lookylook/internal/detect"
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // What a device is, and how it's doing, in words.
@@ -283,18 +284,17 @@ var restarts = map[string]string{
 // routerLoss is the share of pings to the router that were lost in the last
 // minutes. When the way to the router is bad, no device behind it can look good.
 func (n *HomeNet) routerLoss() float64 {
-	n.h.mu.RLock()
-	defer n.h.mu.RUnlock()
 	lost, all := 0, 0
-	from := n.h.ring.Last.T - 600_000
-	n.h.ring.Base(func(t *model.Tick) {
-		if t.T <= from || t.PG == -2 {
-			return
-		}
-		all++
-		if t.PG == -1 {
-			lost++
-		}
+	n.h.Recent(func(r *store.Recent) {
+		r.Base(func(t *model.Tick) {
+			if t.T <= r.Last.T-600_000 || t.PG == -2 {
+				return
+			}
+			all++
+			if t.PG == -1 {
+				lost++
+			}
+		})
 	})
 	if all < 30 || lost == all { // a router that never answers pings
 		return 0
@@ -461,20 +461,19 @@ type WayPart struct {
 }
 
 func (n *HomeNet) way() (w Way) {
-	n.h.mu.RLock()
-	defer n.h.mu.RUnlock()
 	var r, i detect.Tally
-	from := n.h.ring.Last.T - 300_000
-	n.h.ring.Base(func(t *model.Tick) {
-		if t.T <= from {
-			return
-		}
-		if t.PG != -2 {
-			r.Add(t.PG)
-		}
-		if t.PN != -2 {
-			i.Add(t.Inet())
-		}
+	n.h.Recent(func(q *store.Recent) {
+		q.Base(func(t *model.Tick) {
+			if t.T <= q.Last.T-300_000 {
+				return
+			}
+			if t.PG != -2 {
+				r.Add(t.PG)
+			}
+			if t.PN != -2 {
+				i.Add(t.Inet())
+			}
+		})
 	})
 	w.Router = WayPart{LinkStat: r.Stat()}
 	w.Router.Bad = w.Router.AtFault() && w.Router.Lost < w.Router.N // one that never answers proves nothing

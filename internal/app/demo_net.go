@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 )
 
@@ -146,7 +147,7 @@ func (n *demoNet) Gate(context.Context, *NetLink) (*Gate, error) {
 }
 
 // demoHome fills in a week of memories.
-func demoHome(h *Hub, on bool) *HomeNet {
+func demoHome(h *hub.Hub, on bool) *HomeNet {
 	io := &demoNet{start: time.Now()}
 	n := NewHomeNet(h, io)
 	if !on || len(n.homes) > 0 {

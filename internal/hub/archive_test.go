@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"fmt"
@@ -16,7 +16,7 @@ func lag(n int) *model.Incident {
 
 func TestArchiveKeepsEverything(t *testing.T) {
 	dir := t.TempDir()
-	h, _ := NewHub(dir, true)
+	h, _ := New(dir, true)
 	h.addIncident(lag(1))
 	h.addIncident(lag(2))
 	if got := h.Archive("lag", []string{lag(1).ID, "ffffffffffff"}, true, 1); len(got) != 1 {
@@ -24,7 +24,7 @@ func TestArchiveKeepsEverything(t *testing.T) {
 	}
 	h.addIncident(lag(1)) // the detector says something more about it
 	h.Close()
-	h, _ = NewHub(dir, true)
+	h, _ = New(dir, true)
 	if len(h.incs) != 2 || !h.incs[0].Arch || h.incs[1].Arch || h.incs[0].Title == "" {
 		t.Fatalf("after a restart: %+v %+v", h.incs[0], h.incs[1])
 	}
@@ -37,7 +37,7 @@ func TestArchiveKeepsEverything(t *testing.T) {
 
 func TestArchivedLogEntry(t *testing.T) {
 	dir := t.TempDir()
-	h, _ := NewHub(dir, true)
+	h, _ := New(dir, true)
 	now := time.Now().UnixMilli()
 	ev := func(ago int64) *model.RawEvent {
 		return &model.RawEvent{Chan: "System", Prov: "stornvme", ID: 129, Level: 3, T: now - ago}
@@ -45,7 +45,7 @@ func TestArchivedLogEntry(t *testing.T) {
 	h.AddEvent(ev(9000))
 	h.Archive("event", []string{"stornvme:129"}, true, now)
 	h.Close()
-	h, _ = NewHub(dir, true)
+	h, _ = New(dir, true)
 	h.AddEvent(ev(9000)) // Windows' log is read again at every start
 	g, _ := h.ev.Groups()
 	if !h.put.covers(g[0].Key, g[0].Last) {
@@ -61,7 +61,7 @@ func TestArchivedLogEntry(t *testing.T) {
 
 func TestOldLagIsNeverLost(t *testing.T) {
 	dir := t.TempDir()
-	h, _ := NewHub(dir, true)
+	h, _ := New(dir, true)
 	n := incsMost + 1
 	for i := 1; i <= n; i++ {
 		h.addIncident(lag(i))

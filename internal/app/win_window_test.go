@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 )
 
 // TestWindow opens the real window on a real desktop and works its buttons with
@@ -27,7 +28,7 @@ func TestWindow(t *testing.T) {
 	if b, err := exec.Command("go", "build", "-ldflags", "-H windowsgui", "-o", exe, "lookylook/cmd/lookylook").CombinedOutput(); err != nil {
 		t.Fatal(string(b))
 	}
-	h, err := NewHub(t.TempDir(), true)
+	h, err := hub.New(t.TempDir(), true)
 	if err != nil {
 		t.Fatal(err)
 	}

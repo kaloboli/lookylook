@@ -359,6 +359,15 @@ func (s *Sim) seedLogs(now int64) {
 	s.h.Flags().Autos(now-2800_000, []flags.Auto{{Key: "run|MapSniffer", Where: "your sign-in programs (registry)", Name: "MapSniffer", Cmd: m.Path + " /tray", Path: m.Path, Signed: 2}})
 }
 
+// Play hands over this many seconds, always the same ones, for tests.
+func (s *Sim) Play(secs int) {
+	start := int64(1_760_000_400_000)
+	start -= (start / 1000 % Cycle) * 1000
+	for i := 0; i < secs; i++ {
+		s.h.Push(s.Tick(start + int64(i)*1000))
+	}
+}
+
 // Run fills in the past few hours, then carries on live.
 func (s *Sim) Run(hours float64, stop <-chan struct{}) {
 	now := time.Now().UnixMilli() / 1000 * 1000

@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"fmt"
@@ -11,7 +11,7 @@ import (
 
 // A real PC has around 200 programs. The recorder must stay cheap with that many.
 func TestCost(t *testing.T) {
-	h, _ := NewHub(t.TempDir(), true)
+	h, _ := New(t.TempDir(), true)
 	s := demo.New(h)
 	st := simStart()
 	var extra []model.AppS

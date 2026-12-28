@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lookylook/internal/hub"
 )
 
 func looksServer(t *testing.T) *Server {
@@ -17,7 +19,7 @@ func looksServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { time.Sleep(100 * time.Millisecond); os.RemoveAll(dir) })
-	h, err := NewHub(dir, true)
+	h, err := hub.New(dir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +30,14 @@ func looksServer(t *testing.T) *Server {
 	}
 	ln.Close()
 	return s
+}
+
+func listenOn(t *testing.T, addr string) net.Listener {
+	ln, err := net.Listen("tcp4", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ln
 }
 
 func TestLooksAreCarriedOnce(t *testing.T) {
@@ -55,12 +65,4 @@ func TestLooksAreCarriedOnce(t *testing.T) {
 	if _, b := call("GET", "/chosen.js", "", true); b != `window.chosen={"bb.lanes":"[1,2]","bb.theme":"\"ember\""};` {
 		t.Fatal(b)
 	}
-}
-
-func listenOn(t *testing.T, addr string) net.Listener {
-	ln, err := net.Listen("tcp4", addr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ln
 }

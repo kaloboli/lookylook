@@ -129,8 +129,8 @@ func (n *HomeNet) FlagKnown(id string, on bool) {
 func (n *HomeNet) known(d *NetDev, on bool) {
 	d.Known = on
 	if d.Flag != "" {
-		if f := n.h.fl.SetKnown(d.Flag, on); f != nil {
-			go n.h.cast("flag", f)
+		if f := n.h.Flags().SetKnown(d.Flag, on); f != nil {
+			go n.h.Cast("flag", f)
 		}
 	}
 }

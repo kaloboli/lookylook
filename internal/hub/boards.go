@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ func (h *Hub) boards() json.RawMessage {
 	return b
 }
 
-func (h *Hub) keepBoards(b json.RawMessage) bool {
+func (h *Hub) KeepBoards(b json.RawMessage) bool {
 	if b = bytes.TrimSpace(b); len(b) == 0 || len(b) > 128<<10 || b[0] != '{' {
 		return false
 	}

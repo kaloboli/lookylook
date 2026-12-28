@@ -19,7 +19,7 @@ var lookKey = regexp.MustCompile(`^bb\.[a-zA-Z0-9.]{1,40}$`)
 
 func (s *Server) looks() map[string]string {
 	m := map[string]string{}
-	s.h.store.LoadJSON(looksFile, &m)
+	s.h.Store().LoadJSON(looksFile, &m)
 	return m
 }
 
@@ -36,11 +36,11 @@ func (s *Server) keepLooks(in map[string]string) error {
 			m[k] = v
 		}
 	}
-	return s.h.store.SaveJSON(looksFile, m)
+	return s.h.Store().SaveJSON(looksFile, m)
 }
 
 func (s *Server) looksKept() bool {
-	_, err := os.Stat(filepath.Join(s.h.store.Dir, looksFile))
+	_, err := os.Stat(filepath.Join(s.h.Store().Dir, looksFile))
 	return err == nil
 }
 

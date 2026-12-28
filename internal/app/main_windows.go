@@ -26,13 +26,14 @@ import (
 	"lookylook"
 	"lookylook/internal/decode"
 	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 )
 
 var trayPNG = lookylook.TrayPNG
 
 type app struct {
-	h     *Hub
+	h     *hub.Hub
 	s     *Server
 	r     *Recorder
 	auto  sync.Mutex
@@ -244,7 +245,7 @@ func Main() {
 	debug.SetGCPercent(50)
 	debug.SetMemoryLimit(300 << 20)
 
-	h, err := NewHub(*dir, *pretend)
+	h, err := hub.New(*dir, *pretend)
 	if err != nil {
 		say("Can't open the recording folder.\n\n" + err.Error())
 		return
@@ -255,7 +256,7 @@ func Main() {
 		return
 	}
 	a := &app{h: h, s: s}
-	h.ctl = a
+	h.SetControl(a)
 	stop := make(chan struct{})
 	if *pretend {
 		go demo.New(h).Run(1.5, stop)
@@ -271,7 +272,7 @@ func Main() {
 		}
 	}
 	go http.Serve(ln, s)
-	if !*noui && (!*background || h.set.OpenUI) {
+	if !*noui && (!*background || h.Settings().OpenUI) {
 		if *background {
 			time.AfterFunc(8*time.Second, a.OpenUI) // let the desktop settle first
 		} else {
@@ -289,7 +290,7 @@ func (a *app) close() {
 			a.r.Stop()
 		}
 		a.h.Close()
-		ms, _ := filepath.Glob(filepath.Join(a.h.store.Dir, "trying-*"))
+		ms, _ := filepath.Glob(filepath.Join(a.h.Store().Dir, "trying-*"))
 		for _, m := range ms {
 			os.Remove(m)
 		}
@@ -297,7 +298,7 @@ func (a *app) close() {
 	})
 }
 
-func (a *app) Apply(s Settings) {
+func (a *app) Apply(s hub.Settings) {
 	if a.r != nil {
 		a.r.Apply(s)
 	}
@@ -515,7 +516,7 @@ func (a *app) tray() {
 		decode.Le.PutUint32(nid[24:], 0x8001)
 		decode.Le.PutUint64(nid[32:], uint64(icon))
 		tip := "LookyLook is recording"
-		if a.h.demo {
+		if a.h.Demo() {
 			tip = "LookyLook demo"
 		}
 		for i, c := range utf16.Encode([]rune(tip)) {

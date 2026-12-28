@@ -1,4 +1,4 @@
-package app
+package hub
 
 import (
 	"math"
@@ -95,11 +95,11 @@ func (h *Hub) replaceNet(a, b int64, found []*model.Incident, have bool) {
 	h.mu.Unlock()
 	for _, id := range gone {
 		os.Remove(filepath.Join(h.store.Dir, "inc", id+".json"))
-		h.cast("drop", id)
+		h.Cast("drop", id)
 	}
 	if have {
 		for _, f := range found {
-			h.cast("incident", f)
+			h.Cast("incident", f)
 		}
 	}
 }
