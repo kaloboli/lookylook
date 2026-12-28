@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"lookylook/internal/decode"
+	"lookylook/internal/flags"
 	"lookylook/internal/model"
 )
 
@@ -146,7 +148,7 @@ func (r *Recorder) sign(path string) (int, string) {
 		return c.State, c.Who
 	}
 	s, who := checkSignature(path)
-	if l := strings.ToLower(path); s == 2 && strings.HasPrefix(l, strings.ToLower(windowsDir())+`\`) && looseFolder(path) == "" {
+	if l := strings.ToLower(path); s == 2 && strings.HasPrefix(l, strings.ToLower(windowsDir())+`\`) && flags.LooseFolder(path) == "" {
 		s = 0 // Windows' own files are signed through catalogs; a miss there is ours, not theirs
 	}
 	r.signMu.Lock()
@@ -158,7 +160,7 @@ func (r *Recorder) sign(path string) (int, string) {
 // guard keeps one broken collector from taking the rest down. If a collector
 // ever crashed the whole program, it is skipped once on the next start.
 func (r *Recorder) guard(key, name string, fn func() error) {
-	mark := filepath.Join(r.hub.store.dir, "trying-"+key)
+	mark := filepath.Join(r.hub.store.Dir, "trying-"+key)
 	r.wg.Add(1)
 	go func() {
 		defer r.wg.Done()
@@ -532,7 +534,7 @@ func (r *Recorder) kernelLoop() error {
 			if e.op != 50 && (e.op < 67 || e.op > 69) { // 66 runs like a normal thread and blocks nothing
 				return
 			}
-			st, fn, ok := decodeDpc(e.data)
+			st, fn, ok := decode.Dpc(e.data)
 			if !ok {
 				return
 			}
@@ -543,42 +545,42 @@ func (r *Recorder) kernelLoop() error {
 			if e.op != 10 && e.op != 11 {
 				return
 			}
-			d, ok := decodeDisk(e.data)
+			d, ok := decode.Disk(e.data)
 			if !ok {
 				return
 			}
-			pid := r.procs.pidOfThread(d.tid)
+			pid := r.procs.pidOfThread(d.Tid)
 			if pid == 0 {
 				pid = 4
 			}
-			lat := float64(d.resp) * per
+			lat := float64(d.Resp) * per
 			if lat < 0 || lat > 120_000 {
 				lat = 0
 			}
-			r.agg.Disk(int64(r.clock(e.ts)), pid, float64(d.size), e.op == 11, float32(lat), d.disk)
+			r.agg.Disk(int64(r.clock(e.ts)), pid, float64(d.Size), e.op == 11, float32(lat), d.Disk)
 		case gTcp, gUdp:
-			n, ok := decodeNet(e.op, e.data)
-			if !ok || n.pid == 0xFFFFFFFF {
+			n, ok := decode.Net(e.op, e.data)
+			if !ok || n.Pid == 0xFFFFFFFF {
 				return
 			}
 			// Some Windows versions swap the two ends on receive. Our own address settles it.
-			if ni := r.net.Load(); ni != nil && ni.local[n.remote] && !ni.local[n.local] {
-				n.remote, n.local, n.rport, n.lport = n.local, n.remote, n.lport, n.rport
+			if ni := r.net.Load(); ni != nil && ni.local[n.Remote] && !ni.local[n.Local] {
+				n.Remote, n.Local, n.Rport, n.Lport = n.Local, n.Remote, n.Lport, n.Rport
 			}
-			if n.remote.IsLoopback() || n.local.IsLoopback() {
+			if n.Remote.IsLoopback() || n.Local.IsLoopback() {
 				return
 			}
-			in, out := float64(n.size), 0.0
-			if n.out {
-				in, out = 0, float64(n.size)
+			in, out := float64(n.Size), 0.0
+			if n.Out {
+				in, out = 0, float64(n.Size)
 			}
-			r.agg.Net(int64(r.clock(e.ts)), connKey{n.pid, n.remote, n.rport, *e.prov == gUdp}, in, out)
-			r.online(n.pid, n.remote, n.rport)
+			r.agg.Net(int64(r.clock(e.ts)), connKey{n.Pid, n.Remote, n.Rport, *e.prov == gUdp}, in, out)
+			r.online(n.Pid, n.Remote, n.Rport)
 		case gProcess:
 			if e.op != 1 {
 				return
 			}
-			if p, ok := decodeProc(e.ver, e.data); ok {
+			if p, ok := decode.Proc(e.ver, e.data); ok {
 				go r.started(int64(r.clock(e.ts)), p)
 			}
 		}
@@ -629,21 +631,21 @@ func (r *Recorder) online(pid uint32, to netip.Addr, port uint16) {
 }
 
 // started looks at each new program with its full command line.
-func (r *Recorder) started(ms int64, e procEvent) {
-	if e.ppid == uint32(os.Getpid()) {
+func (r *Recorder) started(ms int64, e decode.ProcEvent) {
+	if e.Ppid == uint32(os.Getpid()) {
 		return // LookyLook asking Windows Update for drivers
 	}
 	safely(func() {
-		s := ProcStart{T: ms, PID: e.pid, PPID: e.ppid, Exe: e.exe, Cmd: e.cmd}
-		s.Path = imagePath(e.pid)
+		s := flags.ProcStart{T: ms, PID: e.Pid, PPID: e.Ppid, Exe: e.Exe, Cmd: e.Cmd}
+		s.Path = imagePath(e.Pid)
 		if s.Path != "" {
 			s.Exe = filepath.Base(s.Path)
 		}
-		if p, ok := r.procs.get(e.ppid); ok {
+		if p, ok := r.procs.get(e.Ppid); ok {
 			s.ParentExe = p.exe
 		}
 		if s.Path == "" { // already gone; the command line usually still says where it was
-			if c := splitCommand(e.cmd); strings.Contains(c, `\`) && fileExists(c) {
+			if c := splitCommand(e.Cmd); strings.Contains(c, `\`) && fileExists(c) {
 				s.Path = c
 			}
 		}
@@ -690,11 +692,11 @@ func (r *Recorder) userLoop() error {
 			if (*e.prov == gDxgi && e.id != 42 && e.id != 55) || (*e.prov == gD3d9 && e.id != 1) || len(e.data) < 12 {
 				return
 			}
-			if *e.prov == gDxgi && le.Uint32(e.data[8:])&1 != 0 { // a test, nothing is shown
+			if *e.prov == gDxgi && decode.Le.Uint32(e.data[8:])&1 != 0 { // a test, nothing is shown
 				return
 			}
 			direct[e.pid] = e.ts
-			r.agg.Present(r.clock(e.ts), frameKey{e.pid, le.Uint64(e.data)})
+			r.agg.Present(r.clock(e.ts), frameKey{e.pid, decode.Le.Uint64(e.data)})
 		case gDxgk:
 			if e.id != 0xb8 || e.pid <= 4 {
 				return
@@ -705,7 +707,7 @@ func (r *Recorder) userLoop() error {
 			r.agg.Present(r.clock(e.ts), frameKey{e.pid, 0})
 		case gDns:
 			if e.id == 3008 {
-				if n, ips := decodeDNS(e.data); n != "" && len(ips) > 0 {
+				if n, ips := decode.DNS(e.data); n != "" && len(ips) > 0 {
 					r.hosts.put(n, ips)
 				}
 			}

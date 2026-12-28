@@ -1,4 +1,4 @@
-package app
+package store
 
 import (
 	"bufio"
@@ -20,7 +20,7 @@ const blockMs = 5 * 60 * 1000
 // Store keeps the recording on disk: every second in five-minute blocks, plus
 // one summary per minute for long ranges.
 type Store struct {
-	dir  string
+	Dir  string
 	mu   sync.Mutex
 	cur  *os.File
 	curB int64
@@ -46,18 +46,18 @@ func NewStore(dir string) (*Store, error) {
 			return nil, err
 		}
 	}
-	return &Store{dir: dir}, nil
+	return &Store{Dir: dir}, nil
 }
 
 func blockOf(t int64) int64 { return t / blockMs * blockMs }
 
 func (s *Store) blockPath(b int64) string {
 	u := time.UnixMilli(b).UTC()
-	return filepath.Join(s.dir, "raw", u.Format("20060102"), u.Format("1504")+".jsonl")
+	return filepath.Join(s.Dir, "raw", u.Format("20060102"), u.Format("1504")+".jsonl")
 }
 
 func (s *Store) rollPath(t int64) string {
-	return filepath.Join(s.dir, "roll", time.UnixMilli(t).UTC().Format("20060102")+".jsonl")
+	return filepath.Join(s.Dir, "roll", time.UnixMilli(t).UTC().Format("20060102")+".jsonl")
 }
 
 // Add appends one second. It is flushed to the physical disk every few seconds
@@ -71,7 +71,7 @@ func (s *Store) Add(t *model.Tick) error {
 			old := s.cur.Name()
 			s.cur.Close()
 			s.packing.Add(1)
-			go func() { defer s.packing.Done(); compress(old) }()
+			go func() { defer s.packing.Done(); Compress(old) }()
 		}
 		p := s.blockPath(b)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -106,7 +106,7 @@ func (s *Store) Add(t *model.Tick) error {
 }
 
 func (s *Store) writeRoll() {
-	r := mergeTicks(s.minute)
+	r := MergeTicks(s.minute)
 	r.T = s.minB
 	s.minute = s.minute[:0]
 	f, err := os.OpenFile(s.rollPath(r.T), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -134,7 +134,7 @@ func (s *Store) Close() {
 	}
 }
 
-func compress(p string) {
+func Compress(p string) {
 	in, err := os.Open(p)
 	if err != nil {
 		return
@@ -164,18 +164,18 @@ func compress(p string) {
 
 // CompressLeftovers packs blocks that an earlier run left open.
 func (s *Store) CompressLeftovers(now int64) {
-	files, _ := filepath.Glob(filepath.Join(s.dir, "raw", "*", "*.jsonl"))
+	files, _ := filepath.Glob(filepath.Join(s.Dir, "raw", "*", "*.jsonl"))
 	cur := s.blockPath(blockOf(now))
 	for _, f := range files {
 		if f != cur {
-			compress(f)
+			Compress(f)
 		}
 	}
 }
 
-// readTicks goes through a file one second at a time. t is reused for the next
+// ReadTicks goes through a file one second at a time. t is reused for the next
 // second, so whoever wants to keep it has to copy it.
-func readTicks(p string, fn func(t *model.Tick)) {
+func ReadTicks(p string, fn func(t *model.Tick)) {
 	var r io.Reader
 	f, err := os.Open(p)
 	if err != nil {
@@ -222,7 +222,7 @@ func (s *Store) block(b int64) *pack {
 	}
 	s.mu.Unlock()
 	p := &pack{}
-	readTicks(s.blockPath(b), p.add)
+	ReadTicks(s.blockPath(b), p.add)
 	p.close()
 	if done {
 		s.mu.Lock()
@@ -247,15 +247,15 @@ func (s *Store) Rest() {
 	s.mu.Unlock()
 }
 
-// each goes over the recorded seconds in a span, oldest first. t is reused.
-func (s *Store) each(from, to int64, fn func(t *model.Tick)) {
+// Each goes over the recorded seconds in a span, oldest first. t is reused.
+func (s *Store) Each(from, to int64, fn func(t *model.Tick)) {
 	var t model.Tick
 	for b := blockOf(from); b <= to; b += blockMs {
 		if to-from <= 2*blockMs {
 			s.block(b).each(from, to, &t, fn)
 			continue
 		}
-		readTicks(s.blockPath(b), func(t *model.Tick) {
+		ReadTicks(s.blockPath(b), func(t *model.Tick) {
 			if t.T >= from && t.T <= to {
 				fn(t)
 			}
@@ -267,7 +267,7 @@ func (s *Store) Roll(from, to int64) []model.Tick {
 	var out []model.Tick
 	const day = 86400000
 	for d := from / day * day; d <= to; d += day {
-		readTicks(s.rollPath(d), func(t *model.Tick) {
+		ReadTicks(s.rollPath(d), func(t *model.Tick) {
 			if t.T >= from-60000 && t.T <= to {
 				l := *t
 				l.Apps, l.Conns = nil, nil
@@ -280,14 +280,14 @@ func (s *Store) Roll(from, to int64) []model.Tick {
 
 // Last finds the newest recorded second.
 func (s *Store) Last() *model.Tick {
-	files, _ := filepath.Glob(filepath.Join(s.dir, "raw", "*", "*"))
+	files, _ := filepath.Glob(filepath.Join(s.Dir, "raw", "*", "*"))
 	sort.Strings(files)
 	for i := len(files) - 1; i >= 0 && i >= len(files)-4; i-- {
 		if strings.HasSuffix(files[i], ".tmp") {
 			continue
 		}
 		var last *model.Tick
-		readTicks(strings.TrimSuffix(files[i], ".gz"), func(t *model.Tick) {
+		ReadTicks(strings.TrimSuffix(files[i], ".gz"), func(t *model.Tick) {
 			c := t.Full()
 			last = &c
 		})
@@ -299,13 +299,13 @@ func (s *Store) Last() *model.Tick {
 }
 
 func (s *Store) Oldest() int64 {
-	files, _ := filepath.Glob(filepath.Join(s.dir, "roll", "*.jsonl"))
+	files, _ := filepath.Glob(filepath.Join(s.Dir, "roll", "*.jsonl"))
 	sort.Strings(files)
 	if len(files) == 0 {
 		return 0
 	}
 	var first int64
-	readTicks(files[0], func(t *model.Tick) {
+	ReadTicks(files[0], func(t *model.Tick) {
 		if first == 0 {
 			first = t.T
 		}
@@ -316,17 +316,17 @@ func (s *Store) Oldest() int64 {
 // Prune drops recordings older than the chosen number of days.
 func (s *Store) Prune(days int, now int64) {
 	cut := time.UnixMilli(now).UTC().AddDate(0, 0, -days).Format("20060102")
-	dirs, _ := os.ReadDir(filepath.Join(s.dir, "raw"))
+	dirs, _ := os.ReadDir(filepath.Join(s.Dir, "raw"))
 	for _, d := range dirs {
 		if len(d.Name()) == 8 && d.Name() < cut {
-			os.RemoveAll(filepath.Join(s.dir, "raw", d.Name()))
+			os.RemoveAll(filepath.Join(s.Dir, "raw", d.Name()))
 		}
 	}
-	rolls, _ := os.ReadDir(filepath.Join(s.dir, "roll"))
+	rolls, _ := os.ReadDir(filepath.Join(s.Dir, "roll"))
 	cut30 := time.UnixMilli(now).UTC().AddDate(0, 0, -max(days, 30)).Format("20060102")
 	for _, d := range rolls {
 		if n := strings.TrimSuffix(d.Name(), ".jsonl"); len(n) == 8 && n < cut30 {
-			os.Remove(filepath.Join(s.dir, "roll", d.Name()))
+			os.Remove(filepath.Join(s.Dir, "roll", d.Name()))
 		}
 	}
 }
@@ -338,7 +338,7 @@ func (s *Store) Shrink(most, now int64) (gone int) {
 	if over <= 0 {
 		return
 	}
-	files, _ := filepath.Glob(filepath.Join(s.dir, "raw", "*", "*"))
+	files, _ := filepath.Glob(filepath.Join(s.Dir, "raw", "*", "*"))
 	sort.Strings(files) // named by day and time, so oldest first
 	for _, f := range files {
 		i, err := os.Stat(f)
@@ -356,7 +356,7 @@ func (s *Store) Shrink(most, now int64) (gone int) {
 
 func (s *Store) Size() int64 {
 	var n int64
-	filepath.WalkDir(s.dir, func(_ string, d os.DirEntry, err error) error {
+	filepath.WalkDir(s.Dir, func(_ string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			if i, e := d.Info(); e == nil {
 				n += i.Size()
@@ -368,7 +368,7 @@ func (s *Store) Size() int64 {
 }
 
 func (s *Store) LoadJSON(name string, v any) bool {
-	b, err := os.ReadFile(filepath.Join(s.dir, name))
+	b, err := os.ReadFile(filepath.Join(s.Dir, name))
 	return err == nil && json.Unmarshal(b, v) == nil
 }
 
@@ -377,26 +377,26 @@ func (s *Store) SaveJSON(name string, v any) error {
 	if err != nil {
 		return err
 	}
-	p := filepath.Join(s.dir, name)
+	p := filepath.Join(s.Dir, name)
 	if err := os.WriteFile(p+".tmp", b, 0o644); err != nil {
 		return err
 	}
 	return os.Rename(p+".tmp", p)
 }
 
-// fold turns several seconds into one point: averages for load, the worst
+// Fold turns several seconds into one point: averages for load, the worst
 // value for anything that shows up as lag.
-type fold struct {
+type Fold struct {
 	o                  model.Tick
-	n, fpsN, clkN, ctN float32
+	N, fpsN, clkN, ctN float32
 }
 
-func (f *fold) add(t *model.Tick) {
+func (f *Fold) Add(t *model.Tick) {
 	o := &f.o
-	if f.n == 0 {
+	if f.N == 0 {
 		*o = model.Tick{T: t.T, PG: -2, PN: -2}
 	}
-	f.n++
+	f.N++
 	mx := func(a *float32, b float32) {
 		if b > *a {
 			*a = b
@@ -462,13 +462,13 @@ func (f *fold) add(t *model.Tick) {
 	}
 }
 
-func (f *fold) done() model.Tick {
-	if f.n == 0 {
+func (f *Fold) Done() model.Tick {
+	if f.N == 0 {
 		return model.Tick{}
 	}
 	o := f.o
 	for _, v := range []*float32{&o.CPU, &o.Dpc, &o.GPU, &o.GpuW, &o.CpuW, &o.DR, &o.DW, &o.DAct, &o.NI, &o.NO} {
-		*v /= f.n
+		*v /= f.N
 	}
 	if f.fpsN > 0 {
 		o.FPS /= f.fpsN
@@ -483,16 +483,16 @@ func (f *fold) done() model.Tick {
 	return o
 }
 
-func mergeTicks(v []model.Tick) model.Tick {
-	var f fold
+func MergeTicks(v []model.Tick) model.Tick {
+	var f Fold
 	for i := range v {
-		f.add(&v[i])
+		f.Add(&v[i])
 	}
-	return f.done()
+	return f.Done()
 }
 
-// bucket reduces a list to at most n points.
-func bucket(v []model.Tick, from, to int64, n int) []model.Tick {
+// Bucket reduces a list to at most n points.
+func Bucket(v []model.Tick, from, to int64, n int) []model.Tick {
 	if len(v) <= n || n <= 0 {
 		for i := range v {
 			v[i].Apps, v[i].Conns, v[i].Cores = nil, nil, nil
@@ -510,7 +510,7 @@ func bucket(v []model.Tick, from, to int64, n int) []model.Tick {
 		for j < len(v) && (v[j].T-from)/w == b {
 			j++
 		}
-		out = append(out, mergeTicks(v[i:j]))
+		out = append(out, MergeTicks(v[i:j]))
 		i = j
 	}
 	return out

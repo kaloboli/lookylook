@@ -35,31 +35,6 @@ func TestArchiveKeepsEverything(t *testing.T) {
 	h.Close()
 }
 
-func TestArchivedFlagReturnsWhenItHappensAgain(t *testing.T) {
-	f := NewFlagger()
-	raised := 0
-	f.emit = func(*model.Flag) { raised++ }
-	one := model.Flag{T: 1000, Sev: 2, Rule: "loose", Title: "x.exe ran", Detail: "x"}
-	f.add(one)
-	id := f.List()[0].ID
-	f.archive([]string{id}, true, 5000)
-	f.add(one) // the same launch, read again at start
-	if f.List()[0].Arch == 0 || raised != 1 {
-		t.Fatal("an old one brought it back")
-	}
-	one.T = 9000
-	f.add(one)
-	if x := f.List()[0]; x.Arch != 0 || x.T != 9000 || raised != 2 {
-		t.Fatalf("it happened again and stayed away: %+v", x)
-	}
-	f.archive([]string{id}, true, 9500)
-	f.SetKnown(id, true)
-	one.T = 12000
-	if f.add(one); f.List()[0].Arch == 0 || raised != 2 {
-		t.Fatal("a known one must not be raised again")
-	}
-}
-
 func TestArchivedLogEntry(t *testing.T) {
 	dir := t.TempDir()
 	h, _ := NewHub(dir, true)

@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"lookylook"
-	"lookylook/internal/model"
 	"net/http"
 	"os"
 	"os/exec"
@@ -24,6 +22,10 @@ import (
 	"time"
 	"unicode/utf16"
 	"unsafe"
+
+	"lookylook"
+	"lookylook/internal/decode"
+	"lookylook/internal/model"
 )
 
 var trayPNG = lookylook.TrayPNG
@@ -286,7 +288,7 @@ func (a *app) close() {
 			a.r.Stop()
 		}
 		a.h.Close()
-		ms, _ := filepath.Glob(filepath.Join(a.h.store.dir, "trying-*"))
+		ms, _ := filepath.Glob(filepath.Join(a.h.store.Dir, "trying-*"))
 		for _, m := range ms {
 			os.Remove(m)
 		}
@@ -365,14 +367,14 @@ func runAsDesktopUser(exe, args string) error {
 	}
 	defer closeHandle(d)
 	si := make([]byte, 104)
-	le.PutUint32(si, 104)
+	decode.Le.PutUint32(si, 104)
 	pi := make([]byte, 24)
 	r, _, e := pCreateWithToken.Call(d, 0, up(u16(exe)), up(u16(`"`+exe+`" `+args)), 0, 0, 0, uintptr(unsafe.Pointer(&si[0])), uintptr(unsafe.Pointer(&pi[0])))
 	if r == 0 {
 		return e
 	}
-	closeHandle(uintptr(le.Uint64(pi)))
-	closeHandle(uintptr(le.Uint64(pi[8:])))
+	closeHandle(uintptr(decode.Le.Uint64(pi)))
+	closeHandle(uintptr(decode.Le.Uint64(pi[8:])))
 	return nil
 }
 
@@ -505,18 +507,18 @@ func (a *app) tray() {
 	nid := alloc(976)
 	show := func(hwnd uintptr) {
 		clear(nid)
-		le.PutUint32(nid, 976)
-		le.PutUint64(nid[8:], uint64(hwnd))
-		le.PutUint32(nid[16:], 1)
-		le.PutUint32(nid[20:], 7)
-		le.PutUint32(nid[24:], 0x8001)
-		le.PutUint64(nid[32:], uint64(icon))
+		decode.Le.PutUint32(nid, 976)
+		decode.Le.PutUint64(nid[8:], uint64(hwnd))
+		decode.Le.PutUint32(nid[16:], 1)
+		decode.Le.PutUint32(nid[20:], 7)
+		decode.Le.PutUint32(nid[24:], 0x8001)
+		decode.Le.PutUint64(nid[32:], uint64(icon))
 		tip := "LookyLook is recording"
 		if a.h.demo {
 			tip = "LookyLook demo"
 		}
 		for i, c := range utf16.Encode([]rune(tip)) {
-			le.PutUint16(nid[40+i*2:], c)
+			decode.Le.PutUint16(nid[40+i*2:], c)
 		}
 		pNotify.Call(0, addr(nid))
 	}
@@ -559,10 +561,10 @@ func (a *app) tray() {
 	name := u16("LookyLookTray")
 	wc := alloc(80)
 	clear(wc)
-	le.PutUint32(wc, 80)
-	le.PutUint64(wc[8:], uint64(cb))
-	le.PutUint64(wc[24:], uint64(inst))
-	le.PutUint64(wc[64:], uint64(up(name)))
+	decode.Le.PutUint32(wc, 80)
+	decode.Le.PutUint64(wc[8:], uint64(cb))
+	decode.Le.PutUint64(wc[24:], uint64(inst))
+	decode.Le.PutUint64(wc[64:], uint64(up(name)))
 	pRegClass.Call(addr(wc))
 	hwnd, _, e := pCreateWin.Call(0, up(name), up(name), 0, 0, 0, 0, 0, 0, 0, inst, 0)
 	if hwnd == 0 {

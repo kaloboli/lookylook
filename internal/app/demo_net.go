@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -101,7 +102,7 @@ func wobble(s string, i int64) float64 {
 	h := fnv.New64a()
 	h.Write([]byte(s))
 	var b [8]byte
-	le.PutUint64(b[:], uint64(i))
+	decode.Le.PutUint64(b[:], uint64(i))
 	h.Write(b[:])
 	x := h.Sum64()
 	x ^= x >> 31

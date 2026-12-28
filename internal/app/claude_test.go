@@ -27,7 +27,7 @@ func demoHubFor(t *testing.T, hours float64) *Hub {
 	stop := make(chan struct{})
 	close(stop)
 	NewSim(h).Run(hours, stop)
-	if h.ring.empty() || len(h.incs) == 0 {
+	if h.ring.Empty() || len(h.incs) == 0 {
 		t.Fatalf("demo recorded nothing, or no incidents (%d)", len(h.incs))
 	}
 	return h
@@ -81,7 +81,7 @@ func TestBrief(t *testing.T) {
 	if b2 := h.Brief(a); !strings.Contains(b2, "## Websites and services") {
 		t.Error("websites asked for but missing")
 	}
-	all := ask{From: h.ring.packs[0].ticks[0].T - 7*86400_000, To: h.ring.last.T, Q: "?"}
+	all := ask{From: h.ring.First() - 7*86400_000, To: h.ring.Last.T, Q: "?"}
 	c := h.Brief(all)
 	if !strings.Contains(c, "## Gaps") {
 		t.Error("a week with minutes of data should mention the gap")

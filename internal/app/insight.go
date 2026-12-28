@@ -112,9 +112,9 @@ func (h *Hub) Insights() []Insight {
 	cur := map[string]*live{}
 	h.mu.RLock()
 	secs, secs10 := 0.0, 0.0
-	if !h.ring.empty() {
-		end := h.ring.last.T
-		h.ring.each(end-600_000+1, end, func(t *model.Tick) {
+	if !h.ring.Empty() {
+		end := h.ring.Last.T
+		h.ring.Each(end-600_000+1, end, func(t *model.Tick) {
 			secs10++
 			last := t.T > end-60_000
 			if last {

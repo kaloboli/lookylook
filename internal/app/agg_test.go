@@ -5,6 +5,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -18,45 +19,45 @@ func u16b(s string) []byte {
 
 func TestDecoders(t *testing.T) {
 	b := make([]byte, 40)
-	le.PutUint32(b, 4242)
-	le.PutUint32(b[4:], 1500)
+	decode.Le.PutUint32(b, 4242)
+	decode.Le.PutUint32(b[4:], 1500)
 	copy(b[8:], []byte{203, 0, 113, 9})
 	copy(b[12:], []byte{192, 168, 1, 5})
 	b[16], b[17] = 0x01, 0xBB
 	b[18], b[19] = 0xC0, 0x01
-	e, ok := decodeNet(10, b)
-	if !ok || e.pid != 4242 || e.size != 1500 || e.remote.String() != "203.0.113.9" || e.rport != 443 || e.lport != 49153 || !e.out {
+	e, ok := decode.Net(10, b)
+	if !ok || e.Pid != 4242 || e.Size != 1500 || e.Remote.String() != "203.0.113.9" || e.Rport != 443 || e.Lport != 49153 || !e.Out {
 		t.Errorf("v4 %+v", e)
 	}
 	b6 := make([]byte, 60)
-	le.PutUint32(b6, 7)
-	le.PutUint32(b6[4:], 99)
+	decode.Le.PutUint32(b6, 7)
+	decode.Le.PutUint32(b6[4:], 99)
 	r6 := netip.MustParseAddr("2001:db8::9").As16()
 	copy(b6[8:], r6[:])
 	b6[40], b6[41] = 0x01, 0xBB
-	if e, ok := decodeNet(27, b6); !ok || e.remote.String() != "2001:db8::9" || e.rport != 443 || e.out {
+	if e, ok := decode.Net(27, b6); !ok || e.Remote.String() != "2001:db8::9" || e.Rport != 443 || e.Out {
 		t.Errorf("v6 %+v", e)
 	}
 	d := make([]byte, 56)
-	le.PutUint32(d[8:], 65536)
-	le.PutUint64(d[40:], 12345)
-	le.PutUint32(d[48:], 888)
-	if e, _ := decodeDisk(d); e.size != 65536 || e.resp != 12345 || e.tid != 888 {
+	decode.Le.PutUint32(d[8:], 65536)
+	decode.Le.PutUint64(d[40:], 12345)
+	decode.Le.PutUint32(d[48:], 888)
+	if e, _ := decode.Disk(d); e.Size != 65536 || e.Resp != 12345 || e.Tid != 888 {
 		t.Errorf("disk %+v", e)
 	}
 	p := make([]byte, 36)
-	le.PutUint32(p[8:], 1000)
-	le.PutUint32(p[12:], 900)
+	decode.Le.PutUint32(p[8:], 1000)
+	decode.Le.PutUint32(p[12:], 900)
 	sid := make([]byte, 16+8+4*5)
-	le.PutUint64(sid, 0xffff1234)
+	decode.Le.PutUint64(sid, 0xffff1234)
 	sid[16], sid[17] = 1, 5
 	p = append(append(append(p, sid...), []byte("powershell.exe\x00")...), u16b(`powershell -NoProfile "x"`)...)
-	if e, ok := decodeProc(4, p); !ok || e.pid != 1000 || e.ppid != 900 || e.exe != "powershell.exe" || e.cmd != `powershell -NoProfile "x"` {
+	if e, ok := decode.Proc(4, p); !ok || e.Pid != 1000 || e.Ppid != 900 || e.Exe != "powershell.exe" || e.Cmd != `powershell -NoProfile "x"` {
 		t.Errorf("proc %+v", e)
 	}
 	n := append(u16b("eu.example.net"), make([]byte, 16)...)
 	n = append(n, u16b("type:  5 cdn.example.net;203.0.113.9;::ffff:203.0.113.10;")...)
-	if name, ips := decodeDNS(n); name != "eu.example.net" || len(ips) != 2 || ips[1].String() != "203.0.113.10" {
+	if name, ips := decode.DNS(n); name != "eu.example.net" || len(ips) != 2 || ips[1].String() != "203.0.113.10" {
 		t.Errorf("dns %v %v", name, ips)
 	}
 }

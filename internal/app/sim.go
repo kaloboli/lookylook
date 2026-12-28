@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/flags"
 	"lookylook/internal/model"
 )
 
@@ -344,8 +345,8 @@ func (s *Sim) seedLogs(now int64) {
 	}
 	m := s.h.App(s.id["MapSniffer.exe"])
 	s.h.fl.Online(now-3000_000, m, "203.0.113.200:8443")
-	s.h.fl.base.Autos = map[string]string{"x": "x"}
-	s.h.fl.Autos(now-2800_000, []Auto{{Key: "run|MapSniffer", Where: "your sign-in programs (registry)", Name: "MapSniffer", Cmd: m.Path + " /tray", Path: m.Path, Signed: 2}})
+	s.h.fl.Base.Autos = map[string]string{"x": "x"}
+	s.h.fl.Autos(now-2800_000, []flags.Auto{{Key: "run|MapSniffer", Where: "your sign-in programs (registry)", Name: "MapSniffer", Cmd: m.Path + " /tray", Path: m.Path, Signed: 2}})
 }
 
 // Run fills in the past few hours, then carries on live.

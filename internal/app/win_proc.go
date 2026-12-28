@@ -15,6 +15,7 @@ import (
 	"time"
 	"unsafe"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -101,7 +102,7 @@ func (t *procTable) sampleCores() []coreTimes {
 	}
 	var out []coreTimes
 	for o := 0; o+40 <= int(n); o += 48 {
-		q := func(i int) int64 { return int64(le.Uint64(b[o+i:])) }
+		q := func(i int) int64 { return int64(decode.Le.Uint64(b[o+i:])) }
 		out = append(out, coreTimes{q(0), q(8), q(16), q(24), q(32)})
 	}
 	return out
@@ -149,16 +150,16 @@ func (t *procTable) Sample(nowMs int64) error {
 	end := base + uintptr(len(b))
 	for o := 0; o+0x100 <= len(b); {
 		e := b[o:]
-		next := le.Uint32(e)
-		nth := int(le.Uint32(e[4:]))
-		pid := uint32(le.Uint64(e[0x50:]))
+		next := decode.Le.Uint32(e)
+		nth := int(decode.Le.Uint32(e[4:]))
+		pid := uint32(decode.Le.Uint64(e[0x50:]))
 		if pid != 0 {
-			created := le.Uint64(e[0x20:])
+			created := decode.Le.Uint64(e[0x20:])
 			p := t.m[pid]
 			if p == nil || p.created != created {
-				p = &proc{pid: pid, ppid: uint32(le.Uint64(e[0x58:])), created: created, fresh: !firstEver}
-				nl := int(le.Uint16(e[0x38:]))
-				np := uintptr(le.Uint64(e[0x40:]))
+				p = &proc{pid: pid, ppid: uint32(decode.Le.Uint64(e[0x58:])), created: created, fresh: !firstEver}
+				nl := int(decode.Le.Uint16(e[0x38:]))
+				np := uintptr(decode.Le.Uint64(e[0x40:]))
 				if np >= base && np+uintptr(nl) <= end && nl > 0 {
 					p.exe = syscall.UTF16ToString(unsafe.Slice((*uint16)(ptr(np)), nl/2))
 				} else if pid == 4 {
@@ -167,12 +168,12 @@ func (t *procTable) Sample(nowMs int64) error {
 				t.m[pid] = p
 				born = append(born, p)
 			}
-			cpu := le.Uint64(e[0x28:]) + le.Uint64(e[0x30:])
-			hf := le.Uint32(e[0x10:])
-			rd, wr := le.Uint64(e[0xE8:]), le.Uint64(e[0xF0:])
-			ws := le.Uint64(e[0x08:])
+			cpu := decode.Le.Uint64(e[0x28:]) + decode.Le.Uint64(e[0x30:])
+			hf := decode.Le.Uint32(e[0x10:])
+			rd, wr := decode.Le.Uint64(e[0xE8:]), decode.Le.Uint64(e[0xF0:])
+			ws := decode.Le.Uint64(e[0x08:])
 			if ws == 0 {
-				ws = le.Uint64(e[0x90:])
+				ws = decode.Le.Uint64(e[0x90:])
 			}
 			d := procDelta{pid: pid, app: p.app, mem: float32(float64(ws) / 1048576), started: p.fresh}
 			if p.seen != 0 || p.fresh {
@@ -189,7 +190,7 @@ func (t *procTable) Sample(nowMs int64) error {
 				if o+to+0x50 > len(b) {
 					break
 				}
-				tid := uint32(le.Uint64(e[to+0x30:]))
+				tid := uint32(decode.Le.Uint64(e[to+0x30:]))
 				ix := int(tid / 4)
 				if ix >= len(t.tids) {
 					if ix > 1<<22 {
@@ -383,9 +384,9 @@ func (t *procTable) Services() error {
 		r, _, e := pEnumServices.Call(h, 0, 0x30, 1, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), uintptr(unsafe.Pointer(&need)), uintptr(unsafe.Pointer(&count)), uintptr(unsafe.Pointer(&resume)), 0)
 		for i := 0; i < int(count); i++ {
 			o := i * 56
-			pid := le.Uint32(buf[o+44:])
+			pid := decode.Le.Uint32(buf[o+44:])
 			if pid != 0 {
-				m[pid] = append(m[pid], svcName{wstr(uintptr(le.Uint64(buf[o:])), 300), wstr(uintptr(le.Uint64(buf[o+8:])), 300)})
+				m[pid] = append(m[pid], svcName{wstr(uintptr(decode.Le.Uint64(buf[o:])), 300), wstr(uintptr(decode.Le.Uint64(buf[o+8:])), 300)})
 			}
 		}
 		if r != 0 {

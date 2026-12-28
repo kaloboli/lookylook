@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // The brief is a stretch of the recording written out for Claude to read. It is
@@ -948,7 +949,7 @@ func (h *Hub) steps(b *strings.Builder, pts []model.Tick, rows []AppRow, from, t
 			peak = max(peak, pts[j].CPU)
 			j++
 		}
-		m := mergeTicks(pts[i:j])
+		m := store.MergeTicks(pts[i:j])
 		inet := pingCell(pts[i:j], (*model.Tick).Inet)
 		gate := pingCell(pts[i:j], func(t *model.Tick) float32 { return t.PG })
 		i = j

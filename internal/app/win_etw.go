@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/decode"
 )
 
 // Windows' own event tracing: the same feed that Microsoft's performance tools
@@ -65,17 +67,17 @@ type traceSession struct {
 
 func traceProps(name string, id guid, mode, flags uint32) []byte {
 	b := make([]byte, 120+1024)
-	le.PutUint32(b[0:], uint32(len(b)))
+	decode.Le.PutUint32(b[0:], uint32(len(b)))
 	*(*guid)(unsafe.Pointer(&b[24])) = id
-	le.PutUint32(b[40:], 1) // QPC clock
-	le.PutUint32(b[44:], 0x20000)
-	le.PutUint32(b[48:], 128) // KB per buffer
-	le.PutUint32(b[52:], 24)
-	le.PutUint32(b[56:], 96)
-	le.PutUint32(b[64:], mode)
-	le.PutUint32(b[68:], 1)
-	le.PutUint32(b[72:], flags)
-	le.PutUint32(b[116:], 120)
+	decode.Le.PutUint32(b[40:], 1) // QPC clock
+	decode.Le.PutUint32(b[44:], 0x20000)
+	decode.Le.PutUint32(b[48:], 128) // KB per buffer
+	decode.Le.PutUint32(b[52:], 24)
+	decode.Le.PutUint32(b[56:], 96)
+	decode.Le.PutUint32(b[64:], mode)
+	decode.Le.PutUint32(b[68:], 1)
+	decode.Le.PutUint32(b[72:], flags)
+	decode.Le.PutUint32(b[116:], 120)
 	return b
 }
 
@@ -123,18 +125,18 @@ func (s *traceSession) Stop() { s.control(1) }
 func (s *traceSession) enable(g guid, keywords uint64, ids ...uint16) error {
 	f := alloc(4 + 2*len(ids))
 	f[0] = 1
-	le.PutUint16(f[2:], uint16(len(ids)))
+	decode.Le.PutUint16(f[2:], uint16(len(ids)))
 	for i, id := range ids {
-		le.PutUint16(f[4+2*i:], id)
+		decode.Le.PutUint16(f[4+2*i:], id)
 	}
 	fd := alloc(16)
-	le.PutUint64(fd, uint64(addr(f)))
-	le.PutUint32(fd[8:], uint32(len(f)))
-	le.PutUint32(fd[12:], 0x80000200)
+	decode.Le.PutUint64(fd, uint64(addr(f)))
+	decode.Le.PutUint32(fd[8:], uint32(len(f)))
+	decode.Le.PutUint32(fd[12:], 0x80000200)
 	pb := alloc(48)
-	le.PutUint32(pb, 2)
-	le.PutUint64(pb[32:], uint64(addr(fd)))
-	le.PutUint32(pb[40:], 1)
+	decode.Le.PutUint32(pb, 2)
+	decode.Le.PutUint64(pb[32:], uint64(addr(fd)))
+	decode.Le.PutUint32(pb[40:], 1)
 	r, _, _ := pEnableTrace.Call(uintptr(s.handle), uintptr(unsafe.Pointer(&g)), 1, 5, uintptr(keywords), 0, 0, uintptr(unsafe.Pointer(&pb[0])))
 	runtime.KeepAlive(f)
 	runtime.KeepAlive(fd)

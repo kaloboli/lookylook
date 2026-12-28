@@ -40,7 +40,7 @@ func (s *Server) keepLooks(in map[string]string) error {
 }
 
 func (s *Server) looksKept() bool {
-	_, err := os.Stat(filepath.Join(s.h.store.dir, looksFile))
+	_, err := os.Stat(filepath.Join(s.h.store.Dir, looksFile))
 	return err == nil
 }
 

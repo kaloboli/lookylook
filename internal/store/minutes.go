@@ -1,4 +1,4 @@
-package app
+package store
 
 import (
 	"bufio"
@@ -9,7 +9,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -76,19 +75,18 @@ func NewMinutes(dir string) *Minutes {
 	return &Minutes{dir: d}
 }
 
-func mid32(v []float32) float32 {
-	if len(v) == 0 {
-		return 0
-	}
-	slices.Sort(v)
-	return v[len(v)/2]
+// Back says how far the one-time look back is, and nothing when it's done.
+func (m *Minutes) Back() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.fill
 }
 
 func (m *Minutes) Add(t *model.Tick) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r := m.take(t); r != nil {
-		m.write(*r)
+		m.Write(*r)
 	}
 }
 
@@ -145,7 +143,7 @@ func (m *Minutes) take(t *model.Tick) (done *Minute) {
 
 func (a *minAcc) row() *Minute {
 	r := &Minute{T: a.t, N: a.n, H: a.h, GB: a.gb, Z: a.z, X: a.x, XN: a.xn, RX: a.rx, RN: a.rn, RW: r3(a.rw), V: r3(a.v), B: float32(math.Round(float64(a.b))),
-		Q: r3(mid32(a.q)), QN: len(a.q), L: r3(mid32(a.l)), LN: len(a.l), R: r3(mid32(a.r)), D: r3(mid32(a.d)), W: r3(a.w / float32(a.n))}
+		Q: r3(model.Mid(a.q)), QN: len(a.q), L: r3(model.Mid(a.l)), LN: len(a.l), R: r3(model.Mid(a.r)), D: r3(model.Mid(a.d)), W: r3(a.w / float32(a.n))}
 	for g, n := range a.game {
 		if n > r.GN {
 			r.G, r.GN = g, n
@@ -156,7 +154,7 @@ func (a *minAcc) row() *Minute {
 		for _, f := range a.fps {
 			s += f
 		}
-		r.F, r.S = r3(s/float32(len(a.fps))), r3(mid32(a.slow))
+		r.F, r.S = r3(s/float32(len(a.fps))), r3(model.Mid(a.slow))
 	} else {
 		r.G, r.GN, r.H, r.GB = "", 0, 0, 0
 	}
@@ -169,7 +167,7 @@ func (m *Minutes) path(t int64) string {
 	return filepath.Join(m.dir, time.UnixMilli(t).UTC().Format("20060102")+".jsonl")
 }
 
-func (m *Minutes) write(r Minute) {
+func (m *Minutes) Write(r Minute) {
 	f, err := os.OpenFile(m.path(r.T), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return
@@ -184,13 +182,13 @@ func (m *Minutes) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.acc != nil {
-		m.write(*m.acc.row())
+		m.Write(*m.acc.row())
 		m.acc = nil
 	}
 }
 
-// each goes over the recorded minutes in a span, oldest first.
-func (m *Minutes) each(from, to int64, fn func(r *Minute)) {
+// Each goes over the recorded minutes in a span, oldest first.
+func (m *Minutes) Each(from, to int64, fn func(r *Minute)) {
 	const day = 86400_000
 	for d := from / day * day; d <= to; d += day {
 		p := m.path(d)
@@ -228,7 +226,7 @@ func (m *Minutes) Tidy(now int64) {
 		if p := filepath.Join(m.dir, n); n[:8] < cut {
 			os.Remove(p)
 		} else if n[:8] < today && strings.HasSuffix(n, ".jsonl") {
-			compress(p)
+			Compress(p)
 		}
 	}
 }
@@ -251,7 +249,7 @@ func (m *Minutes) LookBack(st *Store, before int64) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	st.each(max(from, before-minuteDays*86400_000), before-1, func(t *model.Tick) { rest(); old.top = math.Max(old.top, float64(t.NI+t.NO)) })
+	st.Each(max(from, before-minuteDays*86400_000), before-1, func(t *model.Tick) { rest(); old.top = math.Max(old.top, float64(t.NI+t.NO)) })
 	days := map[string][]Minute{} // in one go for each day, ahead of what was written since the start
 	add := func(r *Minute) {
 		if r != nil {
@@ -261,7 +259,7 @@ func (m *Minutes) LookBack(st *Store, before int64) {
 	}
 	total := max(before-from, 1)
 	for a := from; a < before; a += 6 * 3600_000 {
-		st.each(a, min(a+6*3600_000, before)-1, func(t *model.Tick) { rest(); add(old.take(t)) })
+		st.Each(a, min(a+6*3600_000, before)-1, func(t *model.Tick) { rest(); add(old.take(t)) })
 		m.mu.Lock()
 		m.fill = fmt.Sprintf("Reading earlier recordings, %d%%", (a-from)*100/total)
 		m.mu.Unlock()
@@ -296,7 +294,7 @@ func (m *Minutes) Router(st *Store, before int64) {
 	}
 	worst := map[int64]float32{}
 	n := 0
-	st.each(max(st.Oldest(), before-minuteDays*86400_000), before-1, func(t *model.Tick) {
+	st.Each(max(st.Oldest(), before-minuteDays*86400_000), before-1, func(t *model.Tick) {
 		if n++; n%200 == 0 {
 			time.Sleep(10 * time.Millisecond)
 		}
@@ -310,7 +308,7 @@ func (m *Minutes) Router(st *Store, before int64) {
 	for d := (before - minuteDays*day) / day * day; d <= before; d += day {
 		var b strings.Builder
 		changed := false
-		m.each(d, d+day-1, func(r *Minute) {
+		m.Each(d, d+day-1, func(r *Minute) {
 			if v := worst[r.T]; r.RW == 0 && v > 0 {
 				r.RW, changed = r3(v), true
 			}

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // The detector works from one idea: lag is always something waiting in a queue.
@@ -485,7 +486,7 @@ var evCauses = []evCause{
 }
 
 func (d *Detector) causes(in *model.Incident, w []model.Tick) []model.Cause {
-	m := mergeTicks(w)
+	m := store.MergeTicks(w)
 	pk := d.peaks(w)
 	vic := in.App
 	cores := float64(len(w[0].Cores))
@@ -712,7 +713,7 @@ func (d *Detector) describe(in *model.Incident, w []model.Tick) {
 	if in.App != "" {
 		vic = d.nm(in.App)
 	}
-	m := mergeTicks(w)
+	m := store.MergeTicks(w)
 	if len(in.Causes) == 0 || in.Causes[0].Score < .34 {
 		c := model.Cause{Kind: "none", Lane: "", Score: .2}
 		switch in.Kind {

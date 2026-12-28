@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // play invents minutes of a game whose speed depends on the place, which
 // changes every quarter of an hour or so, with a little jitter on top.
-func play(r *rand.Rand, t0 int64, mins int, base float64) []Minute {
-	var out []Minute
+func play(r *rand.Rand, t0 int64, mins int, base float64) []store.Minute {
+	var out []store.Minute
 	t, place := t0, 0.0
 	left := 0
 	for i := 0; i < mins; i++ {
@@ -23,7 +24,7 @@ func play(r *rand.Rand, t0 int64, mins int, base float64) []Minute {
 		}
 		left--
 		f := base * math.Exp(place+r.NormFloat64()*.03)
-		out = append(out, Minute{T: t, N: 60, G: "wow", GN: 60, F: float32(f), S: float32(1000 / f * 1.4), H: model.B2i(r.Float64() < .02), Q: float32(25 + r.NormFloat64()), QN: 55, XN: 60, RN: 60, R: 1})
+		out = append(out, store.Minute{T: t, N: 60, G: "wow", GN: 60, F: float32(f), S: float32(1000 / f * 1.4), H: model.B2i(r.Float64() < .02), Q: float32(25 + r.NormFloat64()), QN: 55, XN: 60, RN: 60, R: 1})
 		t += 60_000
 	}
 	return out
@@ -85,15 +86,15 @@ func TestRealChangeIsFound(t *testing.T) {
 }
 
 func TestRates(t *testing.T) {
-	mk := func(n, every int) (l []Minute) {
+	mk := func(n, every int) (l []store.Minute) {
 		for i := 0; i < n; i++ {
-			l = append(l, Minute{T: int64(i) * 60_000, N: 60, G: "wow", GN: 60, F: 100, S: 12, H: model.B2i(every > 0 && i%every == 0), XN: 60})
+			l = append(l, store.Minute{T: int64(i) * 60_000, N: 60, G: "wow", GN: 60, F: 100, S: 12, H: model.B2i(every > 0 && i%every == 0), XN: 60})
 		}
 		return
 	}
 	h := metricOf("hitch")
 	for _, c := range []struct {
-		a, b []Minute
+		a, b []store.Minute
 		say  string
 	}{
 		{mk(600, 10), mk(30, 0), "early"}, // half an hour without one proves little
@@ -113,10 +114,10 @@ func TestRates(t *testing.T) {
 // Pings during downloads: rare, short, and very different once a queue is gone.
 func TestBusyLine(t *testing.T) {
 	r := rand.New(rand.NewSource(3))
-	mk := func(t0 int64, spells int, ms float64) (l []Minute) {
+	mk := func(t0 int64, spells int, ms float64) (l []store.Minute) {
 		for i := 0; i < spells; i++ {
 			for k := 0; k < 3; k++ {
-				l = append(l, Minute{T: t0 + int64(i)*5400_000 + int64(k)*60_000, N: 60, L: float32(ms * math.Exp(r.NormFloat64()*.25)), LN: 50, Q: 26, QN: 5, XN: 60})
+				l = append(l, store.Minute{T: t0 + int64(i)*5400_000 + int64(k)*60_000, N: 60, L: float32(ms * math.Exp(r.NormFloat64()*.25)), LN: 50, Q: 26, QN: 5, XN: 60})
 			}
 		}
 		return

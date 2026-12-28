@@ -14,7 +14,9 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/know"
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // Program history. Seconds are too heavy to search across days, so every
@@ -87,7 +89,7 @@ func sitesOf(t *model.Tick) map[string]map[string][2]float32 {
 		for i := range t.Conns {
 			c := &t.Conns[i]
 			if c.S == "" {
-				c.S = siteOf(c.H, c.A)
+				c.S = know.SiteOf(c.H, c.A)
 			}
 			m := sites[c.K]
 			if m == nil {
@@ -430,10 +432,10 @@ type History struct {
 	fill   string // progress of the one-time look back
 }
 
-func NewHistory(st *Store, info func(string) *model.AppInfo) *History {
-	h := &History{dir: st.dir, habits: map[string]*Habit{}, link: newLinker(), info: info}
-	os.MkdirAll(filepath.Join(st.dir, "min"), 0o755)
-	os.MkdirAll(filepath.Join(st.dir, "hour"), 0o755)
+func NewHistory(st *store.Store, info func(string) *model.AppInfo) *History {
+	h := &History{dir: st.Dir, habits: map[string]*Habit{}, link: newLinker(), info: info}
+	os.MkdirAll(filepath.Join(st.Dir, "min"), 0o755)
+	os.MkdirAll(filepath.Join(st.Dir, "hour"), 0o755)
 	st.LoadJSON("habits.json", &h.habits)
 	var l Links
 	if st.LoadJSON("links.json", &l) && l.N != nil && l.P != nil {
@@ -575,7 +577,7 @@ func (h *History) read(kind string, from, to int64) []AppRow {
 	return out[:j]
 }
 
-func (h *History) Save(st *Store) {
+func (h *History) Save(st *store.Store) {
 	h.mu.Lock()
 	hb := make(map[string]*Habit, len(h.habits))
 	for k, v := range h.habits {
@@ -585,12 +587,12 @@ func (h *History) Save(st *Store) {
 	lj, _ := json.Marshal(&h.link.Links)
 	h.mu.Unlock()
 	st.SaveJSON("habits.json", hb)
-	os.WriteFile(filepath.Join(st.dir, "links.json.tmp"), lj, 0o644)
-	os.Rename(filepath.Join(st.dir, "links.json.tmp"), filepath.Join(st.dir, "links.json"))
+	os.WriteFile(filepath.Join(st.Dir, "links.json.tmp"), lj, 0o644)
+	os.Rename(filepath.Join(st.Dir, "links.json.tmp"), filepath.Join(st.Dir, "links.json"))
 }
 
 // Close writes the minute and hour in progress. The next start joins them up.
-func (h *History) Close(st *Store) {
+func (h *History) Close(st *store.Store) {
 	h.mu.Lock()
 	if h.min != nil && h.min.secs > 0 {
 		h.closeMinute()
@@ -615,14 +617,14 @@ func (h *History) Tidy(now int64) {
 			if n[:8] < cut {
 				os.Remove(p)
 			} else if n[:8] < today && strings.HasSuffix(n, ".jsonl") && kind == "min" {
-				compress(p)
+				store.Compress(p)
 			}
 		}
 	}
 }
 
 // LookBack builds history from recordings made before this version existed.
-func (h *History) LookBack(st *Store, before int64) {
+func (h *History) LookBack(st *store.Store, before int64) {
 	mark := filepath.Join(h.dir, "min", "lookback.done")
 	if _, err := os.Stat(mark); err == nil {
 		return
@@ -640,7 +642,7 @@ func (h *History) LookBack(st *Store, before int64) {
 			continue
 		}
 		seen[f] = true
-		readTicks(f, func(t *model.Tick) {
+		store.ReadTicks(f, func(t *model.Tick) {
 			if t.T < before {
 				old.Add(t)
 			}

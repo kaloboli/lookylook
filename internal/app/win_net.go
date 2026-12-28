@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/decode"
 )
 
 // Asking the home network, with nothing but ordinary Windows calls.
@@ -143,10 +145,10 @@ func (w *winNet) Arp(l *NetLink, ip netip.Addr) string {
 		return sendArp(ip)
 	}
 	row := alloc(88)
-	le.PutUint16(row, 2)
+	decode.Le.PutUint16(row, 2)
 	a := ip.As4()
 	copy(row[4:], a[:])
-	le.PutUint32(row[28:], l.index)
+	decode.Le.PutUint32(row[28:], l.index)
 	r, _, _ := pResolve.Call(addr(row), 0)
 	w.mu.Lock()
 	if w.codes == nil {
@@ -156,7 +158,7 @@ func (w *winNet) Arp(l *NetLink, ip netip.Addr) string {
 	w.mu.Unlock()
 	switch r {
 	case 0:
-		if le.Uint32(row[72:]) == 6 {
+		if decode.Le.Uint32(row[72:]) == 6 {
 			return macText((*[6]byte)(row[40:46]))
 		}
 	case 1, 50, 120:
@@ -169,7 +171,7 @@ func sendArp(ip netip.Addr) string {
 	a := ip.As4()
 	var m [8]byte
 	n := uint32(6)
-	r, _, _ := pSendArp.Call(uintptr(le.Uint32(a[:])), 0, uintptr(unsafe.Pointer(&m)), uintptr(unsafe.Pointer(&n)))
+	r, _, _ := pSendArp.Call(uintptr(decode.Le.Uint32(a[:])), 0, uintptr(unsafe.Pointer(&m)), uintptr(unsafe.Pointer(&n)))
 	if r != 0 || n != 6 {
 		return ""
 	}
@@ -207,14 +209,14 @@ func sayWin(l *NetLink, msgs []msg, wait time.Duration, got func(netip.AddrPort,
 		pSockOpt.Call(s, level, name, uintptr(unsafe.Pointer(&v)), 4)
 	}
 	me := l.Me.As4()
-	opt(0, 9, le.Uint32(me[:])) // questions to everybody leave through this connection
+	opt(0, 9, decode.Le.Uint32(me[:])) // questions to everybody leave through this connection
 	opt(0, 10, 4)
 	opt(0xffff, 0x1006, 250) // look up from waiting four times a second
 	opt(0xffff, 0x1002, 1<<20)
 	sent := 0
 	for i, m := range msgs {
 		var to [16]byte
-		le.PutUint16(to[:], 2)
+		decode.Le.PutUint16(to[:], 2)
 		be.PutUint16(to[2:], m.to.Port())
 		a := m.to.Addr().As4()
 		copy(to[4:], a[:])

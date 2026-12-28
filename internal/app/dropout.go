@@ -407,7 +407,7 @@ func (h *Hub) Rejudge(now int64) {
 			found = append(found, &c)
 		}
 		secs := 0
-		h.store.each(s.a-5*60_000, s.b+joinGap+10_000, func(t *model.Tick) {
+		h.store.Each(s.a-5*60_000, s.b+joinGap+10_000, func(t *model.Tick) {
 			if t.T >= s.a-openAhead {
 				secs++
 			}
@@ -454,7 +454,7 @@ func (h *Hub) replaceNet(a, b int64, found []*model.Incident, have bool) {
 	h.incs, h.incDirty = keep, true
 	h.mu.Unlock()
 	for _, id := range gone {
-		os.Remove(filepath.Join(h.store.dir, "inc", id+".json"))
+		os.Remove(filepath.Join(h.store.Dir, "inc", id+".json"))
 		h.cast("drop", id)
 	}
 	if have {

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"lookylook/internal/decode"
 )
 
 var (
@@ -40,8 +42,8 @@ func dpapiRun(p *syscall.LazyProc, b []byte) ([]byte, error) {
 	clear(out)
 	copy(data, b)
 	defer clear(data)
-	le.PutUint32(in, uint32(len(b)))
-	le.PutUint64(in[8:], uint64(addr(data)))
+	decode.Le.PutUint32(in, uint32(len(b)))
+	decode.Le.PutUint64(in[8:], uint64(addr(data)))
 	if err := p.Find(); err != nil {
 		return nil, err
 	}
@@ -50,7 +52,7 @@ func dpapiRun(p *syscall.LazyProc, b []byte) ([]byte, error) {
 	if r == 0 {
 		return nil, e
 	}
-	n, at := int(le.Uint32(out)), uintptr(le.Uint64(out[8:]))
+	n, at := int(decode.Le.Uint32(out)), uintptr(decode.Le.Uint64(out[8:]))
 	defer pLocalFree.Call(at)
 	if n <= 0 || n > 1<<20 || at == 0 {
 		return nil, errors.New("unexpected answer from Windows")

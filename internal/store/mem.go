@@ -1,4 +1,4 @@
-package app
+package store
 
 import (
 	"runtime/debug"
@@ -6,14 +6,14 @@ import (
 	"time"
 )
 
-// giveBack returns memory that a look at the past needed, and that nothing
+// GiveBack returns memory that a look at the past needed, and that nothing
 // needs any more. Go would hold on to most of it in case it's wanted again.
 // A monitor should be as small as it can be whenever nobody is asking it things.
 //
 // This frees memory for real. The trick of pushing a program's pages out to
 // make its number look small isn't used, because reading them back in is
 // exactly the kind of hitch LookyLook exists to find.
-func giveBack(stop <-chan struct{}) {
+func GiveBack(stop <-chan struct{}) {
 	m := []metrics.Sample{{Name: "/memory/classes/heap/free:bytes"}, {Name: "/memory/classes/heap/objects:bytes"}, {Name: "/gc/heap/live:bytes"}, {Name: "/memory/classes/heap/unused:bytes"}}
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()

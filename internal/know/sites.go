@@ -1,14 +1,15 @@
-package app
+package know
 
 import (
 	"cmp"
 	"encoding/binary"
-	"lookylook"
 	"net/netip"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"lookylook"
 )
 
 // One program can talk to hundreds of addresses. What a person wants to know is
@@ -173,10 +174,10 @@ const unnamed = "Addresses without a name"
 var siteCache sync.Map
 var siteCount atomic.Int32
 
-// siteOf names the service behind a connection. When the PC never looked up a
+// SiteOf names the service behind a connection. When the PC never looked up a
 // name (browsers often keep that to themselves), the owner of the address is
 // the next best answer.
-func siteOf(host, ip string) string {
+func SiteOf(host, ip string) string {
 	k := host
 	if k == "" {
 		k = ip

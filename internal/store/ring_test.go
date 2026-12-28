@@ -1,4 +1,4 @@
-package app
+package store
 
 import (
 	"math"
@@ -30,7 +30,7 @@ func TestPackKeepsEverything(t *testing.T) {
 	for i := range ids {
 		ids[i] = model.HashID(string(rune(i)))
 	}
-	var m memory
+	var m Recent
 	var want []model.Tick
 	for s := 0; s < 1100; s++ {
 		k := model.Tick{T: int64(s) * 1000, CPU: val(), Cores: []uint8{1, 2}, PG: -1}
@@ -44,11 +44,11 @@ func TestPackKeepsEverything(t *testing.T) {
 		for i := r.Intn(80); i > 0; i-- {
 			k.Conns = append(k.Conns, model.ConnS{K: ids[r.Intn(300)], H: ids[r.Intn(9)], A: ids[r.Intn(300)], P: uint16(r.Intn(65536)), U: r.Intn(2) == 0, I: val(), O: val(), RT: val(), S: ids[r.Intn(5)]})
 		}
-		m.push(&k)
+		m.Push(&k)
 		want = append(want, k)
 	}
 	var got []model.Tick
-	m.each(0, 1<<60, func(t *model.Tick) { got = append(got, t.Full()) })
+	m.Each(0, 1<<60, func(t *model.Tick) { got = append(got, t.Full()) })
 	if len(got) < 900 || len(got) > 960 {
 		t.Fatalf("%d seconds kept", len(got))
 	}
@@ -58,11 +58,11 @@ func TestPackKeepsEverything(t *testing.T) {
 			t.Fatalf("second %d came back different", i)
 		}
 	}
-	if !m.covers(want[0].T) || m.covers(want[0].T-1) || m.last.T != want[len(want)-1].T {
+	if !m.Covers(want[0].T) || m.Covers(want[0].T-1) || m.Last.T != want[len(want)-1].T {
 		t.Fatal("lost track of what it holds")
 	}
 	n := 0
-	m.each(want[70].T, want[200].T, func(t *model.Tick) { n++ })
+	m.Each(want[70].T, want[200].T, func(t *model.Tick) { n++ })
 	if n != 131 {
 		t.Fatalf("%d seconds in a span of 131", n)
 	}

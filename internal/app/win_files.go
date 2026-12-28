@@ -15,6 +15,9 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"lookylook/internal/decode"
+	"lookylook/internal/flags"
 )
 
 // ---- a program's own description ----
@@ -90,7 +93,7 @@ func fileIcon(path string) []byte {
 	if r, _, _ := pIconInfo.Call(ic, uintptr(unsafe.Pointer(&ii[0]))); r == 0 {
 		return nil
 	}
-	mask, col := uintptr(le.Uint64(ii[16:])), uintptr(le.Uint64(ii[24:]))
+	mask, col := uintptr(decode.Le.Uint64(ii[16:])), uintptr(decode.Le.Uint64(ii[24:]))
 	defer pDeleteObject.Call(mask)
 	if col == 0 {
 		return nil
@@ -100,7 +103,7 @@ func fileIcon(path string) []byte {
 	if r, _, _ := pGetObject.Call(col, 32, uintptr(unsafe.Pointer(&bm[0]))); r == 0 {
 		return nil
 	}
-	w, h := int(int32(le.Uint32(bm[4:]))), int(int32(le.Uint32(bm[8:])))
+	w, h := int(int32(decode.Le.Uint32(bm[4:]))), int(int32(decode.Le.Uint32(bm[8:])))
 	if w <= 0 || h <= 0 || w > 256 || h > 256 {
 		return nil
 	}
@@ -108,12 +111,12 @@ func fileIcon(path string) []byte {
 	defer pReleaseDC.Call(0, dc)
 	grab := func(bmp uintptr) []byte {
 		hdr := make([]byte, 48)
-		le.PutUint32(hdr, 40)
-		le.PutUint32(hdr[4:], uint32(w))
+		decode.Le.PutUint32(hdr, 40)
+		decode.Le.PutUint32(hdr[4:], uint32(w))
 		neg := int32(-h)
-		le.PutUint32(hdr[8:], uint32(neg))
-		le.PutUint16(hdr[12:], 1)
-		le.PutUint16(hdr[14:], 32)
+		decode.Le.PutUint32(hdr[8:], uint32(neg))
+		decode.Le.PutUint16(hdr[12:], 1)
+		decode.Le.PutUint16(hdr[14:], 32)
 		px := make([]byte, w*h*4)
 		if r, _, _ := pGetDIBits.Call(dc, bmp, 0, uintptr(h), uintptr(unsafe.Pointer(&px[0])), uintptr(unsafe.Pointer(&hdr[0])), 0); r == 0 {
 			return nil
@@ -174,16 +177,16 @@ var actionVerify = guid{0x00aac56b, 0xcd44, 0x11d0, [8]byte{0x8c, 0xc2, 0, 0xc0,
 func verify(union uintptr, choice uint32) (code uint32, signer string) {
 	wd := alloc(88)
 	clear(wd)
-	le.PutUint32(wd, 88)
-	le.PutUint32(wd[24:], 2)
-	le.PutUint32(wd[32:], choice)
-	le.PutUint64(wd[40:], uint64(union))
-	le.PutUint32(wd[48:], 1)
-	le.PutUint32(wd[72:], 0x1000|0x10) // cached certificates only, no revocation lookups
+	decode.Le.PutUint32(wd, 88)
+	decode.Le.PutUint32(wd[24:], 2)
+	decode.Le.PutUint32(wd[32:], choice)
+	decode.Le.PutUint64(wd[40:], uint64(union))
+	decode.Le.PutUint32(wd[48:], 1)
+	decode.Le.PutUint32(wd[72:], 0x1000|0x10) // cached certificates only, no revocation lookups
 	act := actionVerify
 	r, _, _ := pVerifyTrust.Call(^uintptr(0), uintptr(unsafe.Pointer(&act)), addr(wd))
 	code = uint32(r)
-	if st := uintptr(le.Uint64(wd[56:])); st != 0 {
+	if st := uintptr(decode.Le.Uint64(wd[56:])); st != 0 {
 		if pd, _, _ := pProvData.Call(st); pd != 0 {
 			if sg, _, _ := pProvSigner.Call(pd, 0, 0, 0); sg != 0 && rd32(sg+12) > 0 {
 				if ch := uintptr(rd64(sg + 16)); ch != 0 {
@@ -196,7 +199,7 @@ func verify(union uintptr, choice uint32) (code uint32, signer string) {
 			}
 		}
 	}
-	le.PutUint32(wd[48:], 2)
+	decode.Le.PutUint32(wd[48:], 2)
 	pVerifyTrust.Call(^uintptr(0), uintptr(unsafe.Pointer(&act)), addr(wd))
 	return code, signer
 }
@@ -206,8 +209,8 @@ func checkSignature(path string) (int, string) {
 	name := u16(path)
 	fi := alloc(32)
 	clear(fi)
-	le.PutUint32(fi, 32)
-	le.PutUint64(fi[8:], uint64(up(name)))
+	decode.Le.PutUint32(fi, 32)
+	decode.Le.PutUint64(fi[8:], uint64(up(name)))
 	code, signer := verify(addr(fi), 1)
 	runtime.KeepAlive(name)
 	runtime.KeepAlive(fi)
@@ -250,19 +253,19 @@ func checkSignature(path string) (int, string) {
 		}
 		ci := alloc(524)
 		clear(ci)
-		le.PutUint32(ci, 524)
+		decode.Le.PutUint32(ci, 524)
 		pCatInfo.Call(cat, addr(ci), 0)
 		tag := u16(strings.ToUpper(hex.EncodeToString(h[:n])))
 		wc := alloc(72)
 		clear(wc)
-		le.PutUint32(wc, 72)
-		le.PutUint64(wc[8:], uint64(addr(ci)+4))
-		le.PutUint64(wc[16:], uint64(up(tag)))
-		le.PutUint64(wc[24:], uint64(up(name)))
-		le.PutUint64(wc[32:], uint64(f))
-		le.PutUint64(wc[40:], uint64(addr(h)))
-		le.PutUint32(wc[48:], n)
-		le.PutUint64(wc[64:], uint64(ctx))
+		decode.Le.PutUint32(wc, 72)
+		decode.Le.PutUint64(wc[8:], uint64(addr(ci)+4))
+		decode.Le.PutUint64(wc[16:], uint64(up(tag)))
+		decode.Le.PutUint64(wc[24:], uint64(up(name)))
+		decode.Le.PutUint64(wc[32:], uint64(f))
+		decode.Le.PutUint64(wc[40:], uint64(addr(h)))
+		decode.Le.PutUint32(wc[48:], n)
+		decode.Le.PutUint64(wc[64:], uint64(ctx))
 		code, signer := verify(addr(wc), 2)
 		pCatRelCat.Call(ctx, cat, 0)
 		pCatRelease.Call(ctx, 0)
@@ -347,16 +350,16 @@ type taskXML struct {
 	Enabled string `xml:"Settings>Enabled"`
 }
 
-func scanAutostart(sign func(string) (int, string)) []Auto {
-	var out []Auto
+func scanAutostart(sign func(string) (int, string)) []flags.Auto {
+	var out []flags.Auto
 	add := func(key, where, name, cmd string, quietIfMicrosoft bool) {
 		p := splitCommand(cmd)
 		s, who := sign(p)
-		b := strings.ToLower(winBase(p))
-		if quietIfMicrosoft && s == 1 && strings.HasPrefix(who, "Microsoft") && !scriptHost[b] {
+		b := strings.ToLower(flags.WinBase(p))
+		if quietIfMicrosoft && s == 1 && strings.HasPrefix(who, "Microsoft") && !flags.ScriptHost[b] {
 			return
 		}
-		out = append(out, Auto{Key: key, Where: where, Name: name, Cmd: cmd, Path: p, Signed: s, Signer: who})
+		out = append(out, flags.Auto{Key: key, Where: where, Name: name, Cmd: cmd, Path: p, Signed: s, Signer: who})
 	}
 	for _, r := range []struct {
 		root  syscall.Handle
@@ -396,7 +399,7 @@ func scanAutostart(sign func(string) (int, string)) []Auto {
 		es, _ := os.ReadDir(d)
 		for _, e := range es {
 			if !e.IsDir() && !strings.EqualFold(e.Name(), "desktop.ini") {
-				out = append(out, Auto{Key: "folder|" + e.Name(), Where: "the Startup folder", Name: strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())), Cmd: filepath.Join(d, e.Name()), Path: filepath.Join(d, e.Name())})
+				out = append(out, flags.Auto{Key: "folder|" + e.Name(), Where: "the Startup folder", Name: strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())), Cmd: filepath.Join(d, e.Name()), Path: filepath.Join(d, e.Name())})
 			}
 		}
 	}
@@ -457,7 +460,7 @@ func scanAutostart(sign func(string) (int, string)) []Auto {
 func utf16le(b []byte) string {
 	u := make([]uint16, len(b)/2)
 	for i := range u {
-		u[i] = le.Uint16(b[i*2:])
+		u[i] = decode.Le.Uint16(b[i*2:])
 	}
 	return syscall.UTF16ToString(append(u, 0))
 }

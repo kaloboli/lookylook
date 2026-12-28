@@ -12,6 +12,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -36,7 +37,7 @@ func TestDevicesOnWindows(t *testing.T) {
 	n, named := 0, 0
 	for i := 0; ; i++ {
 		clear(r.info)
-		le.PutUint32(r.info, 32)
+		decode.Le.PutUint32(r.info, 32)
 		if ok, _, _ := pDevEnum.Call(set, uintptr(i), addr(r.info)); ok == 0 {
 			break
 		}
@@ -105,11 +106,11 @@ func TestDriverFacts(t *testing.T) {
 	}
 	when := int64(1785888000000) // 5 August 2026
 	ft := make([]byte, 8)
-	le.PutUint64(ft, uint64((when+11644473600000)*10000))
+	decode.Le.PutUint64(ft, uint64((when+11644473600000)*10000))
 	done := false
 	for i := 0; !done; i++ {
 		clear(r.info)
-		le.PutUint32(r.info, 32)
+		decode.Le.PutUint32(r.info, 32)
 		if ok, _, _ := pDevEnum.Call(set, uintptr(i), addr(r.info)); ok == 0 {
 			t.Fatal("no display adapter")
 		}
@@ -123,7 +124,7 @@ func TestDriverFacts(t *testing.T) {
 			b   []byte
 		}{{3, 0x12, wide("32.0.16.2147")}, {9, 0x12, wide("NVIDIA")}, {2, 0x10, ft}} {
 			*(*guid)(unsafe.Pointer(&r.key[0])) = gDriver
-			le.PutUint32(r.key[16:], x.pid)
+			decode.Le.PutUint32(r.key[16:], x.pid)
 			b := alloc(len(x.b))
 			copy(b, x.b)
 			if ok, _, e := put.Call(set, addr(r.info), addr(r.key), x.typ, addr(b), uintptr(len(b)), 0); ok == 0 {

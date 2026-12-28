@@ -14,6 +14,7 @@ import (
 	"time"
 	"unsafe"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -331,7 +332,7 @@ func activePlan() string {
 	}
 	defer pLocalFree.Call(g)
 	b := (*[16]byte)(ptr(g))
-	return fmt.Sprintf("%08x-%04x-%04x-%x-%x", le.Uint32(b[0:]), le.Uint16(b[4:]), le.Uint16(b[6:]), b[8:10], b[10:16])
+	return fmt.Sprintf("%08x-%04x-%04x-%x-%x", decode.Le.Uint32(b[0:]), decode.Le.Uint16(b[4:]), decode.Le.Uint16(b[6:]), b[8:10], b[10:16])
 }
 
 func planGUID(s string) (g [16]byte, ok bool) {
@@ -409,7 +410,7 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 	ci := [8]byte{8}
 	var n uint32
 	if r, _, _ := pNtQuery.Call(103, uintptr(unsafe.Pointer(&ci[0])), 8, uintptr(unsafe.Pointer(&n))); r == 0 {
-		f.Guard = model.B2i(le.Uint32(ci[4:])&0x400 != 0)
+		f.Guard = model.B2i(decode.Le.Uint32(ci[4:])&0x400 != 0)
 	}
 	if regGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\BitlockerStatus`, "BootStatus") == "1" {
 		f.Locked = 1
@@ -514,19 +515,19 @@ func (w *winTune) card(f *TuneFacts) {
 func readScreens() (out []ScreenFact) {
 	for i := 0; i < 16; i++ {
 		dd := make([]byte, 840) // DISPLAY_DEVICEW
-		le.PutUint32(dd, 840)
+		decode.Le.PutUint32(dd, 840)
 		if r, _, _ := pEnumDisplays.Call(0, uintptr(i), uintptr(unsafe.Pointer(&dd[0])), 0); r == 0 {
 			break
 		}
-		if le.Uint32(dd[324:])&1 == 0 || le.Uint32(dd[324:])&8 != 0 { // not part of the desktop, or a mirror
+		if decode.Le.Uint32(dd[324:])&1 == 0 || decode.Le.Uint32(dd[324:])&8 != 0 { // not part of the desktop, or a mirror
 			continue
 		}
 		name := uintptr(unsafe.Pointer(&dd[4]))
 		mode := func(n uint32) (w, h, hz, bits int, ok bool) {
 			dm := make([]byte, 220) // DEVMODEW
-			le.PutUint16(dm[68:], 220)
+			decode.Le.PutUint16(dm[68:], 220)
 			r, _, _ := pEnumModes.Call(name, uintptr(n), uintptr(unsafe.Pointer(&dm[0])), 0)
-			return int(le.Uint32(dm[172:])), int(le.Uint32(dm[176:])), int(le.Uint32(dm[184:])), int(le.Uint32(dm[168:])), r != 0 && le.Uint32(dm[180:])&2 == 0
+			return int(decode.Le.Uint32(dm[172:])), int(decode.Le.Uint32(dm[176:])), int(decode.Le.Uint32(dm[184:])), int(decode.Le.Uint32(dm[168:])), r != 0 && decode.Le.Uint32(dm[180:])&2 == 0
 		}
 		w, h, hz, bits, ok := mode(0xFFFFFFFF)
 		if !ok || hz <= 1 {
@@ -551,7 +552,7 @@ func readScreens() (out []ScreenFact) {
 // screenName reads the name the maker put in the screen itself.
 func screenName(display uintptr, n int) string {
 	dd := make([]byte, 840)
-	le.PutUint32(dd, 840)
+	decode.Le.PutUint32(dd, 840)
 	if r, _, _ := pEnumDisplays.Call(display, 0, uintptr(unsafe.Pointer(&dd[0])), 1); r != 0 {
 		// \\?\DISPLAY#GSM5BBF#5&2e4d6a1&0&UID4352#{...}
 		p := strings.Split(wstr(uintptr(unsafe.Pointer(&dd[328])), 128), "#")
@@ -728,7 +729,7 @@ func ssdLink(inst, name string) (s SSDFact, ok bool) {
 	num := func(node, pid uint32) int {
 		key := make([]byte, 20)
 		*(*guid)(unsafe.Pointer(&key[0])) = gPci
-		le.PutUint32(key[16:], pid)
+		decode.Le.PutUint32(key[16:], pid)
 		var typ, v uint32
 		n := uint32(4)
 		if r, _, _ := pDevNodeProp.Call(uintptr(node), addr(key), uintptr(unsafe.Pointer(&typ)), uintptr(unsafe.Pointer(&v)), uintptr(unsafe.Pointer(&n)), 0); r != 0 || typ != 7 || v > 64 {

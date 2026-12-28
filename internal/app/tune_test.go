@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 type fakeTune struct {
@@ -49,14 +50,14 @@ func perfect() TuneFacts {
 
 const t0 = int64(1_800_000_000_000)
 
-func tuner(t *testing.T, x *fakeTune, minutes []Minute) *Tuner {
+func tuner(t *testing.T, x *fakeTune, minutes []store.Minute) *Tuner {
 	h, err := NewHub(t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(h.Close)
 	for _, m := range minutes {
-		h.mins.write(m)
+		h.mins.Write(m)
 	}
 	return NewTuner(h, x)
 }
@@ -215,7 +216,7 @@ func TestChangesNobodyAnnounced(t *testing.T) {
 func TestMeasuresTheRightThing(t *testing.T) {
 	r := rand.New(rand.NewSource(5))
 	at := t0 + 600*60_000 + 30*3600_000
-	var l []Minute
+	var l []store.Minute
 	l = append(l, play(r, t0, 600, 100)...)
 	for i := range l { // another game in between, far faster, only before the change
 		if i%7 == 0 {
@@ -248,9 +249,9 @@ func TestMeasuresTheRightThing(t *testing.T) {
 
 func TestRouterSteps(t *testing.T) {
 	r := rand.New(rand.NewSource(3))
-	var l []Minute
+	var l []store.Minute
 	for i := 0; i < 400; i++ {
-		m := Minute{T: t0 + int64(i)*60_000, N: 60, Q: 26, QN: 55, XN: 60, RN: 60, R: .6, B: 1e5}
+		m := store.Minute{T: t0 + int64(i)*60_000, N: 60, Q: 26, QN: 55, XN: 60, RN: 60, R: .6, B: 1e5}
 		if i%30 < 2 {
 			m.L, m.LN, m.QN, m.B = float32(180+r.Intn(90)), 50, 5, 11.9e6
 		}
@@ -298,9 +299,9 @@ func TestRouterSteps(t *testing.T) {
 // On Wi-Fi with a busy street around it: the advice names channels from what was heard.
 func TestWifiAdvice(t *testing.T) {
 	r := rand.New(rand.NewSource(3))
-	var l []Minute
+	var l []store.Minute
 	for i := 0; i < 400; i++ {
-		m := Minute{T: t0 + int64(i)*60_000, N: 60, Q: 26, QN: 55, XN: 60, RN: 60, R: 4.4, RW: 9, B: 1e5}
+		m := store.Minute{T: t0 + int64(i)*60_000, N: 60, Q: 26, QN: 55, XN: 60, RN: 60, R: 4.4, RW: 9, B: 1e5}
 		if i%20 == 0 {
 			m.RW = 30
 		}
@@ -392,16 +393,16 @@ func TestRouterTimesLookBack(t *testing.T) {
 	h := runSim(t, 600)
 	h.mins.Close()
 	last := h.store.Last().T
-	var live []Minute
-	h.mins.each(0, last+60_000, func(m *Minute) { live = append(live, *m) })
-	n := NewMinutes(t.TempDir())
+	var live []store.Minute
+	h.mins.Each(0, last+60_000, func(m *store.Minute) { live = append(live, *m) })
+	n := store.NewMinutes(t.TempDir())
 	for _, m := range live {
 		m.RW = 0
-		n.write(m)
+		n.Write(m)
 	}
 	n.Router(h.store, last+60_000)
 	i := 0
-	n.each(0, last+60_000, func(m *Minute) {
+	n.Each(0, last+60_000, func(m *store.Minute) {
 		if *m != live[i] {
 			t.Errorf("minute %d: %+v, want %+v", i, *m, live[i])
 		}
@@ -441,11 +442,11 @@ func TestMinutesLookBack(t *testing.T) {
 	h := runSim(t, 1500)
 	h.mins.Close()
 	last := h.store.Last().T
-	var live, back []Minute
-	h.mins.each(0, last+60_000, func(m *Minute) { live = append(live, *m) })
-	n := NewMinutes(t.TempDir())
+	var live, back []store.Minute
+	h.mins.Each(0, last+60_000, func(m *store.Minute) { live = append(live, *m) })
+	n := store.NewMinutes(t.TempDir())
 	n.LookBack(h.store, last/60_000*60_000)
-	n.each(0, last+60_000, func(m *Minute) { back = append(back, *m) })
+	n.Each(0, last+60_000, func(m *store.Minute) { back = append(back, *m) })
 	if len(live) < 24 || len(back) < len(live)-1 {
 		t.Fatalf("%d live, %d looked back", len(live), len(back))
 	}

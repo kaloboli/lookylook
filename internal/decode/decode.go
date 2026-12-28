@@ -1,4 +1,4 @@
-package app
+package decode
 
 import (
 	"encoding/binary"
@@ -11,77 +11,77 @@ import (
 // TraceEvent library and the Windows SDK. Kept free of Windows calls so they
 // can be tested anywhere.
 
-var le = binary.LittleEndian
+var Le = binary.LittleEndian
 
 type netEvent struct {
-	pid    uint32
-	size   uint32
-	remote netip.Addr
-	local  netip.Addr
-	rport  uint16
-	lport  uint16
-	out    bool
+	Pid    uint32
+	Size   uint32
+	Remote netip.Addr
+	Local  netip.Addr
+	Rport  uint16
+	Lport  uint16
+	Out    bool
 }
 
-func decodeNet(op uint8, b []byte) (netEvent, bool) {
+func Net(op uint8, b []byte) (netEvent, bool) {
 	var e netEvent
 	switch op {
 	case 10, 11:
 		if len(b) < 20 {
 			return e, false
 		}
-		e.remote = netip.AddrFrom4([4]byte(b[8:12]))
-		e.local = netip.AddrFrom4([4]byte(b[12:16]))
-		e.rport, e.lport = binary.BigEndian.Uint16(b[16:]), binary.BigEndian.Uint16(b[18:])
+		e.Remote = netip.AddrFrom4([4]byte(b[8:12]))
+		e.Local = netip.AddrFrom4([4]byte(b[12:16]))
+		e.Rport, e.Lport = binary.BigEndian.Uint16(b[16:]), binary.BigEndian.Uint16(b[18:])
 	case 26, 27:
 		if len(b) < 44 {
 			return e, false
 		}
-		e.remote = netip.AddrFrom16([16]byte(b[8:24])).Unmap()
-		e.local = netip.AddrFrom16([16]byte(b[24:40])).Unmap()
-		e.rport, e.lport = binary.BigEndian.Uint16(b[40:]), binary.BigEndian.Uint16(b[42:])
+		e.Remote = netip.AddrFrom16([16]byte(b[8:24])).Unmap()
+		e.Local = netip.AddrFrom16([16]byte(b[24:40])).Unmap()
+		e.Rport, e.Lport = binary.BigEndian.Uint16(b[40:]), binary.BigEndian.Uint16(b[42:])
 	default:
 		return e, false
 	}
-	e.pid, e.size = le.Uint32(b), le.Uint32(b[4:])
-	e.out = op == 10 || op == 26
+	e.Pid, e.Size = Le.Uint32(b), Le.Uint32(b[4:])
+	e.Out = op == 10 || op == 26
 	return e, true
 }
 
 type diskEvent struct {
-	disk, size, tid uint32
-	resp            int64 // QPC ticks
+	Disk, Size, Tid uint32
+	Resp            int64 // QPC ticks
 }
 
-func decodeDisk(b []byte) (diskEvent, bool) {
+func Disk(b []byte) (diskEvent, bool) {
 	if len(b) < 48 {
 		return diskEvent{}, false
 	}
-	e := diskEvent{disk: le.Uint32(b), size: le.Uint32(b[8:]), resp: int64(le.Uint64(b[40:]))}
+	e := diskEvent{Disk: Le.Uint32(b), Size: Le.Uint32(b[8:]), Resp: int64(Le.Uint64(b[40:]))}
 	if len(b) >= 52 {
-		e.tid = le.Uint32(b[48:])
+		e.Tid = Le.Uint32(b[48:])
 	}
 	return e, true
 }
 
-func decodeDpc(b []byte) (start int64, routine uint64, ok bool) {
+func Dpc(b []byte) (start int64, routine uint64, ok bool) {
 	if len(b) < 16 {
 		return 0, 0, false
 	}
-	return int64(le.Uint64(b)), le.Uint64(b[8:]), true
+	return int64(Le.Uint64(b)), Le.Uint64(b[8:]), true
 }
 
-type procEvent struct {
-	pid, ppid uint32
-	exe, cmd  string
+type ProcEvent struct {
+	Pid, Ppid uint32
+	Exe, Cmd  string
 }
 
-func decodeProc(ver uint8, b []byte) (procEvent, bool) {
-	var e procEvent
+func Proc(ver uint8, b []byte) (ProcEvent, bool) {
+	var e ProcEvent
 	if ver < 3 || len(b) < 40 {
 		return e, false
 	}
-	e.pid, e.ppid = le.Uint32(b[8:]), le.Uint32(b[12:])
+	e.Pid, e.Ppid = Le.Uint32(b[8:]), Le.Uint32(b[12:])
 	o := 32
 	if ver >= 4 {
 		o = 36
@@ -89,7 +89,7 @@ func decodeProc(ver uint8, b []byte) (procEvent, bool) {
 	if len(b) < o+4 {
 		return e, false
 	}
-	if le.Uint32(b[o:]) == 0 {
+	if Le.Uint32(b[o:]) == 0 {
 		o += 4
 	} else {
 		if len(b) < o+18 {
@@ -104,9 +104,9 @@ func decodeProc(ver uint8, b []byte) (procEvent, bool) {
 	for i < len(b) && b[i] != 0 {
 		i++
 	}
-	e.exe = string(b[o:i])
+	e.Exe = string(b[o:i])
 	if i+1 < len(b) {
-		e.cmd, _ = utf16z(b[i+1:])
+		e.Cmd, _ = utf16z(b[i+1:])
 	}
 	return e, true
 }
@@ -116,7 +116,7 @@ func utf16z(b []byte) (string, int) {
 	var u []uint16
 	i := 0
 	for ; i+1 < len(b); i += 2 {
-		c := le.Uint16(b[i:])
+		c := Le.Uint16(b[i:])
 		if c == 0 {
 			i += 2
 			break
@@ -126,8 +126,8 @@ func utf16z(b []byte) (string, int) {
 	return string(utf16.Decode(u)), i
 }
 
-// decodeDNS reads "name was looked up, these addresses came back" (event 3008).
-func decodeDNS(b []byte) (name string, ips []netip.Addr) {
+// DNS reads "name was looked up, these addresses came back" (event 3008).
+func DNS(b []byte) (name string, ips []netip.Addr) {
 	name, n := utf16z(b)
 	if n+16 > len(b) {
 		return name, nil

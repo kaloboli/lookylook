@@ -15,6 +15,7 @@ import (
 	"time"
 	"unsafe"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -43,7 +44,7 @@ type devReader struct {
 
 func (r *devReader) prop(g guid, pid uint32) (typ uint32, b []byte) {
 	*(*guid)(unsafe.Pointer(&r.key[0])) = g
-	le.PutUint32(r.key[16:], pid)
+	decode.Le.PutUint32(r.key[16:], pid)
 	var need uint32
 	ok, _, _ := pDevProp.Call(r.set, addr(r.info), addr(r.key), uintptr(unsafe.Pointer(&typ)), addr(r.buf), uintptr(len(r.buf)), uintptr(unsafe.Pointer(&need)), 0)
 	if ok == 0 || int(need) > len(r.buf) {
@@ -86,7 +87,7 @@ func (r *devReader) list(g guid, pid uint32) []string {
 	}
 	u := make([]uint16, len(b)/2)
 	for i := range u {
-		u[i] = le.Uint16(b[i*2:])
+		u[i] = decode.Le.Uint16(b[i*2:])
 	}
 	var out []string
 	for i := 0; i < len(u); {
@@ -131,7 +132,7 @@ func readHardware() (*Hardware, error) {
 	inst := make([]uint16, 512)
 	for i := 0; i < 4000; i++ {
 		clear(r.info)
-		le.PutUint32(r.info, 32)
+		decode.Le.PutUint32(r.info, 32)
 		if ok, _, _ := pDevEnum.Call(set, uintptr(i), addr(r.info)); ok == 0 {
 			break
 		}
@@ -139,7 +140,7 @@ func readHardware() (*Hardware, error) {
 		pDevInst.Call(set, addr(r.info), uintptr(unsafe.Pointer(&inst[0])), uintptr(len(inst)), 0)
 		d := Device{inst: syscall.UTF16ToString(inst), class: r.text(9, 7), Svc: r.text(6, 4), HW: r.list(gDevice, 3)}
 		var status, code uint32
-		if ret, _, _ := pDevStatus.Call(uintptr(unsafe.Pointer(&status)), uintptr(unsafe.Pointer(&code)), uintptr(le.Uint32(r.info[20:])), 0); ret == 0 && status&0x400 != 0 {
+		if ret, _, _ := pDevStatus.Call(uintptr(unsafe.Pointer(&status)), uintptr(unsafe.Pointer(&code)), uintptr(decode.Le.Uint32(r.info[20:])), 0); ret == 0 && status&0x400 != 0 {
 			d.Code = int(code)
 		}
 		d.Name = model.FirstNonEmpty(r.text(14, 0xC), r.text(2, 0))
@@ -153,7 +154,7 @@ func readHardware() (*Hardware, error) {
 		d.Ver = r.str(gDriver, 3)
 		d.From = r.str(gDriver, 9)
 		if t, b := r.prop(gDriver, 2); t == 0x10 && len(b) >= 8 {
-			if ms := int64(le.Uint64(b)/10000) - 11644473600000; ms > 1262304000000 { // earlier than 2010 is a placeholder
+			if ms := int64(decode.Le.Uint64(b)/10000) - 11644473600000; ms > 1262304000000 { // earlier than 2010 is a placeholder
 				d.Date = ms
 			}
 		}

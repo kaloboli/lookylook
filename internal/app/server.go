@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"lookylook"
-	"lookylook/internal/model"
 	"net"
 	"net/http"
 	"os"
@@ -20,6 +18,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook"
+	"lookylook/internal/flags"
+	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 var uiFS = lookylook.UI
@@ -69,8 +72,8 @@ func NewServer(h *Hub) (*Server, net.Listener, error) {
 	}, h.quit)
 	h.homeSays = s.home.Report
 	go s.home.Run(h.quit)
-	go giveBack(h.quit)
-	p := filepath.Join(h.store.dir, "session.key")
+	go store.GiveBack(h.quit)
+	p := filepath.Join(h.store.Dir, "session.key")
 	if b, err := os.ReadFile(p); err == nil && len(b) == 64 {
 		s.secret, s.before = string(b), true
 	} else {
@@ -270,8 +273,8 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 			apps[k] = *v
 		}
 		var last *model.Tick
-		if !h.ring.empty() {
-			c := h.ring.last
+		if !h.ring.Empty() {
+			c := h.ring.Last
 			last = &c
 		}
 		out := map[string]any{"version": model.Version, "demo": h.demo, "now": time.Now().UnixMilli(), "started": h.started, "pc": h.pc, "settings": h.set,
@@ -282,7 +285,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		out["boards"] = h.boards()
 		out["claude"] = s.cl.State(app)
 		out["update"] = s.up.State()
-		out["learning"] = !h.fl.base.Ready
+		out["learning"] = !h.fl.Base.Ready
 		h.hist.mu.Lock()
 		out["fill"], out["learned"] = h.hist.fill, h.hist.link.Secs
 		h.hist.mu.Unlock()
@@ -611,7 +614,7 @@ func (s *Server) icon(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	p := filepath.Join(s.h.store.dir, "icons", id+".png")
+	p := filepath.Join(s.h.store.Dir, "icons", id+".png")
 	b, err := os.ReadFile(p)
 	if err != nil {
 		if a := s.h.App(id); a != nil && s.h.ctl != nil {
@@ -681,11 +684,11 @@ func (h *Hub) Report() string {
 		st := []string{"off", "ok", "FAILED"}[s.OK]
 		fmt.Fprintf(&b, "  %-7s %-26s %s\n", st, s.Name, s.Note)
 	}
-	if !h.ring.empty() {
-		t := h.ring.last
+	if !h.ring.Empty() {
+		t := h.ring.Last
 		t.Apps, t.Conns = nil, nil
 		j, _ := json.Marshal(t)
-		fmt.Fprintf(&b, "\nLast second\n  %s\n  %d programs, %d connections\n", j, len(h.ring.last.Apps), len(h.ring.last.Conns))
+		fmt.Fprintf(&b, "\nLast second\n  %s\n  %d programs, %d connections\n", j, len(h.ring.Last.Apps), len(h.ring.Last.Conns))
 	}
 	right, wrong := 0, 0
 	for _, i := range h.incs {
@@ -700,8 +703,8 @@ func (h *Hub) Report() string {
 	runtime.ReadMemStats(&m)
 	mb := func(v uint64) float64 { return float64(v) / (1 << 20) }
 	self := float32(0)
-	for _, x := range h.ring.last.Apps {
-		if a := h.apps[x.K]; a != nil && strings.EqualFold(a.Path, ownPath) {
+	for _, x := range h.ring.Last.Apps {
+		if a := h.apps[x.K]; a != nil && strings.EqualFold(a.Path, flags.OwnPath) {
 			self = x.M
 		}
 	}

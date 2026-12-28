@@ -285,8 +285,8 @@ func (n *HomeNet) routerLoss() float64 {
 	n.h.mu.RLock()
 	defer n.h.mu.RUnlock()
 	lost, all := 0, 0
-	from := n.h.ring.last.T - 600_000
-	n.h.ring.base(func(t *model.Tick) {
+	from := n.h.ring.Last.T - 600_000
+	n.h.ring.Base(func(t *model.Tick) {
 		if t.T <= from || t.PG == -2 {
 			return
 		}
@@ -463,8 +463,8 @@ func (n *HomeNet) way() (w Way) {
 	n.h.mu.RLock()
 	defer n.h.mu.RUnlock()
 	var r, i tally
-	from := n.h.ring.last.T - 300_000
-	n.h.ring.base(func(t *model.Tick) {
+	from := n.h.ring.Last.T - 300_000
+	n.h.ring.Base(func(t *model.Tick) {
 		if t.T <= from {
 			return
 		}

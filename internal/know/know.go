@@ -1,9 +1,10 @@
-package app
+package know
 
 import (
+	"strings"
+
 	"lookylook"
 	"lookylook/internal/model"
-	"strings"
 )
 
 // What programs are, in plain words. Names like "nvcontainer" tell most people
@@ -15,11 +16,11 @@ var programsTxt = lookylook.Programs
 type knownApp struct {
 	path string // must appear in the path, when the file name alone is too common
 	tag  string
-	need string
-	what string
+	Need string
+	What string
 }
 
-var knownApps = func() map[string]knownApp {
+var KnownApps = func() map[string]knownApp {
 	m := map[string]knownApp{}
 	for _, l := range strings.Split(programsTxt, "\n") {
 		if l = strings.TrimSpace(l); l == "" || l[0] == '#' {
@@ -41,18 +42,18 @@ var knownApps = func() map[string]knownApp {
 	return m
 }()
 
-// describe fills in what a program is, what kind it is and whether it is needed.
-func describe(a *model.AppInfo) {
+// Describe fills in what a program is, what kind it is and whether it is needed.
+func Describe(a *model.AppInfo) {
 	exe, path := strings.ToLower(a.Exe), strings.ToLower(a.Path)
 	if a.Svc != "" {
 		list := strings.Split(strings.ToLower(a.Svc), ", ")
 		var what []string
 		for _, s := range list {
-			if k, ok := knownApps["svc:"+s]; ok {
+			if k, ok := KnownApps["svc:"+s]; ok {
 				if a.Tag == "" || len(what) == 0 {
-					a.Tag, a.Need = k.tag, k.need
+					a.Tag, a.Need = k.tag, k.Need
 				}
-				what = append(what, k.what)
+				what = append(what, k.What)
 			}
 		}
 		switch {
@@ -68,10 +69,10 @@ func describe(a *model.AppInfo) {
 		}
 		return
 	}
-	if k, ok := knownApps[exe]; ok && (k.path == "" || strings.Contains(path, k.path)) {
+	if k, ok := KnownApps[exe]; ok && (k.path == "" || strings.Contains(path, k.path)) {
 		// A Windows name outside the Windows folder is not that Windows program.
-		if !(k.need == "k" && k.tag == "windows" && a.Kind == "app" && path != "" && !strings.Contains(path, `\windowsapps\`)) {
-			a.What, a.Tag, a.Need = k.what, k.tag, k.need
+		if !(k.Need == "k" && k.tag == "windows" && a.Kind == "app" && path != "" && !strings.Contains(path, `\windowsapps\`)) {
+			a.What, a.Tag, a.Need = k.What, k.tag, k.Need
 			return
 		}
 	}

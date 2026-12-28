@@ -1,4 +1,4 @@
-package app
+package store
 
 import (
 	"encoding/binary"
@@ -173,15 +173,15 @@ func (p *pack) get(i int, t *model.Tick) {
 
 func (p *pack) size() int { return len(p.data) + len(p.ticks)*360 + len(p.names)*32 }
 
-// memory is the last fifteen to sixteen minutes.
-type memory struct {
+// Recent is the last fifteen to sixteen minutes.
+type Recent struct {
 	packs []*pack
-	last  model.Tick // the newest second, in full
+	Last  model.Tick // the newest second, in full
 }
 
 const keepPacks = 16
 
-func (m *memory) push(t *model.Tick) {
+func (m *Recent) Push(t *model.Tick) {
 	n := len(m.packs)
 	if n == 0 || len(m.packs[n-1].ticks) >= packSecs {
 		if n > 0 {
@@ -195,18 +195,21 @@ func (m *memory) push(t *model.Tick) {
 		}
 	}
 	m.packs[n-1].add(t)
-	m.last = *t
+	m.Last = *t
 }
 
-func (m *memory) empty() bool { return len(m.packs) == 0 }
+func (m *Recent) Empty() bool { return len(m.packs) == 0 }
 
-// covers reports whether everything from this moment on is still in memory.
-func (m *memory) covers(from int64) bool {
-	return len(m.packs) > 0 && m.packs[0].ticks[0].T <= from
+// Covers reports whether everything from this moment on is still in memory.
+func (m *Recent) Covers(from int64) bool {
+	return len(m.packs) > 0 && m.First() <= from
 }
 
-// base goes over the readings of the PC as a whole, oldest first. t must not be kept.
-func (m *memory) base(fn func(t *model.Tick)) {
+// First is the oldest moment still in memory, which must not be empty.
+func (m *Recent) First() int64 { return m.packs[0].ticks[0].T }
+
+// Base goes over the readings of the PC as a whole, oldest first. t must not be kept.
+func (m *Recent) Base(fn func(t *model.Tick)) {
 	for _, p := range m.packs {
 		for i := range p.ticks {
 			fn(&p.ticks[i])
@@ -214,9 +217,9 @@ func (m *memory) base(fn func(t *model.Tick)) {
 	}
 }
 
-// each goes over the seconds in a span with everything in them. t is reused
+// Each goes over the seconds in a span with everything in them. t is reused
 // for the next second, so whoever wants to keep it has to copy it.
-func (m *memory) each(from, to int64, fn func(t *model.Tick)) {
+func (m *Recent) Each(from, to int64, fn func(t *model.Tick)) {
 	var t model.Tick
 	for _, p := range m.packs {
 		p.each(from, to, &t, fn)

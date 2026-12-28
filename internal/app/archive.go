@@ -52,7 +52,7 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 		}
 		h.mu.Unlock()
 	case "flag":
-		done = h.fl.archive(ids, on, now)
+		done = h.fl.Archive(ids, on, now)
 	case "event":
 		last := map[string]int64{}
 		groups, _ := h.ev.Groups()
@@ -82,22 +82,6 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 		h.cast("arch", map[string]any{"what": what, "ids": done, "on": on})
 	}
 	return done
-}
-
-func (f *Flagger) archive(ids []string, on bool, now int64) (done []string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, id := range ids {
-		if x := f.flags[id]; x != nil {
-			x.Arch = 0
-			if on {
-				x.Arch = now
-			}
-			f.dirty = true
-			done = append(done, id)
-		}
-	}
-	return
 }
 
 // ---------- the oldest lag moments ----------
@@ -160,7 +144,7 @@ func retired(dir string, most int) (out []*model.Incident) {
 
 // Lags is everything on record, for the Lag page.
 func (h *Hub) Lags() []*model.Incident {
-	old := retired(h.store.dir, 5000)
+	old := retired(h.store.Dir, 5000)
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	have := make(map[string]bool, len(h.incs))
@@ -183,11 +167,11 @@ func (h *Hub) trim() {
 		return
 	}
 	h.trimmed = time.Now()
-	if retire(h.store.dir, h.incs[:incsMove]) != nil {
+	if retire(h.store.Dir, h.incs[:incsMove]) != nil {
 		return
 	}
 	for _, o := range h.incs[:incsMove] {
-		os.Remove(filepath.Join(h.store.dir, "inc", o.ID+".json"))
+		os.Remove(filepath.Join(h.store.Dir, "inc", o.ID+".json"))
 	}
 	h.incs = append([]*model.Incident(nil), h.incs[incsMove:]...)
 }

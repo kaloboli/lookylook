@@ -14,6 +14,7 @@ import (
 	"time"
 	"unsafe"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -71,10 +72,10 @@ func (c *counters) each(path string, fn func(inst string, v float64)) {
 		}
 		for i := 0; i < int(n) && (i+1)*24 <= len(c.buf); i++ {
 			o := i * 24
-			if st := le.Uint32(c.buf[o+8:]); st > 1 {
+			if st := decode.Le.Uint32(c.buf[o+8:]); st > 1 {
 				continue
 			}
-			fn(wstr(uintptr(le.Uint64(c.buf[o:])), 400), math.Float64frombits(le.Uint64(c.buf[o+16:])))
+			fn(wstr(uintptr(decode.Le.Uint64(c.buf[o:])), 400), math.Float64frombits(decode.Le.Uint64(c.buf[o+16:])))
 		}
 		return
 	}
@@ -192,8 +193,8 @@ func readMemory(s *sysSnap) {
 	if r, _, _ := pPerfInfo.Call(uintptr(unsafe.Pointer(&b[0])), 104); r == 0 {
 		return
 	}
-	pg := float64(le.Uint64(b[80:])) / 1048576
-	f := func(o int) float32 { return float32(float64(le.Uint64(b[o:])) * pg) }
+	pg := float64(decode.Le.Uint64(b[80:])) / 1048576
+	f := func(o int) float32 { return float32(float64(decode.Le.Uint64(b[o:])) * pg) }
 	s.com, s.comTot, s.memTot = f(8), f(16), f(32)
 	s.mem = s.memTot - f(40)
 }
@@ -349,10 +350,10 @@ func echo(h uintptr, to netip.Addr, wait uint32, ttl uint8) (ms float32, status 
 		o = addr(opt)
 	}
 	t0 := qpc()
-	r, _, _ := pIcmpSend.Call(h, uintptr(le.Uint32(a[:])), uintptr(unsafe.Pointer(&data[0])), 8, o, uintptr(unsafe.Pointer(&reply[0])), 256, uintptr(wait))
+	r, _, _ := pIcmpSend.Call(h, uintptr(decode.Le.Uint32(a[:])), uintptr(unsafe.Pointer(&data[0])), 8, o, uintptr(unsafe.Pointer(&reply[0])), 256, uintptr(wait))
 	el := float32(float64(qpc()-t0) / float64(qpf) * 1000)
 	runtime.KeepAlive(opt)
-	status = le.Uint32(reply[4:])
+	status = decode.Le.Uint32(reply[4:])
 	from = netip.AddrFrom4([4]byte(reply[:4]))
 	if r == 0 && status == 0 {
 		status = 11010 // nothing came back in time
@@ -454,7 +455,7 @@ func tcpRows() ([]tcpRow, error) {
 			}
 			return out, winErr("GetExtendedTcpTable", r)
 		}
-		cnt := int(le.Uint32(b))
+		cnt := int(decode.Le.Uint32(b))
 		for i := 0; i < cnt; i++ {
 			var t tcpRow
 			if fam == 2 {
@@ -463,23 +464,23 @@ func tcpRows() ([]tcpRow, error) {
 					break
 				}
 				copy(t.raw[:], b[o:o+20])
-				t.state = le.Uint32(b[o:])
+				t.state = decode.Le.Uint32(b[o:])
 				t.local = netip.AddrFrom4([4]byte(b[o+4 : o+8]))
-				t.lport = swap16(le.Uint32(b[o+8:]))
+				t.lport = swap16(decode.Le.Uint32(b[o+8:]))
 				t.remote = netip.AddrFrom4([4]byte(b[o+12 : o+16]))
-				t.rport = swap16(le.Uint32(b[o+16:]))
-				t.pid = le.Uint32(b[o+20:])
+				t.rport = swap16(decode.Le.Uint32(b[o+16:]))
+				t.pid = decode.Le.Uint32(b[o+20:])
 			} else {
 				o := 4 + i*56
 				if o+56 > len(b) {
 					break
 				}
 				t.local = netip.AddrFrom16([16]byte(b[o : o+16])).Unmap()
-				t.lport = swap16(le.Uint32(b[o+20:]))
+				t.lport = swap16(decode.Le.Uint32(b[o+20:]))
 				t.remote = netip.AddrFrom16([16]byte(b[o+24 : o+40])).Unmap()
-				t.rport = swap16(le.Uint32(b[o+44:]))
-				t.state = le.Uint32(b[o+48:])
-				t.pid = le.Uint32(b[o+52:])
+				t.rport = swap16(decode.Le.Uint32(b[o+44:]))
+				t.state = decode.Le.Uint32(b[o+48:])
+				t.pid = decode.Le.Uint32(b[o+52:])
 			}
 			out = append(out, t)
 		}
@@ -490,7 +491,7 @@ func tcpRows() ([]tcpRow, error) {
 // roundTrip reads how long the game's own connection takes to answer.
 func roundTrip(row *tcpRow, fresh bool) float32 {
 	raw := row.raw
-	le.PutUint32(raw[0:], 5)
+	decode.Le.PutUint32(raw[0:], 5)
 	if fresh {
 		on := [8]byte{1}
 		pSetStats.Call(uintptr(unsafe.Pointer(&raw[0])), 3, uintptr(unsafe.Pointer(&on[0])), 0, 1, 0)
@@ -501,7 +502,7 @@ func roundTrip(row *tcpRow, fresh bool) float32 {
 	if r != 0 {
 		return 0
 	}
-	v := le.Uint32(rod[108:])
+	v := decode.Le.Uint32(rod[108:])
 	if v == 0 || v > 60000 {
 		return 0
 	}
@@ -546,7 +547,7 @@ func readAida() (temp, watts float32, ok bool) {
 	defer pUnmap.Call(v)
 	var mbi [48]byte
 	pVirtualQuery.Call(v, uintptr(unsafe.Pointer(&mbi[0])), 48)
-	size := int(le.Uint64(mbi[24:]))
+	size := int(decode.Le.Uint64(mbi[24:]))
 	if size <= 0 || size > 1<<20 {
 		size = 4096
 	}
@@ -617,15 +618,15 @@ func (t *procTable) drivers() ([]driverMod, error) {
 	if r != 0 {
 		return nil, fmt.Errorf("driver list: 0x%x", uint32(r))
 	}
-	cnt := int(le.Uint32(b))
+	cnt := int(decode.Le.Uint32(b))
 	var out []driverMod
 	for i := 0; i < cnt; i++ {
 		o := 8 + i*296
 		if o+296 > len(b) {
 			break
 		}
-		base := le.Uint64(b[o+16:])
-		off := int(le.Uint16(b[o+38:]))
+		base := decode.Le.Uint64(b[o+16:])
+		off := int(decode.Le.Uint16(b[o+38:]))
 		nm := b[o+40 : o+296]
 		if off < len(nm) {
 			nm = nm[off:]
@@ -635,7 +636,7 @@ func (t *procTable) drivers() ([]driverMod, error) {
 			e++
 		}
 		if base != 0 {
-			out = append(out, driverMod{base, base + uint64(le.Uint32(b[o+24:])), string(nm[:e])})
+			out = append(out, driverMod{base, base + uint64(decode.Le.Uint32(b[o+24:])), string(nm[:e])})
 		}
 	}
 	if len(out) == 0 {

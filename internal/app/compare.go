@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // Before and after. The hard part isn't the average, it's knowing when a
@@ -20,41 +21,41 @@ type Metric struct {
 	Up   bool   // more is better
 	Game bool   // only while one game is in front
 	Net  bool
-	mean func(r *Minute) (v, weight float64) // weight 0 leaves the minute out
-	rate func(r *Minute) (times int, seconds float64)
+	mean func(r *store.Minute) (v, weight float64) // weight 0 leaves the minute out
+	rate func(r *store.Minute) (times int, seconds float64)
 	need int // minutes on each side before anything is said
 }
 
 var allMetrics = []*Metric{
-	{Key: "fps", Name: "Frames a second", Unit: "fps", Up: true, Game: true, need: 30, mean: func(r *Minute) (float64, float64) { return float64(r.F), float64(r.GN) }},
-	{Key: "slow", Name: "Slowest frame each second", Unit: "ms", Game: true, need: 30, mean: func(r *Minute) (float64, float64) { return float64(r.S), float64(r.GN) }},
-	{Key: "hitch", Name: "Hitches in an hour of play", Unit: "h", Game: true, need: 60, rate: func(r *Minute) (int, float64) { return r.H, float64(r.GN) }},
-	{Key: "busy", Name: "Ping while the line is busy", Unit: "ms", Net: true, need: 4, mean: func(r *Minute) (float64, float64) {
+	{Key: "fps", Name: "Frames a second", Unit: "fps", Up: true, Game: true, need: 30, mean: func(r *store.Minute) (float64, float64) { return float64(r.F), float64(r.GN) }},
+	{Key: "slow", Name: "Slowest frame each second", Unit: "ms", Game: true, need: 30, mean: func(r *store.Minute) (float64, float64) { return float64(r.S), float64(r.GN) }},
+	{Key: "hitch", Name: "Hitches in an hour of play", Unit: "h", Game: true, need: 60, rate: func(r *store.Minute) (int, float64) { return r.H, float64(r.GN) }},
+	{Key: "busy", Name: "Ping while the line is busy", Unit: "ms", Net: true, need: 4, mean: func(r *store.Minute) (float64, float64) {
 		if r.LN < 8 {
 			return 0, 0
 		}
 		return float64(r.L), float64(r.LN)
 	}},
-	{Key: "quiet", Name: "Ping while the line is quiet", Unit: "ms", Net: true, need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.Q), float64(r.QN) }},
-	{Key: "loss", Name: "Minutes with a lost ping, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) { return model.B2i(r.X > 0), float64(r.XN) }},
-	{Key: "router", Name: "Ping to your router", Unit: "ms", Net: true, need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.R), float64(r.RN - r.RX) }},
-	{Key: "rloss", Name: "Minutes with a lost ping to the router, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) { return model.B2i(r.RX > 0), float64(r.RN) }},
-	{Key: "rspike", Name: "Minutes your router took over 20 ms, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) {
+	{Key: "quiet", Name: "Ping while the line is quiet", Unit: "ms", Net: true, need: 60, mean: func(r *store.Minute) (float64, float64) { return float64(r.Q), float64(r.QN) }},
+	{Key: "loss", Name: "Minutes with a lost ping, an hour", Unit: "h", Net: true, need: 120, rate: func(r *store.Minute) (int, float64) { return model.B2i(r.X > 0), float64(r.XN) }},
+	{Key: "router", Name: "Ping to your router", Unit: "ms", Net: true, need: 60, mean: func(r *store.Minute) (float64, float64) { return float64(r.R), float64(r.RN - r.RX) }},
+	{Key: "rloss", Name: "Minutes with a lost ping to the router, an hour", Unit: "h", Net: true, need: 120, rate: func(r *store.Minute) (int, float64) { return model.B2i(r.RX > 0), float64(r.RN) }},
+	{Key: "rspike", Name: "Minutes your router took over 20 ms, an hour", Unit: "h", Net: true, need: 120, rate: func(r *store.Minute) (int, float64) {
 		if r.RW == 0 { // recorded before this was kept
 			return 0, 0
 		}
 		return model.B2i(r.RW >= spikeMs), float64(r.RN)
 	}},
-	{Key: "disk", Name: "Slowest disk request each second", Unit: "ms", need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.D), float64(r.N) }},
-	{Key: "driver", Name: "Longest driver hold-up each minute", Unit: "ms", need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.V), float64(r.N) }},
-	{Key: "stall", Name: "Seconds the whole PC stood still, an hour", Unit: "h", need: 240, rate: func(r *Minute) (int, float64) { return r.Z, float64(r.N) }},
-	{Key: "fpw", Name: "Frames a second for each 100 W", Unit: "", Up: true, Game: true, need: 30, mean: func(r *Minute) (float64, float64) {
+	{Key: "disk", Name: "Slowest disk request each second", Unit: "ms", need: 60, mean: func(r *store.Minute) (float64, float64) { return float64(r.D), float64(r.N) }},
+	{Key: "driver", Name: "Longest driver hold-up each minute", Unit: "ms", need: 60, mean: func(r *store.Minute) (float64, float64) { return float64(r.V), float64(r.N) }},
+	{Key: "stall", Name: "Seconds the whole PC stood still, an hour", Unit: "h", need: 240, rate: func(r *store.Minute) (int, float64) { return r.Z, float64(r.N) }},
+	{Key: "fpw", Name: "Frames a second for each 100 W", Unit: "", Up: true, Game: true, need: 30, mean: func(r *store.Minute) (float64, float64) {
 		if r.W < 20 || r.GN < r.N*9/10 {
 			return 0, 0
 		}
 		return float64(r.F / r.W * 100), float64(r.GN)
 	}},
-	{Key: "watts", Name: "Power, processor and graphics card", Unit: "W", Game: true, need: 30, mean: func(r *Minute) (float64, float64) { return float64(r.W), float64(r.GN) }},
+	{Key: "watts", Name: "Power, processor and graphics card", Unit: "W", Game: true, need: 30, mean: func(r *store.Minute) (float64, float64) { return float64(r.W), float64(r.GN) }},
 }
 
 // spikeMs is what a router at home should never need for an answer.
@@ -99,7 +100,7 @@ type blockV struct {
 const blockMins = 5
 
 // blocks joins minutes of the same spell into fives.
-func (m *Metric) blocks(l []Minute) (out []blockV, mins int, times int, secs float64) {
+func (m *Metric) blocks(l []store.Minute) (out []blockV, mins int, times int, secs float64) {
 	var last int64
 	var cur blockV
 	n := 0
@@ -250,7 +251,7 @@ func ratio(ka, kb, sa, sb float64) (lo, hi float64) {
 	return
 }
 
-func (m *Metric) compare(before, after []Minute) Result {
+func (m *Metric) compare(before, after []store.Minute) Result {
 	a, ma, ka, sa := m.blocks(before)
 	b, mb, kb, sb := m.blocks(after)
 	r := Result{Key: m.Key, Name: m.Name, Unit: m.Unit, Up: m.Up, Game: m.Game, MinsA: ma, MinsB: mb, Need: m.need, Say: "early"}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 // Tuning: which settings of this PC and its router hold it back, what changing
@@ -379,7 +380,7 @@ func (t *Tuner) readWeek(now int64) *weekStat {
 	var q, b, r, f []float32
 	games := map[string]int{}
 	full := 0
-	t.h.mins.each(now-7*86400_000, now, func(m *Minute) {
+	t.h.mins.Each(now-7*86400_000, now, func(m *store.Minute) {
 		w.hours += float64(m.N) / 3600
 		if m.G != "" {
 			games[m.G] += m.GN
@@ -414,7 +415,7 @@ func (t *Tuner) readWeek(now int64) *weekStat {
 		w.cardFull = float64(full) / float64(w.play)
 	}
 	w.play /= 60
-	w.fps, w.quiet, w.busy, w.routerMid = float64(mid32(f)), float64(mid32(q)), float64(mid32(b)), float64(mid32(r))
+	w.fps, w.quiet, w.busy, w.routerMid = float64(model.Mid(f)), float64(model.Mid(q)), float64(model.Mid(b)), float64(model.Mid(r))
 	if n := len(b); n > 0 {
 		w.busyWorst = float64(b[n*9/10])
 	}
@@ -502,9 +503,7 @@ func (t *Tuner) View(now int64) *TuneView {
 		v.Items, v.Fine = append(v.Items, l...), append(v.Fine, f...)
 	}
 	v.Parts = t.parts()
-	t.h.mins.mu.Lock()
-	v.Back = t.h.mins.fill
-	t.h.mins.mu.Unlock()
+	v.Back = t.h.mins.Back()
 	w := t.readWeek(now)
 	v.Hours, v.Game, v.BusyAt = w.hours, w.game, math.Max(1.5e6, w.top*.4)
 	for _, m := range allMetrics {
@@ -557,9 +556,9 @@ func (t *Tuner) results(tr *Trial, now int64) ([]Result, string) {
 	if tr.End != 0 {
 		end = tr.End
 	}
-	var a, b []Minute
+	var a, b []store.Minute
 	ga, gb := map[string]int{}, map[string]int{}
-	t.h.mins.each(tr.From, end, func(m *Minute) {
+	t.h.mins.Each(tr.From, end, func(m *store.Minute) {
 		if m.T+60_000 <= tr.At {
 			a = append(a, *m)
 			if m.G != "" {
@@ -586,7 +585,7 @@ func (t *Tuner) results(tr *Trial, now int64) ([]Result, string) {
 			}
 		}
 	}
-	one := func(l []Minute) (o []Minute) {
+	one := func(l []store.Minute) (o []store.Minute) {
 		for _, m := range l {
 			if m.G == game && game != "" {
 				o = append(o, m)
@@ -624,7 +623,7 @@ func (t *Tuner) results(tr *Trial, now int64) ([]Result, string) {
 }
 
 // lagRate compares how often one cause of lag came back.
-func (t *Tuner) lagRate(tr *Trial, a, b []Minute, end int64) Result {
+func (t *Tuner) lagRate(tr *Trial, a, b []store.Minute, end int64) Result {
 	at := map[int64]int{}
 	t.h.mu.RLock()
 	for _, in := range t.h.incs {
@@ -633,7 +632,7 @@ func (t *Tuner) lagRate(tr *Trial, a, b []Minute, end int64) Result {
 		}
 	}
 	t.h.mu.RUnlock()
-	m := Metric{Key: "sig", Name: "Times it caused lag, an hour", Unit: "h", need: 120, rate: func(r *Minute) (int, float64) { return at[r.T], float64(r.N) }}
+	m := Metric{Key: "sig", Name: "Times it caused lag, an hour", Unit: "h", need: 120, rate: func(r *store.Minute) (int, float64) { return at[r.T], float64(r.N) }}
 	return m.compare(a, b)
 }
 

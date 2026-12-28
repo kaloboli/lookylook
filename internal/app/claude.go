@@ -102,7 +102,7 @@ func NewClaude(h *Hub, s sealer) *Claude {
 	return c
 }
 
-func (c *Claude) keyPath() string { return filepath.Join(c.h.store.dir, "claude.key") }
+func (c *Claude) keyPath() string { return filepath.Join(c.h.store.Dir, "claude.key") }
 
 // State is what the page may know. The key itself never goes back out.
 func (c *Claude) State(app bool) map[string]any {
@@ -402,7 +402,7 @@ const maxLink = 2000 // Edge silently ignores longer links to other apps
 // Hand writes the recording to a file and makes the link that opens the Claude
 // app with it attached. The person still presses send there.
 func (c *Claude) Hand(a ask) (link, path string, err error) {
-	dir := filepath.Join(c.h.store.dir, "claude")
+	dir := filepath.Join(c.h.store.Dir, "claude")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", "", errors.New("The recording could not be written to disk")
 	}

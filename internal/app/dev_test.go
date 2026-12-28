@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"lookylook/internal/know"
 	"lookylook/internal/model"
 )
 
@@ -27,14 +28,14 @@ func TestDescribe(t *testing.T) {
 		{model.AppInfo{Exe: "FooUpdater.exe", Name: "Foo Updater", Prod: "Foo", Path: `C:\Foo\FooUpdater.exe`, Kind: "app"}, "Looks like it checks for updates for Foo", "update", "h"},
 	} {
 		a := c.a
-		describe(&a)
+		know.Describe(&a)
 		if !strings.Contains(a.What, c.what) || a.Tag != c.tag || a.Need != c.need {
 			t.Errorf("%s %s: %q %s %s", a.Exe, a.Svc, a.What, a.Tag, a.Need)
 		}
 	}
-	for k, v := range knownApps {
-		if v.what == "" || !strings.Contains("k h s y", v.need) || len(v.what) > 130 {
-			t.Errorf("%s: %+v (%d)", k, v, len(v.what))
+	for k, v := range know.KnownApps {
+		if v.What == "" || !strings.Contains("k h s y", v.Need) || len(v.What) > 130 {
+			t.Errorf("%s: %+v (%d)", k, v, len(v.What))
 		}
 	}
 }

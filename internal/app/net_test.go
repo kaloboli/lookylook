@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"lookylook/internal/flags"
 	"lookylook/internal/model"
 )
 
@@ -331,10 +332,10 @@ func TestOwnOutageBlamesNobody(t *testing.T) {
 	r.Do("on", "", "", 0)
 	r.run(5 * time.Minute)
 	for i := 0; i < 60; i++ {
-		r.h.ring.push(&model.Tick{T: r.t - int64(80-i)*1000, PG: 1})
+		r.h.ring.Push(&model.Tick{T: r.t - int64(80-i)*1000, PG: 1})
 	}
 	for i := 0; i < 20; i++ {
-		r.h.ring.push(&model.Tick{T: r.t - int64(20-i)*1000, PG: -1})
+		r.h.ring.Push(&model.Tick{T: r.t - int64(20-i)*1000, PG: -1})
 	}
 	r.f.set("192.168.1.10", nil)
 	r.run(5 * time.Minute)
@@ -728,8 +729,8 @@ func TestSlowComparedToItself(t *testing.T) {
 }
 
 func TestDoesNotAccuseItself(t *testing.T) {
-	f := NewFlagger()
-	f.Online(1, &model.AppInfo{ID: "a", Name: "LookyLook", Path: ownPath, Signed: 2}, "")
+	f := flags.NewFlagger()
+	f.Online(1, &model.AppInfo{ID: "a", Name: "LookyLook", Path: flags.OwnPath, Signed: 2}, "")
 	if len(f.List()) != 0 {
 		t.Fatal("LookyLook warned about its own look around")
 	}

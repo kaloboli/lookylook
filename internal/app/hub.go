@@ -12,7 +12,11 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/events"
+	"lookylook/internal/flags"
+	"lookylook/internal/know"
 	"lookylook/internal/model"
+	"lookylook/internal/store"
 )
 
 type Settings struct {
@@ -92,14 +96,14 @@ type Control interface {
 
 type Hub struct {
 	mu      sync.RWMutex
-	store   *Store
+	store   *store.Store
 	hist    *History
-	mins    *Minutes
+	mins    *store.Minutes
 	det     *Detector
-	fl      *Flagger
-	ev      *EventLog
+	fl      *flags.Flagger
+	ev      *events.EventLog
 	apps    map[string]*model.AppInfo
-	ring    memory
+	ring    store.Recent
 	incs    []*model.Incident
 	sources map[string]*model.SourceState
 	order   []string
@@ -125,12 +129,12 @@ type Hub struct {
 }
 
 func NewHub(dir string, demo bool) (*Hub, error) {
-	st, err := NewStore(dir)
+	st, err := store.NewStore(dir)
 	if err != nil {
 		return nil, err
 	}
 	os.MkdirAll(filepath.Join(dir, "inc"), 0o755)
-	h := &Hub{store: st, det: NewDetector(), fl: NewFlagger(), ev: NewEventLog(), apps: map[string]*model.AppInfo{},
+	h := &Hub{store: st, det: NewDetector(), fl: flags.NewFlagger(), ev: events.NewEventLog(), apps: map[string]*model.AppInfo{},
 		sources: map[string]*model.SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
 		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Money: "€"}}
 	st.LoadJSON("settings.json", &h.set)
@@ -147,7 +151,7 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 			delete(h.apps, k)
 			continue
 		}
-		describe(a)
+		know.Describe(a)
 	}
 	st.LoadJSON("incidents.json", &h.incs)
 	h.incs = slices.DeleteFunc(h.incs, func(i *model.Incident) bool { return i == nil })
@@ -156,24 +160,18 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 	}
 	var fs []*model.Flag
 	st.LoadJSON("flags.json", &fs)
-	for _, f := range fs {
-		h.fl.flags[f.ID] = f
-	}
-	var b Baseline
-	if st.LoadJSON("baseline.json", &b) && b.Autos != nil && b.Listen != nil && b.Net != nil {
-		h.fl.base = b
-	}
+	var b flags.Baseline
+	st.LoadJSON("baseline.json", &b)
+	h.fl.Open(fs, b, func(f *model.Flag) { h.cast("flag", f) }, func(list []*model.Flag, b flags.Baseline) {
+		st.SaveJSON("flags.json", list)
+		st.SaveJSON("baseline.json", b)
+	})
 	st.LoadJSON("archived.json", &h.put.m)
 	if h.put.m == nil {
 		h.put.m = map[string]int64{}
 	}
-	h.fl.emit = func(f *model.Flag) { h.cast("flag", f) }
-	h.fl.save = func() {
-		st.SaveJSON("flags.json", h.fl.listLocked())
-		st.SaveJSON("baseline.json", h.fl.base)
-	}
 	h.hist = NewHistory(st, h.App)
-	h.mins = NewMinutes(dir)
+	h.mins = store.NewMinutes(dir)
 	h.det.name = h.AppName
 	h.det.info = h.App
 	h.det.events = h.ev.Between
@@ -228,7 +226,7 @@ func (h *Hub) PutApp(a model.AppInfo) {
 			a.Signed, a.Signer = old.Signed, old.Signer
 		}
 	}
-	describe(&a)
+	know.Describe(&a)
 	if old != nil && *old == a {
 		h.mu.Unlock()
 		return
@@ -290,10 +288,10 @@ func worthKeeping(s *model.AppS) bool {
 // Push takes one finished second from the recorder.
 func (h *Hub) Push(t *model.Tick) {
 	for i := range t.Conns {
-		t.Conns[i].S = siteOf(t.Conns[i].H, t.Conns[i].A)
+		t.Conns[i].S = know.SiteOf(t.Conns[i].H, t.Conns[i].A)
 	}
 	h.mu.Lock()
-	h.ring.push(t)
+	h.ring.Push(t)
 	if a := h.apps[t.Fg]; a != nil {
 		if t.T-a.Front > 60_000 {
 			h.appsDirty = true
@@ -405,7 +403,7 @@ func (h *Hub) dropIncident(id string) {
 	}
 	h.incDirty = true
 	h.mu.Unlock()
-	os.Remove(filepath.Join(h.store.dir, "inc", id+".json"))
+	os.Remove(filepath.Join(h.store.Dir, "inc", id+".json"))
 	h.cast("drop", id)
 }
 
@@ -443,7 +441,7 @@ func (h *Hub) CheckRestart(last *model.Tick, boot int64) {
 	h.mu.RUnlock()
 	d := NewDetector()
 	d.name, d.info, d.events = h.AppName, h.App, h.ev.Between
-	h.store.each(last.T-110_000, last.T, func(t *model.Tick) {
+	h.store.Each(last.T-110_000, last.T, func(t *model.Tick) {
 		c := t.Full()
 		d.ring = append(d.ring, c)
 		d.learn(&c, false)
@@ -471,7 +469,7 @@ func (h *Hub) CheckRestart(last *model.Tick, boot int64) {
 // Range returns the timeline between two moments with at most n points.
 func (h *Hub) Range(from, to int64, n int) []model.Tick {
 	if to-from > 2*3600_000 {
-		return bucket(h.store.Roll(from, to), from, to, n)
+		return store.Bucket(h.store.Roll(from, to), from, to, n)
 	}
 	out := make([]model.Tick, 0, max(0, min((to-from)/1000+1, 7300)))
 	h.each(from, to, func(t *model.Tick) {
@@ -479,20 +477,20 @@ func (h *Hub) Range(from, to int64, n int) []model.Tick {
 		l.Apps, l.Conns, l.Cores = nil, nil, nil
 		out = append(out, l)
 	})
-	return bucket(out, from, to, n)
+	return store.Bucket(out, from, to, n)
 }
 
 // each goes over the seconds in a span, from memory if they're all still
 // there and from disk if not. t is reused for the next second.
 func (h *Hub) each(from, to int64, fn func(t *model.Tick)) {
 	h.mu.RLock()
-	if h.ring.covers(from) {
+	if h.ring.Covers(from) {
 		defer h.mu.RUnlock()
-		h.ring.each(from, to, fn)
+		h.ring.Each(from, to, fn)
 		return
 	}
 	h.mu.RUnlock()
-	h.store.each(from, to, fn)
+	h.store.Each(from, to, fn)
 }
 
 // At returns the full picture for one second.
@@ -500,8 +498,8 @@ func (h *Hub) At(t int64) *model.Tick {
 	var best *model.Tick
 	from := t - 90_000
 	h.mu.RLock()
-	if h.ring.covers(t) && !h.ring.covers(from) {
-		from = h.ring.packs[0].ticks[0].T
+	if h.ring.Covers(t) && !h.ring.Covers(from) {
+		from = h.ring.First()
 	}
 	h.mu.RUnlock()
 	h.each(from, t+500, func(x *model.Tick) {
@@ -520,7 +518,7 @@ func (h *Hub) longSpan(from, to int64) *model.Tick {
 	if len(v) == 0 || len(rows) == 0 {
 		return nil
 	}
-	o := mergeTicks(v)
+	o := store.MergeTicks(v)
 	m, cm := map[string]*model.AppS{}, map[string]*model.ConnS{}
 	secs := float32(0)
 	for i := range rows {
@@ -574,11 +572,11 @@ func (h *Hub) Span(from, to int64) *model.Tick {
 		k, a string
 		p    uint16
 	}
-	var f fold
+	var f store.Fold
 	m := map[string]*model.AppS{}
 	cm := map[connID]*model.ConnS{}
 	h.each(from, to, func(t *model.Tick) {
-		f.add(t)
+		f.Add(t)
 		for i := range t.Apps {
 			s := &t.Apps[i]
 			a := m[s.K]
@@ -611,19 +609,19 @@ func (h *Hub) Span(from, to int64) *model.Tick {
 			x.RT = max(x.RT, c.RT)
 		}
 	})
-	if f.n == 0 {
+	if f.N == 0 {
 		return nil
 	}
-	o := f.done()
+	o := f.Done()
 	for _, a := range m {
 		for _, v := range []*float32{&a.C, &a.G, &a.R, &a.W, &a.I, &a.O, &a.HF, &a.E} {
-			*v /= f.n
+			*v /= f.N
 		}
 		o.Apps = append(o.Apps, *a)
 	}
 	for _, c := range cm {
-		c.I /= f.n
-		c.O /= f.n
+		c.I /= f.N
+		c.O /= f.N
 		o.Conns = append(o.Conns, *c)
 	}
 	return &o
@@ -635,9 +633,7 @@ func (h *Hub) Close() {
 	if h.closing != nil {
 		h.closing()
 	}
-	h.fl.mu.Lock()
-	h.fl.save()
-	h.fl.mu.Unlock()
+	h.fl.Close()
 	h.mu.Lock()
 	h.appsDirty, h.incDirty = true, true
 	h.mu.Unlock()
@@ -677,14 +673,14 @@ func (h *Hub) Sweep() {
 	}
 	h.mu.RUnlock()
 	old := time.Now().Add(-24 * time.Hour)
-	fs, _ := os.ReadDir(filepath.Join(h.store.dir, "inc"))
+	fs, _ := os.ReadDir(filepath.Join(h.store.Dir, "inc"))
 	for _, f := range fs {
 		if i, err := f.Info(); err == nil && !have[f.Name()] && i.ModTime().Before(old) {
-			os.Remove(filepath.Join(h.store.dir, "inc", f.Name()))
+			os.Remove(filepath.Join(h.store.Dir, "inc", f.Name()))
 		}
 	}
 	for _, p := range []string{"*.tmp", "*/*.tmp", "raw/*/*.tmp"} {
-		l, _ := filepath.Glob(filepath.Join(h.store.dir, filepath.FromSlash(p)))
+		l, _ := filepath.Glob(filepath.Join(h.store.Dir, filepath.FromSlash(p)))
 		for _, f := range l {
 			if i, err := os.Stat(f); err == nil && i.ModTime().Before(old) {
 				os.Remove(f)

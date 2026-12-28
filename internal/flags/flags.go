@@ -1,4 +1,4 @@
-package app
+package flags
 
 import (
 	"fmt"
@@ -44,9 +44,9 @@ type Auto struct {
 type Flagger struct {
 	mu    sync.Mutex
 	flags map[string]*model.Flag
-	base  Baseline
+	Base  Baseline
 	emit  func(*model.Flag)
-	save  func()
+	save  func([]*model.Flag, Baseline)
 	up    map[string]*upload
 	fails []int64
 	dirty bool
@@ -61,7 +61,26 @@ type upload struct {
 
 func NewFlagger() *Flagger {
 	return &Flagger{flags: map[string]*model.Flag{}, up: map[string]*upload{},
-		base: Baseline{Autos: map[string]string{}, Listen: map[string]bool{}, Net: map[string]string{}}}
+		Base: Baseline{Autos: map[string]string{}, Listen: map[string]bool{}, Net: map[string]string{}}}
+}
+
+// Open puts back what was found before, and tells the Flagger whom to tell about
+// a flag and how to keep them all.
+func (f *Flagger) Open(list []*model.Flag, b Baseline, tell func(*model.Flag), save func([]*model.Flag, Baseline)) {
+	for _, x := range list {
+		f.flags[x.ID] = x
+	}
+	if b.Autos != nil && b.Listen != nil && b.Net != nil {
+		f.Base = b
+	}
+	f.emit, f.save = tell, save
+}
+
+// Close keeps everything a last time.
+func (f *Flagger) Close() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.save(f.listLocked(), f.Base)
 }
 
 func (f *Flagger) add(fl model.Flag) {
@@ -92,7 +111,7 @@ var systemHomes = map[string][]string{
 	"sihost.exe": {"system32"}, "ctfmon.exe": {"system32"}, "dllhost.exe": {"system32", "syswow64"}, "explorer.exe": {"", "syswow64"},
 }
 
-func looseFolder(p string) string {
+func LooseFolder(p string) string {
 	l := strings.ToLower(p)
 	switch {
 	case strings.Contains(l, `\appdata\local\temp\`), strings.Contains(l, `\windows\temp\`):
@@ -113,11 +132,11 @@ var (
 	reHidden  = regexp.MustCompile(`(?i)-w(indowstyle)?\s+h(idden)?`)
 	docParent = map[string]string{"winword.exe": "Word", "excel.exe": "Excel", "powerpnt.exe": "PowerPoint", "outlook.exe": "Outlook",
 		"acrord32.exe": "Adobe Reader", "acrobat.exe": "Acrobat", "onenote.exe": "OneNote"}
-	scriptHost = map[string]bool{"powershell.exe": true, "pwsh.exe": true, "cmd.exe": true, "wscript.exe": true, "cscript.exe": true,
+	ScriptHost = map[string]bool{"powershell.exe": true, "pwsh.exe": true, "cmd.exe": true, "wscript.exe": true, "cscript.exe": true,
 		"mshta.exe": true, "regsvr32.exe": true, "rundll32.exe": true, "certutil.exe": true, "bitsadmin.exe": true}
 )
 
-func winBase(p string) string {
+func WinBase(p string) string {
 	p = strings.ReplaceAll(p, `\`, "/")
 	return filepath.Base(p)
 }
@@ -155,7 +174,7 @@ func (f *Flagger) Started(p ProcStart) {
 	}
 
 	cmd := p.Cmd
-	if scriptHost[exe] && cmd != "" {
+	if ScriptHost[exe] && cmd != "" {
 		if doc, ok := docParent[strings.ToLower(p.ParentExe)]; ok {
 			f.add(model.Flag{T: p.T, Sev: 3, Rule: "docscript", App: p.App, Title: doc + " started a command line",
 				Why:    "Documents have no reason to run commands. It is how booby-trapped attachments start.",
@@ -165,7 +184,7 @@ func (f *Flagger) Started(p ProcStart) {
 		switch {
 		case (exe == "powershell.exe" || exe == "pwsh.exe") && reEnc.MatchString(cmd):
 			sev := 2
-			if looseFolder(p.ParentExe) != "" || reHidden.MatchString(cmd) {
+			if LooseFolder(p.ParentExe) != "" || reHidden.MatchString(cmd) {
 				sev = 3
 			}
 			f.add(model.Flag{T: p.T, Sev: sev, Rule: "encoded", App: p.App, Title: "A scrambled PowerShell command ran",
@@ -183,7 +202,7 @@ func (f *Flagger) Started(p ProcStart) {
 		}
 	}
 
-	if where := looseFolder(p.Path); where != "" && (p.Signed == 2 || p.Signed == 3) {
+	if where := LooseFolder(p.Path); where != "" && (p.Signed == 2 || p.Signed == 3) {
 		f.add(model.Flag{T: p.T, Sev: 2, Rule: "loose", App: p.App, Title: p.Exe + " is unsigned and ran from " + where,
 			Why:    "No publisher stands behind this file, and that folder is where unwanted downloads end up.",
 			Benign: "Small free tools and installers often look like this.",
@@ -206,18 +225,18 @@ func orUnknown(s string) string {
 
 // Online is called the first time a program ever uses the internet.
 func (f *Flagger) Online(t int64, a *model.AppInfo, host string) {
-	if a == nil || a.Signed != 2 || a.Path == "" || strings.EqualFold(a.Path, ownPath) {
+	if a == nil || a.Signed != 2 || a.Path == "" || strings.EqualFold(a.Path, OwnPath) {
 		return
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	sev := 1
-	where := looseFolder(a.Path)
+	where := LooseFolder(a.Path)
 	if where != "" {
 		sev = 2
 	}
 	l := strings.ToLower(a.Path)
-	if sev == 1 && !f.base.Ready && (strings.Contains(l, `\program files`) || strings.Contains(l, `\games\`) || strings.Contains(l, `\steamapps\`)) {
+	if sev == 1 && !f.Base.Ready && (strings.Contains(l, `\program files`) || strings.Contains(l, `\games\`) || strings.Contains(l, `\steamapps\`)) {
 		return // already here before the recorder was; not news
 	}
 	why := "It has no publisher signature, and this is the first time it has used your connection."
@@ -240,12 +259,12 @@ func (f *Flagger) Listening(t int64, a *model.AppInfo, port uint16, proto string
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	k := a.ID + "|" + proto
-	if f.base.Listen[k] {
+	if f.Base.Listen[k] {
 		return
 	}
-	f.base.Listen[k] = true
+	f.Base.Listen[k] = true
 	f.dirty = true
-	if !f.base.Ready {
+	if !f.Base.Ready {
 		return
 	}
 	sev := 1
@@ -262,14 +281,14 @@ func (f *Flagger) Listening(t int64, a *model.AppInfo, port uint16, proto string
 func (f *Flagger) Autos(t int64, list []Auto) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	first := len(f.base.Autos) == 0
+	first := len(f.Base.Autos) == 0
 	now := map[string]string{}
 	for _, a := range list {
 		now[a.Key] = a.Cmd
-		old, had := f.base.Autos[a.Key]
-		loose := looseFolder(a.Path)
+		old, had := f.Base.Autos[a.Key]
+		loose := LooseFolder(a.Path)
 		script := false
-		if b := strings.ToLower(winBase(a.Path)); scriptHost[b] {
+		if b := strings.ToLower(WinBase(a.Path)); ScriptHost[b] {
 			lc := strings.ToLower(a.Cmd)
 			script = reEnc.MatchString(a.Cmd) || reFetch.MatchString(a.Cmd) || strings.Contains(lc, "http") || strings.Contains(lc, `\temp\`)
 		}
@@ -312,7 +331,7 @@ func (f *Flagger) Autos(t int64, list []Auto) {
 			Benign: "Normal just after you install or update something.",
 			Next:   "Didn't install anything? Turn it off in Task Manager, Startup apps, then look it up.", Detail: d})
 	}
-	f.base.Autos = now
+	f.Base.Autos = now
 	f.dirty = true
 }
 
@@ -320,11 +339,11 @@ func (f *Flagger) Autos(t int64, list []Auto) {
 func (f *Flagger) NetConfig(t int64, key, val string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	old, had := f.base.Net[key]
+	old, had := f.Base.Net[key]
 	if had && old == val {
 		return
 	}
-	f.base.Net[key] = val
+	f.Base.Net[key] = val
 	f.dirty = true
 	if !had && !(key == "proxy" && val != "") {
 		return
@@ -371,7 +390,7 @@ func (f *Flagger) Event(e *model.RawEvent) {
 	case p == "service control manager" && e.ID == 7045:
 		name, path := get("ServiceName"), get("ImagePath")
 		sev := 1
-		if looseFolder(path) != "" || strings.Contains(strings.ToLower(path), "powershell") || strings.Contains(strings.ToLower(path), "cmd.exe") {
+		if LooseFolder(path) != "" || strings.Contains(strings.ToLower(path), "powershell") || strings.Contains(strings.ToLower(path), "cmd.exe") {
 			sev = 3
 		}
 		f.add(model.Flag{T: e.T, Sev: sev, Rule: "service", Title: "New background service: " + model.Short(name, 60),
@@ -478,17 +497,17 @@ func (f *Flagger) Traffic(t *model.Tick, info func(string) *model.AppInfo) {
 func (f *Flagger) Tick(now int64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.base.Born == 0 {
-		f.base.Born = now
+	if f.Base.Born == 0 {
+		f.Base.Born = now
 		f.dirty = true
 	}
-	if !f.base.Ready && now-f.base.Born > 24*3600_000 {
-		f.base.Ready = true
+	if !f.Base.Ready && now-f.Base.Born > 24*3600_000 {
+		f.Base.Ready = true
 		f.dirty = true
 	}
 	if f.dirty && f.save != nil {
 		f.dirty = false
-		f.save()
+		f.save(f.listLocked(), f.Base)
 	}
 }
 
@@ -522,7 +541,7 @@ func (f *Flagger) SetKnown(id string, known bool) *model.Flag {
 
 // This program's own file. It goes online only when asked to, and warning about
 // itself would teach people to wave warnings through.
-var ownPath, _ = os.Executable()
+var OwnPath, _ = os.Executable()
 
 // Home takes a warning about the home network.
 func (f *Flagger) Home(fl model.Flag) string {
@@ -530,4 +549,20 @@ func (f *Flagger) Home(fl model.Flag) string {
 	defer f.mu.Unlock()
 	f.add(fl)
 	return model.HashID(fl.Rule + "|" + fl.App + "|" + fl.Detail)
+}
+
+func (f *Flagger) Archive(ids []string, on bool, now int64) (done []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, id := range ids {
+		if x := f.flags[id]; x != nil {
+			x.Arch = 0
+			if on {
+				x.Arch = now
+			}
+			f.dirty = true
+			done = append(done, id)
+		}
+	}
+	return
 }

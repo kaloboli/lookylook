@@ -6,8 +6,6 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
-	"lookylook"
-	"lookylook/internal/model"
 	"net/netip"
 	"runtime"
 	"slices"
@@ -15,6 +13,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook"
+	"lookylook/internal/model"
 )
 
 // The home network, seen from this PC. There is no router login anywhere in
@@ -413,9 +414,9 @@ func (n *HomeNet) check(id string, pings int) {
 func (n *HomeNet) cutOff() bool {
 	n.h.mu.RLock()
 	defer n.h.mu.RUnlock()
-	end := n.h.ring.last.T
+	end := n.h.ring.Last.T
 	lost, ok, ever := 0, 0, false
-	n.h.ring.base(func(t *model.Tick) {
+	n.h.ring.Base(func(t *model.Tick) {
 		ever = ever || t.PG >= 0 // a router that never answers pings proves nothing
 		if t.T <= end-10_000 {
 			return

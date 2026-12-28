@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -120,3 +121,12 @@ func RandHex(n int) string {
 }
 
 var HexID = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// Mid is the middle one. It sorts v.
+func Mid(v []float32) float32 {
+	if len(v) == 0 {
+		return 0
+	}
+	slices.Sort(v)
+	return v[len(v)/2]
+}

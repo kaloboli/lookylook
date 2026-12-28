@@ -15,6 +15,7 @@ import (
 	"time"
 	"unsafe"
 
+	"lookylook/internal/decode"
 	"lookylook/internal/model"
 )
 
@@ -247,13 +248,13 @@ func (w *window) open(class string) error {
 	name := u16(class)
 	wc := alloc(80)
 	clear(wc)
-	le.PutUint32(wc, 80)
-	le.PutUint64(wc[8:], uint64(syscall.NewCallback(w.proc)))
-	le.PutUint64(wc[24:], uint64(inst))
-	le.PutUint64(wc[32:], uint64(big))
-	le.PutUint64(wc[40:], uint64(arrow))
-	le.PutUint64(wc[64:], uint64(up(name)))
-	le.PutUint64(wc[72:], uint64(small))
+	decode.Le.PutUint32(wc, 80)
+	decode.Le.PutUint64(wc[8:], uint64(syscall.NewCallback(w.proc)))
+	decode.Le.PutUint64(wc[24:], uint64(inst))
+	decode.Le.PutUint64(wc[32:], uint64(big))
+	decode.Le.PutUint64(wc[40:], uint64(arrow))
+	decode.Le.PutUint64(wc[64:], uint64(up(name)))
+	decode.Le.PutUint64(wc[72:], uint64(small))
 	pRegClass.Call(addr(wc))
 	var work [4]int32 // the screen without the taskbar
 	pSysParams.Call(0x30, 0, uintptr(unsafe.Pointer(&work[0])), 0)
@@ -268,9 +269,9 @@ func (w *window) open(class string) error {
 	w.hwnd = h
 	w.paint()
 	pSetWinPos.Call(h, 0, 0, 0, 0, 0, 0x37) // asks for the frame again, now without a title bar
-	if b, err := os.ReadFile(filepath.Join(w.dir, "place")); err == nil && len(b) == 44 && le.Uint32(b) == 44 {
-		if s := le.Uint32(b[8:]); s != 3 { // maximised, or not
-			le.PutUint32(b[8:], 1)
+	if b, err := os.ReadFile(filepath.Join(w.dir, "place")); err == nil && len(b) == 44 && decode.Le.Uint32(b) == 44 {
+		if s := decode.Le.Uint32(b[8:]); s != 3 { // maximised, or not
+			decode.Le.PutUint32(b[8:], 1)
 		}
 		pSetPlace.Call(h, uintptr(unsafe.Pointer(&b[0])))
 	} else {
@@ -481,7 +482,7 @@ func (w *window) paint() {
 
 func (w *window) remember() {
 	b := make([]byte, 44)
-	le.PutUint32(b, 44)
+	decode.Le.PutUint32(b, 44)
 	if r, _, _ := pGetPlace.Call(w.hwnd, uintptr(unsafe.Pointer(&b[0]))); r != 0 {
 		os.WriteFile(filepath.Join(w.dir, "place"), b, 0o644)
 	}
