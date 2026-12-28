@@ -65,6 +65,7 @@ type signed struct {
 func New(h *hub.Hub) *Recorder {
 	r := &Recorder{hub: h, agg: NewAgg(), hosts: &hostBook{m: map[netip.Addr]string{}}, stop: make(chan struct{}), desc: map[string]string{}, signs: map[string]signed{}, rtt: map[connKey]float32{}}
 	r.procs = newProcTable(r)
+	r.agg.self = uint32(os.Getpid())
 	r.syncClock()
 	h.Store().LoadJSON("signatures.json", &r.signs)
 	r.agg.appOf = r.procs.appOf

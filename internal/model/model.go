@@ -56,6 +56,7 @@ type Tick struct {
 	FMax float32   `json:"fx,omitempty"` // slowest frame, ms
 	Hit  []float32 `json:"fh,omitempty"` // hitches: offset ms, length ms, ...
 
+	Own   float32 `json:"om,omitempty"` // MB used by the recorder itself, without the window
 	Apps  []AppS  `json:"a,omitempty"`
 	Conns []ConnS `json:"n,omitempty"`
 
