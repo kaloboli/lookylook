@@ -27,14 +27,15 @@ const LANES = {
   fault: { name: 'Memory reloads', max: 200, fmt: v => Math.round(v) + '/s', a: t => t.hf, an: 'pages fetched back from disk', v: t => Math.round(t.hf) + '/s', s: () => 'fetched back from disk' },
 };
 const PRESET = {
-  'Everyday': ['frames', 'cpu', 'gpu', 'temp', 'cpuw', 'gpuw', 'disk', 'net', 'mem', 'ping', 'intr'],
+  'Everyday': ['cpu', 'gpu', 'cpuw', 'gpuw', 'disk', 'net', 'mem', 'ping'],
   'Gaming': ['frames', 'gpu', 'vram', 'cpu', 'temp', 'power', 'ping', 'intr'],
   'Power and heat': ['cpuw', 'gpuw', 'temp', 'cpu', 'clock', 'gpu', 'frames'],
   'Network': ['net', 'ping', 'disk', 'cpu'],
   'Finding a freeze': ['intr', 'frames', 'wait', 'disk', 'fault', 'mem', 'cpu', 'gpu'],
 };
 let shown = (store('lanes') || PRESET.Everyday).filter(k => LANES[k]);
-if (['frames,cpu,gpu,power,disk,net,mem,ping,intr', 'frames,cpu,gpu,cpuw,gpuw,disk,net,mem,ping,intr'].includes(shown.join())) shown = PRESET.Everyday.slice(); // the older defaults, before processor power and temperature had their own lanes
+// Once, whoever still has an older default gets the new one. A choice of their own stays.
+if (!store('lanes061')) { if (['frames,cpu,gpu,power,disk,net,mem,ping,intr', 'frames,cpu,gpu,cpuw,gpuw,disk,net,mem,ping,intr', 'frames,cpu,gpu,temp,cpuw,gpuw,disk,net,mem,ping,intr'].includes(shown.join())) { shown = PRESET.Everyday.slice(); store('lanes', shown); } store('lanes061', 1); }
 const HOT = { frames: 'frames', cpu: 'cpu', gpu: 'gpu', mem: 'mem', disk: 'disk', net: 'net', ping: 'ping', intr: 'intr' };
 
 function buildLanes() {
@@ -51,8 +52,8 @@ function buildLanes() {
 }
 function laneMenu(k) {
   const l = LANES[k], i = shown.indexOf(k), move = d => () => { const j = i + d; [shown[i], shown[j]] = [shown[j], shown[i]]; saveLanes(); }, t = S.last ? S.last.t : Date.now();
-  return { title: { text: l.name }, items: [l.res ? { t: S.lens === k ? 'Back to one line' : 'Split by program', fn: () => setLens(S.lens === k ? null : k) } : null, l.res ? { t: 'Who used it, over days', fn: () => go('programs', l.res) } : null, SEP,
-    { t: 'Move up', off: i ? '' : 'Already at the top', fn: move(-1) }, { t: 'Move down', off: i < shown.length - 1 ? '' : 'Already at the bottom', fn: move(1) }, { t: 'Hide this lane', off: shown.length > 1 ? '' : 'Keep at least one lane', fn: () => { const old = shown.slice(); shown = shown.filter(x => x !== k); saveLanes(); toast(l.name + ' is hidden', () => { shown = old; saveLanes(); }); } }, { t: 'Choose lanes', fn: () => picker() }].filter((x, n) => x || n === 2) };
+  return { title: { text: l.name }, items: [...(l.res ? [{ t: S.lens === k ? 'Back to one line' : 'Split by program', fn: () => setLens(S.lens === k ? null : k) }, { t: 'Who used it, over days', fn: () => go('programs', l.res) }] : []), ...(k === 'cpu' && S.last && !S.last.ct ? [{ t: 'Why is there no temperature?', fn: () => toast(NOCPU) }] : []), SEP,
+    { t: 'Move up', off: i ? '' : 'Already at the top', fn: move(-1) }, { t: 'Move down', off: i < shown.length - 1 ? '' : 'Already at the bottom', fn: move(1) }, { t: 'Hide this lane', off: shown.length > 1 ? '' : 'Keep at least one lane', fn: () => { const old = shown.slice(); shown = shown.filter(x => x !== k); saveLanes(); toast(l.name + ' is hidden', () => { shown = old; saveLanes(); }); } }, { t: 'Choose lanes', fn: () => picker() }] };
 }
 function setLens(k) {
   S.lens = k; S.who = null; whoT = 0;
