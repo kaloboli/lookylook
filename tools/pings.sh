@@ -1,6 +1,6 @@
 # The real Windows ping loop against a stand-in connection that comes and goes.
 WP=${WINEHOME:-/tmp/wp}/.wine; cd "$(dirname "$0")/.."; export DISPLAY=:99; pkill -f '[b]btest.exe -elev'; sleep 2
-(GOOS=windows CGO_ENABLED=0 go build -tags standin -trimpath -ldflags "-H windowsgui -s -w" -o /tmp/bbtest.exe .)
+(GOOS=windows CGO_ENABLED=0 go build -tags standin -trimpath -ldflags "-H windowsgui -s -w" -o /tmp/bbtest.exe ./cmd/lookylook)
 P=$WP/drive_c/standin/ping.txt; echo u > $P; D=$(mktemp -d $WP/drive_c/png.XXXX); W="C:\\$(basename $D)"
 (tools/win.sh /tmp/bbtest.exe -elevated -noui -dir "$W" >/tmp/new.out 2>&1 &); sleep 25
 K=$(cat $D/session.key); C="curl -s -m 9 --noproxy 127.0.0.1 -b lookylook47811=$K"; U=http://127.0.0.1:47811

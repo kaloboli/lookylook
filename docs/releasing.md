@@ -12,13 +12,13 @@ go run . key ../../lookylook.key
 go run . key ../../lookylook-spare.key
 ```
 
-Each asks for a passphrase and prints a public key. Put both public keys, separated by a comma, in `updateKeys` in `update.go`, and the repository's address in `updateFrom`.
+Each asks for a passphrase and prints a public key. Put both public keys, separated by a comma, in `updateKeys` in `internal/app/update.go`, and the repository's address in `updateFrom`.
 
 Move the spare key off this computer, for example onto a USB stick in a drawer. Keep a copy of the first one and write both passphrases down somewhere safe. If both keys are lost, nobody can be updated any more: everyone has to download by hand.
 
 ## Each time
 
-1. Raise `version` in `hub.go` and check that the previous version can still read the recordings.
+1. Raise `version` in `internal/app/hub.go` and check that the previous version can still read the recordings.
 2. On GitHub, open Actions, Release, and press Run workflow. GitHub tests the main branch, builds `LookyLook.exe`, and leaves a draft release named after the version.
 3. Download `LookyLook.exe` from the draft. Build it yourself with `./build.sh` from the same commit and the same Go version, and compare the two files: they should be identical.
 4. Write what changed in `notes.txt`, one short line each, then sign:

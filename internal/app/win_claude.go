@@ -1,0 +1,116 @@
+//go:build windows
+
+package app
+
+import (
+	"errors"
+	"log"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+	"unsafe"
+)
+
+var (
+	shlwapi      = dll("shlwapi.dll")
+	pProtect     = crypt32.NewProc("CryptProtectData")
+	pUnprotect   = crypt32.NewProc("CryptUnprotectData")
+	pLocalFree   = kernel32.NewProc("LocalFree")
+	pAssocString = shlwapi.NewProc("AssocQueryStringW")
+)
+
+// dpapi encrypts with the signed-in Windows account, so the file is useless to
+// anyone else and on any other PC.
+type dpapi struct{}
+
+var keySealer sealer = dpapi{}
+
+func (dpapi) Seal(b []byte) ([]byte, error)   { return dpapiRun(pProtect, b) }
+func (dpapi) Unseal(b []byte) ([]byte, error) { return dpapiRun(pUnprotect, b) }
+
+func dpapiRun(p *syscall.LazyProc, b []byte) ([]byte, error) {
+	if len(b) == 0 {
+		return nil, errors.New("nothing to do")
+	}
+	in, out := alloc(16), alloc(16)
+	data := alloc(len(b))
+	clear(in)
+	clear(out)
+	copy(data, b)
+	defer clear(data)
+	le.PutUint32(in, uint32(len(b)))
+	le.PutUint64(in[8:], uint64(addr(data)))
+	if err := p.Find(); err != nil {
+		return nil, err
+	}
+	r, _, e := p.Call(addr(in), 0, 0, 0, 0, 1, addr(out)) // 1: never show a window
+	runtime.KeepAlive(data)
+	if r == 0 {
+		return nil, e
+	}
+	n, at := int(le.Uint32(out)), uintptr(le.Uint64(out[8:]))
+	defer pLocalFree.Call(at)
+	if n <= 0 || n > 1<<20 || at == 0 {
+		return nil, errors.New("unexpected answer from Windows")
+	}
+	res := make([]byte, n)
+	copy(res, unsafe.Slice((*byte)(ptr(at)), n))
+	return res, nil
+}
+
+// ClaudeApp tells whether something on this PC opens claude:// links. It only
+// steers the wording: the button works either way.
+func (a *app) ClaudeApp() bool {
+	k, sub := syscall.Handle(0), u16("claude")
+	if syscall.RegOpenKeyEx(syscall.HKEY_CLASSES_ROOT, sub, 0, syscall.KEY_READ, &k) == nil {
+		syscall.RegCloseKey(k)
+		return true
+	}
+	if pAssocString.Find() != nil {
+		return false
+	}
+	buf := make([]uint16, 512)
+	n := uint32(len(buf))
+	r, _, _ := pAssocString.Call(0x1000, 2, up(sub), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n)))
+	return r == 0 && buf[0] != 0
+}
+
+// Show opens a file's folder, a device's properties or a Windows page as the
+// signed-in person, never with LookyLook's own rights.
+func (a *app) Show(what, arg string) error {
+	if strings.ContainsAny(arg, "\"\r\n\x00") {
+		return errors.New("Nothing to open")
+	}
+	sys := func(n string) string { return filepath.Join(sysdir, n) }
+	exe, args := filepath.Join(windowsDir(), "explorer.exe"), `"`+arg+`"`
+	switch {
+	case what == "folder":
+		if !fileExists(arg) {
+			return errors.New("The file isn't there any more")
+		}
+		args = `/select,"` + arg + `"`
+	case what == "device":
+		exe, args = sys("rundll32.exe"), `devmgr.dll,DeviceProperties_RunDLL /DeviceID "`+arg+`"`
+	case strings.HasSuffix(arg, ".msc"):
+		exe, args = sys("mmc.exe"), `"`+sys(arg)+`"`
+	case strings.HasSuffix(arg, ".exe"):
+		exe, args = sys(arg), ""
+	}
+	if len(exe)+len(args) > 1000 {
+		return errors.New("The path is too long to open from here")
+	}
+	if err := runAsDesktopUser(exe, args); err != nil {
+		if !isAdmin() {
+			c := exec.Command(exe)
+			c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + exe + `" ` + args}
+			if err := c.Start(); err == nil {
+				return nil
+			}
+		}
+		log.Printf("show %s: %v", what, err)
+		return errors.New("Windows wouldn't open it")
+	}
+	return nil
+}

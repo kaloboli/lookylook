@@ -46,7 +46,7 @@ Some Tuning advice involves the BIOS. Read the risk that is shown with it, and h
 
 - [Manual](docs/manual.md): every page, where each reading comes from, what is kept and for how long
 - [Contributing](CONTRIBUTING.md): how to build it, run the demo on Linux or a Mac, and find your way in the code
-- [Reporting a security problem](SECURITY.md)
+- [Reporting a security problem](.github/SECURITY.md)
 
 ## Licence
 

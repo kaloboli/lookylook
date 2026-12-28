@@ -7,14 +7,16 @@ One Go program without outside libraries. It records, stores, judges, and serves
 You need Go 1.23 or newer. You don't need Windows for most of it: on Linux or a Mac, the same program runs with scripted data.
 
 ```
-go run . -hours 3        # the demo; open the link it prints
-go test ./...            # replays scripted lag through the detector and checks each verdict
-./build.sh               # LookyLook.exe, from any system
+go run ./cmd/lookylook -hours 3   # the demo; open the link it prints
+go test ./...                     # replays scripted lag through the detector and checks each verdict
+./build.sh                        # LookyLook.exe, from any system
 ```
 
 On Windows, `LookyLook.exe -demo` shows the demo, and `-portable` runs the real thing without installing it.
 
 ## Where things are
+
+The program starts in `cmd/lookylook`. The Go files named below are in `internal/app`. `embed.go` builds `ui/`, the lists in `assets/` and the licences into the program.
 
 | Files | What they do |
 |---|---|
@@ -30,7 +32,7 @@ On Windows, `LookyLook.exe -demo` shows the demo, and `-portable` runs the real 
 | `update.go` | Finding, fetching and checking a new version |
 | `sim.go`, `demo_*.go` | The demo, which is also the test bench |
 | `ui/` | The page. Plain JavaScript and CSS, no build step |
-| `standin/` | Pretends to be the parts of Windows that Wine lacks |
+| `tools/standin/` | Pretends to be the parts of Windows that Wine lacks |
 | `tools/` | Scripts for measuring and taking pictures. `tools/release` signs releases |
 
 ## Rules

@@ -19,10 +19,10 @@ jobs:
           cache: false
       - name: Read the version
         run: |
-          v="$(sed -n 's/^const version = "\(.*\)"/\1/p' hub.go)"
+          v="$(sed -n 's/^const version = "\(.*\)"/\1/p' internal/app/hub.go)"
           test -n "$v"
           echo "TAG=v$v" >> "$GITHUB_ENV"
-      - run: go vet . && go test .
+      - run: go vet ./... && go test ./...
       - run: ./build.sh
       - run: sha256sum LookyLook.exe
       - name: Leave a draft, to be signed and published by hand
