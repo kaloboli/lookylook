@@ -1,0 +1,8 @@
+*.exe
+/demo-data/
+/lookylook
+*.key
+*.test
+.DS_Store
+notes.txt
+update.json*

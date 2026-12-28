@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-theme="slate" data-mode="dark" data-icons="picture" data-amounts="bars">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b2229">
+<title>LookyLook</title>
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tune.css">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="icons.css">
+<script src="chosen.js"></script>
+<script src="early.js"></script>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#board"><img src="icon.png" alt="" width="26" height="26"><span>LookyLook</span></a>
+  <nav id="nav" aria-label="Pages">
+    <a href="#board" data-page="board">Board</a>
+    <i class="gap"></i>
+    <a href="#programs" data-page="programs">Programs</a>
+    <a href="#network" data-page="network">Network <b id="nnet" hidden></b></a>
+    <a href="#devices" data-page="devices">Hardware <b id="ndev" hidden></b></a>
+    <i class="gap"></i>
+    <a href="#lag" data-page="lag">Lag</a>
+    <a href="#flags" data-page="flags">Flags <b id="nflags" hidden></b></a>
+    <a href="#log" data-page="log">Windows log</a>
+    <i class="gap"></i>
+    <a href="#tuning" data-page="tuning">Tuning</a>
+    <a href="#settings" data-page="settings">Settings <b id="nsrc" hidden title="A source isn't working"></b></a>
+  </nav>
+  <button id="headline"><i></i><span><b></b><small></small></span></button>
+  <div class="right"><span id="demo" hidden>Demo data</span><span id="cost" title="What LookyLook itself is using"></span><time id="clock"></time></div>
+</header>
+<div id="frame" hidden><i title=""></i><button data-do="minimise" aria-label="Minimise" title="Minimise"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button><button data-do="maximise" aria-label="Maximise" title="Maximise"><svg viewBox="0 0 10 10"><path class="one" d="M1.7.5h6.6a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H1.7A1.2 1.2 0 0 1 .5 8.300V1.700A1.2 1.2 0 0 1 1.700.5z"/><path class="two" d="M1.500 2.500h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM2.800.5h4.900A1.800 1.800 0 0 1 9.500 2.300v4.900"/></svg></button><button data-do="close" aria-label="Close" title="Close. Recording carries on"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.500.5l-9 9"/></svg></button></div>
+<div id="welcome" hidden>
+  <p>Start recording whenever Windows starts, so past lag can always be explained?</p>
+  <button class="solid" id="wyes">Start with Windows</button><button class="ghost" id="wno">Not now</button>
+</div>
+<div id="update" hidden role="status"><p></p><button class="solid" id="uyes"></button><button class="ghost" id="uno"></button></div>
+<div id="lost" hidden role="alert">The recorder has stopped. Reconnecting.</div>
+
+<main id="board">
+  <section id="strip" aria-label="Timeline">
+    <div id="tools">
+      <div class="seg" id="views" role="group" aria-label="How to look at it">
+        <button data-view="lanes" title="Every reading on one shared clock">Timeline</button><button data-view="score" title="Each program's six resources over time">By program</button><button data-view="flow" title="Which program is using which resource">Who uses what</button><button data-view="dial" title="The whole PC at a glance">Dial</button>
+      </div>
+      <button class="ghost" id="pick" aria-haspopup="dialog" aria-expanded="false" aria-label="Choose lanes" title="Choose lanes"><span>Choose </span>lanes</button>
+      <button class="ghost" id="ask" title="Explain what’s shown, with Claude (E)">Explain<span> with Claude</span></button>
+      <div class="ranges" role="group" aria-label="Time shown">
+        <span id="spans"><button data-span="300">5 min</button><button data-span="1800">30 min</button><button data-span="7200">2 h</button><button data-span="86400">24 h</button><button data-span="604800">7 days</button></span>
+        <button id="golive" class="live">Live</button>
+      </div>
+    </div>
+    <div id="rail"></div>
+    <div id="stage">
+      <div id="lanes"><div id="labels"></div><div id="plot" tabindex="0" aria-label="Timeline. Click to rewind, drag to select, wheel to zoom, thumb wheel to move, arrow keys to step, Escape for live."><canvas id="cv"></canvas><div id="selbox" hidden></div><div id="cross" hidden><i></i></div><div id="pin" hidden><i></i></div><div id="tipbox" hidden></div><div id="pill" hidden></div></div></div>
+      <div id="alt" hidden></div>
+    </div>
+    <div id="keys" hidden></div>
+    <div id="day"><span>Last 24 h</span><div id="daywrap" title="Jump to any time in the last day"><canvas id="daycv"></canvas><div id="daywin"></div></div></div>
+  </section>
+  <section id="side" aria-label="Programs"></section>
+  <section id="p-lag" class="panel"><header><h2><a href="#lag">Lag</a></h2><button class="lnk" id="lagclear" title="Off this list, still on record" hidden>Archive all</button><div class="tabs"><button data-lag="recent" aria-pressed="true">Latest</button><button data-lag="repeat" aria-pressed="false">Repeat offenders</button></div></header><div class="scroll" id="laglist"></div></section>
+  <section id="p-net" class="panel"><header><h2><a href="#network/programs">Network</a></h2><a class="lnk" id="nethome" href="#network/home" hidden></a><span class="when" id="netwhen"></span></header><div class="scroll" id="netlist"></div></section>
+  <section id="p-look" class="panel"><header><h2><a href="#flags">Flags</a> and <a href="#log">Windows log</a></h2><button class="lnk" id="lookclear" title="Off this list, still on record" hidden>Archive all</button></header><div class="scroll" id="looklist"></div></section>
+</main>
+<main id="page" hidden></main>
+<div id="pop" hidden role="dialog" aria-label="Choose lanes"></div>
+<div id="card" hidden></div>
+<aside id="claude" hidden role="dialog" aria-label="Explain with Claude"></aside>
+<div id="menu" hidden role="menu" tabindex="-1"></div>
+<div id="help" hidden role="dialog" aria-label="Mouse and keyboard"></div>
+<svg id="optics" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
+<div id="toast" role="status" hidden></div>
+<script src="core.js"></script>
+<script src="icons.js"></script>
+<script src="sort.js"></script>
+<script src="views.js"></script>
+<script src="menu.js"></script>
+<script src="archive.js"></script>
+<script src="claude.js"></script>
+<script src="pages.js"></script>
+<script src="devices.js"></script>
+<script src="homenet.js"></script>
+<script src="tune.js"></script>
+<script src="looks.js"></script>
+<script src="update.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

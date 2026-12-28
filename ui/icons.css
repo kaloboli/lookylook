@@ -1,0 +1,91 @@
+/* How each layer of a drawing (icons.js) is painted. Every style is a set of
+   values for the same names, so the drawings never change. */
+.ic{--ac:#8494a1}
+.ic.dev{background:none;border-radius:0;overflow:visible}
+.art{display:block;width:100%;height:100%}
+.art path{fill:var(--f,none);stroke:var(--o,none);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.art .ln{fill:none;stroke:var(--f)}
+.art .b{--f:var(--ac)}
+
+/* pictures: the resource's colour, with metal, gold and glass as they are */
+:root,[data-theme]{--i-k:#131a20;--i-w:#d3dce3;--i-g:#dcab3f;--i-y:#ffcb52;--i-v:#2f638f;--i-m:#1d2830}
+.art .s{--f:color-mix(in oklab,var(--ac) 66%,#000)}
+.art .k{--f:var(--i-k)}
+.art :is(.a,.l){--f:color-mix(in oklab,var(--ac) 38%,#fff)}
+.art .o{--f:color-mix(in oklab,var(--ac) 80%,var(--ink))}
+.art .w{--f:var(--i-w)}
+.art .g{--f:var(--i-g)}
+.art .y{--f:var(--i-y)}
+.art .v{--f:var(--i-v)}
+.art .h{--f:#fff;opacity:.24}
+.art .m{--f:var(--i-m)}
+
+/* Each style reaches down to the next element that names its own, so a preview
+   inside a page shows itself and not what is chosen. */
+.lane-ic .art{width:74%;height:74%}
+.ic.lane-ic{--on:var(--onlag);--tc:var(--lag);background:var(--tc);border-radius:var(--rads)}
+.lane-ic .art :is(.b,.a,.y,.o){--f:var(--on)}
+.lane-ic .art .s{--f:color-mix(in oklab,var(--on) 74%,var(--tc))}
+.lane-ic .art :is(.w,.g){--f:color-mix(in oklab,var(--on) 56%,var(--tc))}
+.lane-ic .art :is(.k,.l,.v,.m){--f:var(--tc)}
+
+/* tiles: a light shape on the colour, holes cut through to it. Lag always wears this. */
+@scope ([data-icons=tile]) to ([data-icons]){
+  .dev{--on:#fff;--tc:color-mix(in oklab,var(--ac) 80%,#000)}
+  .ic.dev{background:var(--tc);border-radius:24%}
+  .ic.dev .art{width:74%;height:74%}
+  .dev .art :is(.b,.a,.y,.o){--f:var(--on)}
+  .dev .art .s{--f:color-mix(in oklab,var(--on) 74%,var(--tc))}
+  .dev .art :is(.w,.g){--f:color-mix(in oklab,var(--on) 56%,var(--tc))}
+  .dev .art :is(.k,.l,.v,.m){--f:var(--tc)}
+}
+
+/* two tones: an outline and a tint of the same colour */
+@scope ([data-icons=duo]) to ([data-icons]){
+  .dev .art{--ac2:color-mix(in oklab,var(--ac) 78%,var(--ink))}
+  .dev .art :is(.b,.s,.k,.w,.y,.v){--o:var(--ac2)}
+  .dev .art :is(.b,.y){--f:color-mix(in srgb,var(--ac) 26%,transparent)}
+  .dev .art .s{--f:color-mix(in srgb,var(--ac) 48%,transparent)}
+  .dev .art :is(.k,.w,.v){--f:transparent}
+  .dev .art :is(.a,.l,.g,.m,.o){--f:var(--ac2)}
+  .dev .art .h{display:none}
+}
+
+/* lines: one weight, one colour */
+@scope ([data-icons=line]) to ([data-icons]){
+  .dev .art :is(.b,.s,.k,.w,.y,.v){--f:none;--o:var(--ink2)}
+  .dev .art :is(.a,.l,.g,.m,.o){--f:var(--ink2)}
+  .dev .art .h{display:none}
+}
+
+[data-mode=light]{--i-w:#b9c6d0}
+
+/* ---- amounts: how a number shows how much it is ----
+   Each cell carries its share of the column (--v, and its root --q, which keeps
+   small amounts visible) and its colour (--c). */
+.amt{position:relative;isolation:isolate}
+.amt::before{position:absolute;z-index:-1}
+@scope ([data-amounts=bars]) to ([data-amounts]){
+  .amt::before{content:"";right:0;bottom:0;height:4px;border-radius:2px;width:calc(var(--v,0)*100%);background:var(--c)}
+}
+@scope ([data-amounts=chips]) to ([data-amounts]){
+  .amt{padding-right:8px}
+  .amt.on::before{content:"";inset:-1px 0;border-radius:6px;background:var(--c);opacity:var(--am,.52)}
+}
+@scope ([data-amounts=gauge]) to ([data-amounts]){
+  .amt{padding-right:8px}
+  .amt::before{content:"";inset:-1px 0;border-radius:6px;background:linear-gradient(90deg,var(--c) calc(var(--v,0)*100%),color-mix(in srgb,var(--c) 30%,transparent) 0);opacity:var(--am,.52)}
+  .amt.z::before{opacity:.16}
+}
+@scope ([data-amounts=heat]) to ([data-amounts]){
+  .amt::before{content:"";inset:-11px -4px;background:var(--c);opacity:calc(var(--q,0)*(var(--am,.52) + .1))}
+}
+@scope ([data-amounts=rings]) to ([data-amounts]){
+  .amt{padding-right:19px}
+  .amt::before{content:"";right:0;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--v,0)*360deg),color-mix(in srgb,var(--c) 26%,transparent) 0);mask:radial-gradient(circle,transparent 3.4px,#000 3.9px)}
+  .amt.z::before{opacity:.45}
+}
+[data-mode=light]{--am:.34}
+[data-theme=contrast]{--am:.62}
+.us .amt{padding-top:4px;padding-bottom:4px;line-height:17px}
+.tr .cell{text-overflow:clip}

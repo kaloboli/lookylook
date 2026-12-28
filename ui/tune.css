@@ -1,0 +1,13 @@
+/* Tuning, by part of the PC. Colours and corners come from the theme only. */
+.tnpart{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:14px;align-items:center;padding:18px 22px 8px;border-top:1px solid var(--line)}
+.tnpart h3{margin:0;font-size:15px}
+.tnpart small{display:block;color:var(--ink3);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.tnair{display:flex;align-items:center;gap:12px;max-width:420px}
+.tnby{color:var(--ink3)}
+.tnpart+.row{border-top:0}
+.tnpart~.row.tn>:first-child{visibility:hidden}
+@media (max-width:760px){.tnpart{grid-template-columns:36px minmax(0,1fr)}.tnpart>.ghost,.tnair{grid-column:2;justify-self:start}}
+/* Names wrap instead of being cut, and what opens under a row starts below its name. */
+.row.tn .t b,.row.tn .t small{white-space:normal}
+@media (min-width:1251px){.tdet{padding-left:72px}}
+@media (max-width:1250px){.tnpart{gap:10px}}

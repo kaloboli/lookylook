@@ -1,0 +1,296 @@
+# What common programs are, in plain words.
+# file name(s) or svc:service name(s) | kind | closing it | what it is
+# closing it: k Windows needs it, h part of another program, s safe to close, y yours to decide
+#
+# ---- Windows itself ----
+system | windows | k | The core of Windows and its drivers. Heavy use here usually means a driver is busy
+registry | windows | k | Windows' settings database, held in memory
+memory compression,memcompression | windows | k | Squeezes idle programs' memory so more fits without using the disk
+secure system | windows | k | Isolated corner of Windows that protects passwords and keys
+smss.exe | windows | k | Starts Windows sessions
+csrss.exe | windows | k | Runs the basics behind every window
+wininit.exe | windows | k | Starts the parts of Windows that run in the background
+winlogon.exe | windows | k | Handles signing in, locking and Ctrl+Alt+Del
+services.exe | windows | k | Starts and stops all Windows services
+lsass.exe | windows | k | Checks passwords and signs you in
+lsaiso.exe | windows | k | Keeps sign-in secrets isolated from the rest of Windows
+fontdrvhost.exe | windows | k | Draws fonts, kept separate for safety
+dwm.exe | windows | k | Draws every window on the screen. Rises with high refresh rates and several screens
+explorer.exe | windows | k | The taskbar, desktop, Start button and file windows
+sihost.exe | windows | k | Shows the Start menu, Action Center and other Windows panels
+startmenuexperiencehost.exe | windows | k | The Start menu
+shellexperiencehost.exe | windows | k | The clock, calendar and notification panels
+shellhost.exe | windows | k | Quick settings and other small Windows panels
+searchhost.exe,searchapp.exe | windows | k | The search box in the taskbar and Start menu
+searchindexer.exe | windows | k | Lists your files so searching is instant. Busy after many files change
+searchprotocolhost.exe,searchfilterhost.exe | windows | k | Reads files for the Windows search index
+runtimebroker.exe | windows | k | Checks what Store apps may use, such as the camera
+applicationframehost.exe | windows | k | Draws the window frame around Store apps
+textinputhost.exe | windows | k | The emoji panel, touch keyboard and clipboard history
+ctfmon.exe | windows | k | Keyboard layouts and typing in other languages
+taskhostw.exe,taskhost.exe | windows | k | Runs small scheduled jobs that belong to Windows
+backgroundtaskhost.exe | windows | k | Lets Store apps do short jobs in the background
+conhost.exe,openconsole.exe | windows | h | The window behind a command-line program
+dllhost.exe | windows | k | Runs small add-ins for Windows, such as making thumbnails
+rundll32.exe | windows | h | Runs one function from a Windows or driver file. Worth a look if it stays busy
+audiodg.exe | windows | k | Mixes and plays all sound
+spoolsv.exe | windows | k | The print queue
+wmiprvse.exe | windows | k | Answers questions other programs ask about this PC. Monitoring tools make it busy
+wudfhost.exe | windows | k | Runs simple device drivers safely outside the core of Windows
+dashost.exe | windows | k | Connects wireless devices such as printers and TVs
+smartscreen.exe | windows | k | Checks downloads and websites against Microsoft's list of bad ones
+sechealthui.exe,securityhealthsystray.exe,securityhealthservice.exe | windows | k | The Windows Security window and its icon
+msmpeng.exe | security | k | Defender, Windows' virus protection. Scans files as they are opened, and everything now and then
+mpdefendercoreservice.exe | security | k | Core part of Defender, Windows' virus protection
+nissrv.exe | security | k | Defender's check on network traffic
+mpcmdrun.exe | security | k | Runs Defender scans and updates
+tiworker.exe,trustedinstaller.exe | update | k | Installs Windows updates. Busy for some minutes, then gone
+mousocoreworker.exe,usoclient.exe,musnotification.exe | update | k | Checks for Windows updates and schedules them
+wuauclt.exe | update | k | Finds Windows updates
+compattelrunner.exe | windows | k | Collects compatibility data for Microsoft. Runs briefly, now and then
+sppsvc.exe,sppextcomobj.exe | windows | k | Checks that Windows is activated
+wermgr.exe,werfault.exe | windows | k | Writes a report after a program crashed
+vssvc.exe | windows | k | Takes snapshots for backups and restore points
+defrag.exe,dfrgui.exe | windows | k | Tidies drives, and tells SSDs which space is free
+cleanmgr.exe | windows | s | Disk Cleanup
+systemsettings.exe,systemsettingsbroker.exe | windows | s | The Settings window
+taskmgr.exe | tool | s | Task Manager
+mmc.exe | tool | s | A Windows management window, such as Event Viewer or Device Manager
+regedit.exe | tool | s | The registry editor
+perfmon.exe,resmon.exe | tool | s | Windows' own performance monitor
+cmd.exe,powershell.exe,pwsh.exe,windowsterminal.exe,wt.exe | tool | y | A command line. Fine if you opened it, worth a look if you didn't
+wscript.exe,cscript.exe,mshta.exe | windows | y | Runs a script file. Uncommon on a home PC, so check what started it
+msiexec.exe | update | h | Installs or removes a program
+widgets.exe,widgetservice.exe | windows | s | The Widgets board with news and weather. Can be turned off in Taskbar settings
+lockapp.exe | windows | k | The lock screen
+useroobebroker.exe | windows | k | Finishes setting up Windows for you
+aggregatorhost.exe | windows | k | Gathers Windows diagnostic data
+crossdeviceresume.exe,crossdeviceservice.exe,phoneexperiencehost.exe,yourphone.exe | windows | s | Links your phone to Windows. Can be turned off if you don't use Phone Link
+gamebar.exe,gamebarftserver.exe,gamebarpresencewriter.exe | windows | s | The Xbox Game Bar overlay (Win+G)
+bcastdvr.exe | windows | s | Records games through the Xbox Game Bar
+gamingservices.exe,gamingservicesnet.exe | launcher | h | Installs and updates Xbox and Game Pass games
+xboxpcapp.exe,xboxapp.exe | launcher | s | The Xbox app
+wslservice.exe,wslhost.exe,vmmemwsl | dev | h | Linux inside Windows (WSL)
+vmmem,vmwp.exe,vmcompute.exe | dev | h | A virtual machine. Its memory is what that machine was given
+sgrmbroker.exe | security | k | Checks that Windows itself hasn't been tampered with
+locationnotificationwindows.exe | windows | k | Tells you when a program uses your location
+msedgewebview2.exe | windows | h | Edge's engine inside another program, drawing its window
+copilot.exe,m365copilot.exe | ai | s | Microsoft Copilot
+#
+# ---- Windows services ----
+svc:wuauserv | update | k | Finds, downloads and installs Windows updates
+svc:usosvc | update | k | Decides when Windows updates run
+svc:waasmedicsvc | update | k | Repairs Windows Update when it breaks
+svc:dosvc | update | k | Downloads Windows updates and Store apps, and can share them with other PCs
+svc:bits | update | k | Downloads things quietly when the connection is idle
+svc:installservice | update | k | Installs and updates Store apps
+svc:trustedinstaller | update | k | Installs Windows updates
+svc:dnscache | windows | k | Remembers the addresses of websites so they open faster
+svc:dhcp | windows | k | Gets this PC its network address
+svc:nlasvc,netprofm | windows | k | Works out which network you're on
+svc:lanmanworkstation | windows | k | Reaches shared folders on other PCs
+svc:lanmanserver | windows | k | Shares this PC's folders and printers
+svc:wlansvc | windows | k | Wi-Fi
+svc:wwansvc | windows | k | Mobile data
+svc:bthserv,bthavctpsvc,btagservice | windows | k | Bluetooth
+svc:audiosrv,audioendpointbuilder | windows | k | Sound
+svc:mpssvc,bfe | security | k | Windows Firewall
+svc:windefend | security | k | Defender, Windows' virus protection
+svc:wscsvc | security | k | Watches that virus protection and firewall are on
+svc:sysmain | windows | k | Loads the programs you use often into memory ahead of time
+svc:wsearch | windows | k | Keeps the search index of your files
+svc:schedule | windows | k | Task Scheduler, runs jobs at set times
+svc:eventlog | windows | k | Writes the Windows log
+svc:eventsystem,sens | windows | k | Passes notices between parts of Windows
+svc:winmgmt | windows | k | Answers questions programs ask about this PC. Monitoring tools make it busy
+svc:themes | windows | k | Colours and window styles
+svc:plugplay,deviceinstall,devicesflowusersvc,deviceassociationservice | windows | k | Notices and sets up devices you plug in
+svc:power | windows | k | Power plans and sleep
+svc:profsvc | windows | k | Loads your user profile
+svc:rpcss,rpceptmapper,dcomlaunch | windows | k | Lets parts of Windows talk to each other
+svc:brokerinfrastructure,systemeventsbroker,timebrokersvc | windows | k | Decides which background jobs may run
+svc:lsm | windows | k | Keeps track of who is signed in
+svc:cryptsvc | security | k | Checks signatures and certificates
+svc:appinfo | windows | k | Shows the prompt when a program wants administrator rights
+svc:appxsvc,clipsvc,staterepository | windows | k | Installs and looks after Store apps
+svc:diagtrack | windows | k | Sends Windows usage and diagnostic data to Microsoft
+svc:dps,wdisystemhost,wdiservicehost | windows | k | Windows' own troubleshooters
+svc:spooler | windows | k | The print queue
+svc:stisvc | windows | k | Scanners and cameras
+svc:w32time | windows | k | Keeps the clock right
+svc:gpsvc | windows | k | Applies settings from work or school
+svc:tabletinputservice,textinputmanagementservice | windows | k | Touch keyboard, pen and emoji panel
+svc:shellhwdetection | windows | k | Shows what to do when you plug in a drive
+svc:ssdpsrv,upnphost,fdphost,fdrespub | windows | k | Finds and announces devices on your home network
+svc:iphlpsvc | windows | k | Newer kinds of internet addressing
+svc:cdpsvc,cdpusersvc | windows | k | Shares activity between your devices
+svc:onesyncsvc,unistoresvc,userdatasvc,pimindexmaintenancesvc | windows | k | Syncs mail, contacts and calendar for Windows apps
+svc:wpnservice,wpnuserservice | windows | k | Shows notifications
+svc:lfsvc | windows | k | Tells programs where you are, if allowed
+svc:vaultsvc,keyiso,samss | security | k | Stores saved passwords and keys
+svc:tokenbroker | windows | k | Signs you in to Microsoft accounts
+svc:xblauthmanager,xblgamesave,xboxnetapisvc,xboxgipsvc | windows | k | Xbox sign-in, saves and controllers
+svc:cbdhsvc | windows | k | Clipboard history
+svc:displayenhancementservice | windows | k | Screen brightness
+svc:fontcache | windows | k | Keeps fonts ready to draw
+svc:termservice,sessionenv,umrdpservice | remote | k | Remote Desktop
+svc:storsvc,defragsvc | windows | k | Looks after storage
+svc:vds | windows | k | Manages disks and partitions
+svc:hidserv | windows | k | Extra keys such as volume and play
+svc:wbiosrvc | windows | k | Fingerprint and face sign-in
+svc:licensemanager | windows | k | Licences for Store apps
+svc:wersvc | windows | k | Reports crashes
+svc:seclogon | windows | k | Starts programs as another user
+svc:trkwks | windows | k | Keeps shortcuts working when files move
+svc:rasman,ikeext,policyagent | windows | k | VPN connections
+svc:camsvc | windows | k | Decides which apps may use the camera and microphone
+svc:graphicsperfsvc | windows | k | Watches graphics performance for Windows
+svc:gamingservices | launcher | h | Installs and updates Xbox and Game Pass games
+#
+# ---- graphics and hardware ----
+nvdisplay.container.exe | hardware | k | Part of the NVIDIA driver. Applies your display and 3D settings
+nvcontainer.exe | hardware | h | Runs the NVIDIA app's extras, such as the overlay and instant replay
+nvidia overlay.exe,nvidia share.exe,nvsphelper64.exe | hardware | s | The NVIDIA overlay (Alt+Z) and instant replay
+nvidia app.exe | hardware | s | The NVIDIA app, for driver updates and game settings
+nvidia web helper.exe,nvbackend.exe,nvtelemetrycontainer.exe | hardware | h | Background part of the NVIDIA software
+nvcplui.exe | hardware | s | The NVIDIA Control Panel
+nvidia broadcast.exe | hardware | s | Cleans up your microphone and camera using the graphics card
+radeonsoftware.exe,amdrssrcext.exe,amdow.exe,amdrsserv.exe | hardware | s | AMD's graphics software and overlay
+atieclxx.exe,atiesrxx.exe | hardware | k | Part of the AMD graphics driver
+amdfendrsr.exe | hardware | k | Part of the AMD driver
+ryzenmaster.exe | hardware | s | AMD's tuning tool for the processor
+amdppkgsvc.exe,amdppmdriver.exe | hardware | k | Tunes how Windows uses your Ryzen processor
+igfxem.exe,igfxcuiservice.exe,intelcphdcpsvc.exe,intelgraphicssoftware.exe | hardware | h | Part of the Intel graphics driver
+rtkauduservice64.exe,rtkngui64.exe,realtekservice.exe | hardware | h | Realtek sound: jack detection and sound settings
+nahimicservice.exe,nahimic3.exe,nahimicsvc32.exe,nahimicsvc64.exe | hardware | s | Nahimic sound effects. Known to cause stutter in some games
+sonicstudio3.exe | hardware | s | ASUS sound effects
+armourycrate.service.exe,armourycrate.usersessionhelper.exe,armourycrate.exe,armouryswagent.exe | hardware | h | ASUS Armoury Crate, for lighting, fans and updates
+asusoptimization.exe,asussystemanalysis.exe,asussystemdiagnosis.exe,asussoftwaremanager.exe,asus_framework.exe,rogliveservice.exe | hardware | h | ASUS background service
+atkexcomsvc.exe,asussystemcontrolinterface.exe | hardware | h | Lets ASUS software talk to the motherboard
+lightingservice.exe,aura.exe,auraservice.exe | hardware | h | ASUS lighting control
+msi.centralserver.exe,msi center.exe,msi_central_service.exe,msi.terminalserver.exe | hardware | h | MSI Center, for fans, lighting and updates
+gigabytecontrolcenter.exe,gcc.exe,gbt_dl_lib.exe | hardware | h | Gigabyte Control Center, for fans, lighting and updates
+asrrgbled.exe,asrpolychromergb.exe | hardware | h | ASRock lighting control
+msiafterburner.exe | hardware | s | Graphics card tuning and on-screen readings
+rtss.exe,rtsshooksloader64.exe,encoderserver.exe | hardware | s | RivaTuner, shows frame rates over games and can limit them
+aida64.exe | tool | s | Reads temperatures, voltages and power, and tests hardware
+hwinfo64.exe,hwinfo32.exe | tool | s | Reads temperatures, voltages and power
+fancontrol.exe | hardware | s | Controls your fans. They go back to the motherboard's curve when it closes
+hwmonitor_x64.exe,cpuz.exe,cpuz_x64.exe,gpu-z.exe,crystaldiskinfo64.exe | tool | s | Shows details about your hardware
+openrgb.exe,signalrgb.exe,signalrgblauncher.exe | hardware | s | Controls lighting across brands
+#
+# ---- mice, keyboards, headsets ----
+logioptionsplus.exe,logioptionsplus_agent.exe,logioptionsplus_appbroker.exe,logioptionsplus_updater.exe | hardware | h | Logi Options+, runs your Logitech mouse and keyboard buttons, wheels and gestures
+logipluginservice.exe,logipluginserviceext.exe | hardware | h | Runs the Actions Ring and plug-ins for Logitech devices
+logitune.exe,logituneagent.exe | hardware | s | Logi Tune, settings for Logitech webcams, headsets and mice
+lghub.exe,lghub_agent.exe,lghub_system_tray.exe,lghub_updater.exe | hardware | h | Logitech G HUB, for gaming mice, keyboards and headsets
+logibolt.exe | hardware | s | Pairs Logitech devices with a Bolt receiver
+razer synapse 3.exe,razer synapse.exe,razer central.exe,razer synapse service.exe,razer synapse service process.exe,razerappengine.exe,razercentralservice.exe | hardware | h | Razer Synapse, for Razer mice, keyboards and lighting
+gamemanagerservice.exe,gamemanagerservice3.exe | hardware | s | Razer's game detection
+steelseriesgg.exe,steelseriesengine.exe,steelseriesggclient.exe,steelseriessonar.exe | hardware | h | SteelSeries GG, for headsets, mice and sound
+icue.exe,corsair.service.exe,corsairgamingaudiocfgservice64.exe,corsaircpuidservice.exe | hardware | h | Corsair iCUE, for lighting, fans and devices
+nzxt cam.exe,cam_helper.exe | hardware | s | NZXT CAM, for coolers, fans and lighting
+streamdeck.exe | hardware | h | Elgato Stream Deck
+wavelink.exe | hardware | h | Elgato microphone and sound mixer
+voicemeeter.exe,voicemeeterpro.exe,voicemeeter8.exe | media | h | Virtual sound mixer
+#
+# ---- games and launchers ----
+wow.exe,wowt.exe,wowclassic.exe,wowb.exe | game | y | World of Warcraft
+wowvoiceproxy.exe | game | h | Voice chat inside World of Warcraft
+battle.net.exe,battle.net launcher.exe | launcher | s | Blizzard's launcher. Not needed once a game is running
+agent.exe@battle.net | launcher | h | Blizzard's updater, downloads and patches games
+blizzarderror.exe | launcher | h | Reports Blizzard game crashes
+steam.exe | launcher | s | Steam, your game library. Many games need it open while you play
+steamwebhelper.exe | launcher | h | Draws Steam's store, library and chat windows
+steamservice.exe | launcher | h | Installs Steam games and helps with cheating checks
+gameoverlayui.exe,gameoverlayui64.exe | launcher | h | The Steam overlay inside games
+epicgameslauncher.exe | launcher | s | Epic Games' launcher
+epicwebhelper.exe,eosoverlayrenderer-win64-shipping.exe | launcher | h | Part of the Epic Games launcher
+eadesktop.exe,eabackgroundservice.exe,ealauncher.exe | launcher | s | EA's launcher
+ubisoftconnect.exe,upc.exe,uplaywebcore.exe | launcher | s | Ubisoft's launcher
+goggalaxy.exe,galaxyclient.exe,galaxyclient helper.exe,galaxycommunication.exe | launcher | s | GOG Galaxy, a game library
+riotclientservices.exe,riot client.exe,riotclientux.exe | launcher | s | Riot's launcher for League and Valorant
+vgc.exe,vgtray.exe | security | h | Vanguard, the cheating check for Riot games. Runs from startup
+easyanticheat.exe,easyanticheat_eos.exe,beservice.exe | security | h | Cheating check that a game asked for
+rockstarservice.exe,launcher.exe@rockstar,socialclubhelper.exe | launcher | h | Rockstar's launcher
+curseforge.exe,overwolf.exe,overwolfhelper.exe,overwolfhelper64.exe,overwolfbrowser.exe | launcher | s | Manages game add-ons and overlays
+wowup.exe,wowup-cf.exe,wago app.exe,wagoapp.exe,weakauras-companion.exe,weakauras companion.exe,raiderio.exe,tradeskillmaster.exe,tsmapplication.exe | launcher | s | Updates World of Warcraft add-ons and data
+warcraftlogsuploader.exe,warcraft logs uploader.exe,archon.exe,archon app.exe | launcher | s | Sends World of Warcraft combat logs to a website
+minecraftlauncher.exe | launcher | s | Minecraft's launcher
+playnite.desktopapp.exe,playnite.fullscreenapp.exe | launcher | s | One library for all your games
+#
+# ---- browsers ----
+chrome.exe | browser | y | Google Chrome. Each tab and extension runs on its own, so many parts are normal
+msedge.exe | browser | y | Microsoft Edge. Each tab and extension runs on its own. LookyLook's own window uses it too
+firefox.exe | browser | y | Firefox. Each group of tabs runs on its own
+brave.exe,opera.exe,opera_gx_splash.exe,vivaldi.exe,arc.exe,zen.exe,comet.exe | browser | y | A web browser
+googleupdate.exe,updater.exe@google,googlecrashhandler.exe,googlecrashhandler64.exe | update | h | Keeps Google programs up to date
+microsoftedgeupdate.exe | update | h | Keeps Microsoft Edge up to date
+#
+# ---- talking ----
+discord.exe,discordptb.exe,discordcanary.exe | chat | y | Discord, voice and text chat
+discordsystemhelper.exe | chat | h | Part of Discord
+slack.exe | chat | y | Slack, chat for work
+ms-teams.exe,teams.exe | chat | y | Microsoft Teams, chat and meetings
+zoom.exe,cpthost.exe | chat | y | Zoom, video meetings
+whatsapp.exe,whatsapp.root.exe | chat | y | WhatsApp
+telegram.exe | chat | y | Telegram
+signal.exe | chat | y | Signal
+skype.exe | chat | y | Skype
+viber.exe | chat | y | Viber
+outlook.exe,olk.exe | work | y | Outlook, mail and calendar
+hxoutlook.exe,hxtsr.exe | work | h | Syncs mail and calendar for Windows
+teamspeak3.exe,ts3client_win64.exe,teamspeak.exe,mumble.exe | chat | y | Voice chat for games
+#
+# ---- music, video, making things ----
+spotify.exe | media | y | Spotify
+applemusic.exe,itunes.exe,ituneshelper.exe,amplibraryagent.exe | media | y | Apple Music or iTunes
+vlc.exe,mpc-hc64.exe,mpv.exe,potplayermini64.exe | media | y | A video player
+microsoft.media.player.exe,video.ui.exe,microsoft.photos.exe,photos.exe | media | y | Windows' photo and video apps
+obs64.exe,obs32.exe,streamlabs obs.exe,streamlabs desktop.exe | media | y | Records or streams your screen
+photoshop.exe,lightroom.exe,lightroomclassic.exe,adobe premiere pro.exe,afterfx.exe,illustrator.exe,acrobat.exe,acrocef.exe | work | y | An Adobe program
+creative cloud.exe,ccxprocess.exe,cclibrary.exe,adobeipcbroker.exe,adobeupdateservice.exe,agsservice.exe,agmservice.exe,adobenotificationclient.exe,coresync.exe,armsvc.exe,adobecollabsync.exe,creative cloud ui helper.exe | update | h | Background part of Adobe's programs
+davinci resolve.exe,resolve.exe | work | y | DaVinci Resolve, video editing
+blender.exe | work | y | Blender, 3D
+capture one.exe,captureone.exe | work | y | Capture One, photo editing
+wallpaper32.exe,wallpaper64.exe,wallpaperservice32.exe | media | s | Wallpaper Engine. Animated wallpapers use the graphics card, also behind windows
+rainmeter.exe | tool | s | Widgets on the desktop
+#
+# ---- work, files, tools ----
+winword.exe,excel.exe,powerpnt.exe,onenote.exe,msaccess.exe | work | y | A Microsoft Office program
+officeclicktorun.exe,appvshnotify.exe,sdxhelper.exe | update | h | Keeps Microsoft Office up to date
+onedrive.exe,onedrive.sync.service.exe,filecoauth.exe | cloud | s | OneDrive, keeps your files in step with the cloud
+dropbox.exe,dropboxupdate.exe | cloud | s | Dropbox, keeps your files in step with the cloud
+googledrivefs.exe | cloud | s | Google Drive, keeps your files in step with the cloud
+icloudservices.exe,iclouddrive.exe,icloudphotos.exe,icloudhome.exe,secd.exe@apple,apsdaemon.exe | cloud | s | iCloud, keeps photos and files in step
+nextcloud.exe,megasync.exe,pcloud.exe,synologydrive.exe,cloud-drive-ui.exe | cloud | s | Keeps your files in step with the cloud
+backblaze.exe,bzserv.exe,bztransmit.exe,bztransmit64.exe | cloud | h | Backs up your PC online
+notion.exe,obsidian.exe,evernote.exe,todoist.exe,linear.exe | work | y | Notes and tasks
+figma.exe,figma_agent.exe | work | y | Figma, design
+claude.exe | ai | y | Claude
+chatgpt.exe,cursor.exe,ollama.exe,ollama app.exe,lm studio.exe | ai | y | An AI program. Models that run on this PC use the graphics card heavily
+code.exe,devenv.exe,rider64.exe,idea64.exe,pycharm64.exe,webstorm64.exe,sublime_text.exe,notepad++.exe | dev | y | A code or text editor
+docker desktop.exe,com.docker.backend.exe,com.docker.build.exe | dev | s | Docker, runs containers
+node.exe,python.exe,pythonw.exe,java.exe,javaw.exe | dev | h | Runs a program written in another language. Its folder tells you which
+git.exe,bash.exe,ssh.exe | dev | h | A developer tool
+1password.exe,bitwarden.exe,keepassxc.exe,dashlane.exe,protonpass.exe | security | y | A password manager
+powertoys.exe,powertoys.powerlauncher.exe,powertoys.fancyzones.exe,powertoys.peek.ui.exe | tool | s | PowerToys, extra tools for Windows
+everything.exe | tool | s | Finds files by name
+7zfm.exe,7zg.exe,winrar.exe | tool | y | Opens and makes zip files
+sharex.exe,snippingtool.exe,lightshot.exe,greenshot.exe | tool | s | Takes screenshots
+autohotkey64.exe,autohotkey.exe,autohotkeyu64.exe | tool | y | Runs keyboard and mouse scripts
+qbittorrent.exe,utorrent.exe,bittorrent.exe,deluge.exe,transmission-qt.exe | cloud | y | Downloads and shares torrents
+plex media server.exe,plex tuner service.exe,jellyfin.exe | media | s | Streams your films to other screens
+unifi.exe,winbox64.exe | tool | s | Manages network equipment
+systeminformer.exe,processhacker.exe,procexp64.exe,procmon64.exe,appcontrol.exe | tool | s | Another program that watches this PC
+#
+# ---- protection, VPN, remote ----
+mbam.exe,mbamservice.exe,mbamtray.exe | security | h | Malwarebytes, virus protection
+avastsvc.exe,avastui.exe,avgsvc.exe,avgui.exe,avp.exe,bdservicehost.exe,bdagent.exe,ekrn.exe,egui.exe,nortonsecurity.exe,nlltoolssvc.exe,mcshield.exe,sophoshealth.exe | security | h | Virus protection. Two at once slow a PC down
+nordvpn.exe,nordvpn-service.exe,expressvpn.exe,expressvpnd.exe,protonvpn.exe,protonvpnservice.exe,mullvad vpn.exe,mullvad-daemon.exe,surfshark.exe,openvpn.exe,wireguard.exe | vpn | y | A VPN. All traffic goes through it, so ping rises while it's on
+tailscaled.exe,tailscale-ipn.exe,zerotier-one_x64.exe | vpn | h | A private network between your own devices
+warp-svc.exe,cloudflare warp.exe | vpn | h | Cloudflare WARP. Your traffic goes through Cloudflare
+teamviewer.exe,teamviewer_service.exe,anydesk.exe,rustdesk.exe,parsecd.exe,pservice.exe,sunshine.exe,remoting_host.exe | remote | y | Lets someone, or you, use this PC from elsewhere. Close it if you don't need that
+mstsc.exe | remote | y | Remote Desktop, controls another PC
+#
+lookylook.exe | tool | y | This program. It records so the past can be explained

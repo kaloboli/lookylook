@@ -1,0 +1,604 @@
+//go:build windows
+
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/xml"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unicode/utf16"
+	"unsafe"
+)
+
+//go:embed assets/tray.png
+var trayPNG []byte
+
+type app struct {
+	h     *Hub
+	s     *Server
+	r     *Recorder
+	auto  sync.Mutex
+	state int // 0 unknown, 1 on, 2 off
+	quit  sync.Once
+}
+
+func say(text string) {
+	pMessageBox.Call(0, up(u16(text)), up(u16("LookyLook")), 0x40)
+}
+
+// wake asks a copy that is already running to show its window.
+func wake() bool {
+	c := http.Client{Timeout: 700 * time.Millisecond, Transport: &http.Transport{Proxy: nil}}
+	for _, p := range []int{47811, 47812, 47813} {
+		r, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/ping", p))
+		if err != nil {
+			continue
+		}
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 16))
+		r.Body.Close()
+		if string(b) != "lookylook" {
+			continue
+		}
+		q, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/open", p), nil)
+		q.Header.Set("X-LookyLook", "1")
+		if r, err := c.Do(q); err == nil {
+			r.Body.Close()
+			return true
+		}
+	}
+	return false
+}
+
+// running says which version of LookyLook is already recording, or "" if none is.
+func running() string {
+	c := http.Client{Timeout: 700 * time.Millisecond, Transport: &http.Transport{Proxy: nil}}
+	get := func(p int, path string) (string, int) {
+		r, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d%s", p, path))
+		if err != nil {
+			return "", 0
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 32))
+		return string(b), r.StatusCode
+	}
+	for _, p := range []int{47811, 47812, 47813} {
+		b, _ := get(p, "/ping")
+		if b == oldPing {
+			return "0" // any version under the old name makes way for this one
+		}
+		if b == "lookylook" {
+			if v, code := get(p, "/version"); code == 200 && len(v) < 12 {
+				return renumbered(v)
+			}
+			return "0"
+		}
+	}
+	return ""
+}
+
+var pFindWindow = user32.NewProc("FindWindowW")
+
+// trayWindow finds the hidden window of a copy that is recording, under either name.
+func trayWindow() uintptr {
+	h, _, _ := pFindWindow.Call(up(u16("LookyLookTray")), 0)
+	if h == 0 {
+		h, _, _ = pFindWindow.Call(up(u16(oldTray)), 0)
+	}
+	return h
+}
+
+// takeOver asks an older copy to save and quit, the same way its own menu does.
+func takeOver() bool {
+	h := trayWindow()
+	if h == 0 {
+		return running() == ""
+	}
+	log.Print("asking the older version to close")
+	pPostMsg.Call(h, 0x111, 3, 0)
+	for i := 0; i < 60; i++ {
+		time.Sleep(250 * time.Millisecond)
+		if trayWindow() == 0 && running() == "" {
+			time.Sleep(1500 * time.Millisecond) // let it finish writing
+			return true
+		}
+	}
+	return false
+}
+
+// elevate starts this program again with administrator rights and says whether it could.
+func elevate() bool {
+	self, _ := os.Executable()
+	var args []string
+	for _, a := range os.Args[1:] {
+		args = append(args, syscall.EscapeArg(a))
+	}
+	args = append(args, "-elevated")
+	r, _, _ := pShellExecute.Call(0, up(u16("runas")), up(u16(self)), up(u16(strings.Join(args, " "))), 0, 1)
+	return r > 32
+}
+
+func main() {
+	demo := flag.Bool("demo", false, "show scripted demo data instead of this PC")
+	dir := flag.String("dir", "", "where to keep recordings")
+	background := flag.Bool("background", false, "started by Windows")
+	elevated := flag.Bool("elevated", false, "")
+	noui := flag.Bool("noui", false, "")
+	portable := flag.Bool("portable", false, "run from where it is, without installing")
+	remove := flag.Bool("uninstall", false, "take LookyLook off this PC")
+	guard := flag.String("guard", "", "")
+	updated := flag.Bool("updated", false, "")
+	quietly := flag.Bool("quiet", false, "with -uninstall: ask nothing and keep the recordings")
+	page := flag.String("window", "", "")
+	flag.Parse()
+
+	if *page != "" {
+		if err := runWindow(*page, filepath.Join(dataDir(), "window")); err != nil {
+			if f, e := os.OpenFile(filepath.Join(dataDir(), "window.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644); e == nil {
+				fmt.Fprintln(f, time.Now().Format(time.DateTime), err)
+				f.Close()
+			}
+			browse(*page)
+		}
+		return
+	}
+
+	if *remove {
+		if !*elevated && !isAdmin() {
+			if !elevate() {
+				os.Exit(1)
+			}
+			return
+		}
+		if err := uninstall(*quietly); err != nil {
+			if !*quietly {
+				say(err.Error())
+			}
+			os.Exit(1)
+		}
+		return
+	}
+	if *guard != "" {
+		if f, err := os.OpenFile(filepath.Join(dataDir(), "lookylook.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+			log.SetOutput(f)
+		}
+		if why := guardUpdate(*guard); why != "" {
+			log.Printf("update to %s failed: %s", *guard, why)
+		} else {
+			log.Printf("update to %s worked", *guard)
+		}
+		return
+	}
+	old := ""
+	if !*demo {
+		if old = running(); old != "" && !newer(version, old) {
+			if !*noui {
+				wake()
+			}
+			return
+		}
+	}
+	if !*demo && !*elevated && !isAdmin() {
+		if elevate() {
+			return
+		}
+		// Declined. Carry on with what Windows allows without it.
+	}
+	if old != "" && !takeOver() {
+		if *updated {
+			os.Exit(1) // the guard deals with it
+		}
+		say("An older version is still recording.\n\nRight-click its icon next to the clock, choose Stop recording and quit, then open this file again.")
+		return
+	}
+	if !*demo && *dir == "" && isAdmin() { // without those rights the old program can't be cleared away either
+		moveData(filepath.Dir(dataDir()))
+	}
+	if *dir != "" {
+		*portable = true // a folder of its own means a copy for trying things
+	} else {
+		*dir = dataDir()
+		if *demo {
+			*dir = filepath.Join(os.TempDir(), "LookyLook demo")
+			os.RemoveAll(*dir)
+		}
+	}
+	if !*demo {
+		pCreateMutex.Call(0, 0, up(u16(oldLock))) // so the old program doesn't start beside this one
+		m, _, e := pCreateMutex.Call(0, 0, up(u16(`Local\LookyLookRecorder`)))
+		if m != 0 && e == syscall.Errno(183) {
+			wake()
+			return
+		}
+	}
+	if err := os.MkdirAll(*dir, 0o755); err != nil {
+		say("Can't create the recording folder.\n\n" + err.Error())
+		return
+	}
+	lp := filepath.Join(*dir, "lookylook.log")
+	if st, err := os.Stat(lp); err == nil && st.Size() > 1<<20 {
+		os.Rename(lp, lp+".old")
+	}
+	if f, err := os.OpenFile(lp, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		log.SetOutput(f)
+		debug.SetCrashOutput(f, debug.CrashOptions{})
+	}
+	log.Printf("LookyLook %s starting, admin %v, args %v", version, isAdmin(), os.Args[1:])
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(300 << 20)
+
+	h, err := NewHub(*dir, *demo)
+	if err != nil {
+		say("Can't open the recording folder.\n\n" + err.Error())
+		return
+	}
+	s, ln, err := NewServer(h)
+	if err != nil {
+		say("Can't start the local page.\n\n" + err.Error())
+		return
+	}
+	a := &app{h: h, s: s}
+	h.ctl = a
+	stop := make(chan struct{})
+	if *demo {
+		go NewSim(h).Run(1.5, stop)
+	} else {
+		a.r = NewRecorder(h)
+		a.r.Start()
+		if !*portable {
+			s.up.dir, s.up.apply, s.up.failed = cleanUpdateDir, a.switchTo, func() string { return updateFailed(*dir) }
+			if why := s.up.failed(); why != "" {
+				s.up.set(func(u *updateState) { u.Err = why })
+			}
+			go a.settle()
+		}
+	}
+	go http.Serve(ln, s)
+	if !*noui && (!*background || h.set.OpenUI) {
+		if *background {
+			time.AfterFunc(8*time.Second, a.OpenUI) // let the desktop settle first
+		} else {
+			time.AfterFunc(300*time.Millisecond, a.OpenUI)
+		}
+	}
+	a.tray()
+	close(stop)
+	a.close()
+}
+
+func (a *app) close() {
+	a.quit.Do(func() {
+		if a.r != nil {
+			a.r.Stop()
+		}
+		a.h.Close()
+		ms, _ := filepath.Glob(filepath.Join(a.h.store.dir, "trying-*"))
+		for _, m := range ms {
+			os.Remove(m)
+		}
+		log.Print("closed")
+	})
+}
+
+func (a *app) Apply(s Settings) {
+	if a.r != nil {
+		a.r.Apply(s)
+	}
+}
+
+func (a *app) Icon(i *AppInfo) []byte {
+	if i.Path == "" || a.r == nil {
+		return nil
+	}
+	return fileIcon(i.Path)
+}
+
+// ---- opening the page, without passing administrator rights to the browser ----
+
+func appPath(exe string) string {
+	for _, r := range []syscall.Handle{syscall.HKEY_LOCAL_MACHINE, syscall.HKEY_CURRENT_USER} {
+		if p := strings.Trim(regGet(r, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+exe, ""), `"`); p != "" && fileExists(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+func (a *app) OpenUI() {
+	link := a.s.Link()
+	if showWindow(link) {
+		return
+	}
+	if edge := appPath("msedge.exe"); edge != "" {
+		a.s.carryLooks(func(link string) error { return runAsDesktopUser(edge, "--window-size=420,220 --app="+link) })
+	}
+	exe, err := os.Executable()
+	args := "-window " + link
+	if err != nil {
+		exe, args = filepath.Join(windowsDir(), "explorer.exe"), `"`+link+`"`
+	}
+	if err := runAsDesktopUser(exe, args); err != nil {
+		log.Printf("open: %v", err)
+		if !isAdmin() {
+			exec.Command(exe, strings.Fields(args)...).Start()
+			return
+		}
+		if err := runAsDesktopUser(filepath.Join(windowsDir(), "explorer.exe"), `"`+link+`"`); err != nil {
+			say("Open this address in your browser within two minutes:\n\n" + a.s.Link())
+		}
+	}
+}
+
+func runAsDesktopUser(exe, args string) error {
+	hw, _, _ := pShellWindow.Call()
+	if hw == 0 {
+		return errors.New("the desktop is not ready")
+	}
+	var pid uint32
+	pWindowPid.Call(hw, uintptr(unsafe.Pointer(&pid)))
+	p, _, e := pOpenProcess.Call(0x400, 0, uintptr(pid))
+	if p == 0 {
+		return e
+	}
+	defer closeHandle(p)
+	var t, d uintptr
+	if r, _, e := pOpenToken.Call(p, 2, uintptr(unsafe.Pointer(&t))); r == 0 {
+		return e
+	}
+	defer closeHandle(t)
+	if r, _, e := pDupToken.Call(t, 0x18B, 0, 2, 1, uintptr(unsafe.Pointer(&d))); r == 0 {
+		return e
+	}
+	defer closeHandle(d)
+	si := make([]byte, 104)
+	le.PutUint32(si, 104)
+	pi := make([]byte, 24)
+	r, _, e := pCreateWithToken.Call(d, 0, up(u16(exe)), up(u16(`"`+exe+`" `+args)), 0, 0, 0, uintptr(unsafe.Pointer(&si[0])), uintptr(unsafe.Pointer(&pi[0])))
+	if r == 0 {
+		return e
+	}
+	closeHandle(uintptr(le.Uint64(pi)))
+	closeHandle(uintptr(le.Uint64(pi[8:])))
+	return nil
+}
+
+// ---- starting with Windows ----
+
+const taskName = "LookyLook"
+
+func quiet(name string, args ...string) *exec.Cmd {
+	c := exec.Command(name, args...)
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	return c
+}
+
+func installDir() string {
+	p := os.Getenv("ProgramW6432")
+	if p == "" {
+		p = os.Getenv("ProgramFiles")
+	}
+	return filepath.Join(p, "LookyLook")
+}
+
+func (a *app) Autostart() (bool, string) {
+	a.auto.Lock()
+	defer a.auto.Unlock()
+	if a.r == nil {
+		return false, "Not in the demo"
+	}
+	if a.state == 0 {
+		a.state = 2
+		if quiet(filepath.Join(sysdir, "schtasks.exe"), "/Query", "/TN", taskName).Run() == nil {
+			a.state = 1
+		}
+	}
+	if !isAdmin() {
+		return a.state == 1, "Needs administrator rights"
+	}
+	return a.state == 1, ""
+}
+
+func esc(s string) string {
+	var b bytes.Buffer
+	xml.EscapeText(&b, []byte(s))
+	return b.String()
+}
+
+// SetAutostart asks Windows to start the installed copy at sign-in.
+func (a *app) SetAutostart(on bool) error {
+	if a.r == nil {
+		return errors.New("this is the demo, so there is nothing to start")
+	}
+	if !isAdmin() {
+		return errors.New("LookyLook needs administrator rights for this. Close it, open it again and choose Yes")
+	}
+	a.auto.Lock()
+	defer a.auto.Unlock()
+	st := filepath.Join(sysdir, "schtasks.exe")
+	if !on {
+		if out, err := quiet(st, "/Delete", "/TN", taskName, "/F").CombinedOutput(); err != nil {
+			return fmt.Errorf("Windows refused: %s", strings.TrimSpace(string(out)))
+		}
+		a.state = 2
+		return nil
+	}
+	exe, err := a.install()
+	if err != nil {
+		return err
+	}
+	user := os.Getenv("USERDOMAIN") + `\` + os.Getenv("USERNAME")
+	x := `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Records what this PC is doing so lag can be explained later.</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>` + esc(user) + `</UserId></LogonTrigger></Triggers>
+  <Principals><Principal id="Author"><UserId>` + esc(user) + `</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <Enabled>true</Enabled>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>4</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>` + esc(exe) + `</Command><Arguments>-background</Arguments></Exec></Actions>
+</Task>`
+	u := utf16.Encode([]rune(x))
+	b := []byte{0xff, 0xfe}
+	for _, c := range u {
+		b = append(b, byte(c), byte(c>>8))
+	}
+	tf := filepath.Join(installDir(), "task.xml")
+	if err := os.WriteFile(tf, b, 0o644); err != nil {
+		return err
+	}
+	defer os.Remove(tf)
+	if out, err := quiet(st, "/Create", "/TN", taskName, "/XML", tf, "/F").CombinedOutput(); err != nil {
+		return fmt.Errorf("Windows refused: %s", strings.TrimSpace(string(out)))
+	}
+	a.state = 1
+	return nil
+}
+
+// ---- the icon next to the clock ----
+
+var (
+	pRegClass   = user32.NewProc("RegisterClassExW")
+	pCreateWin  = user32.NewProc("CreateWindowExW")
+	pDefWin     = user32.NewProc("DefWindowProcW")
+	pGetMsg     = user32.NewProc("GetMessageW")
+	pDispatch   = user32.NewProc("DispatchMessageW")
+	pPostQuit   = user32.NewProc("PostQuitMessage")
+	pRegMsg     = user32.NewProc("RegisterWindowMessageW")
+	pMkIcon     = user32.NewProc("CreateIconFromResourceEx")
+	pMkMenu     = user32.NewProc("CreatePopupMenu")
+	pAppendMenu = user32.NewProc("AppendMenuW")
+	pTrack      = user32.NewProc("TrackPopupMenu")
+	pKillMenu   = user32.NewProc("DestroyMenu")
+	pCursorPos  = user32.NewProc("GetCursorPos")
+	pSetFg      = user32.NewProc("SetForegroundWindow")
+	pPostMsg    = user32.NewProc("PostMessageW")
+	pNotify     = shell32.NewProc("Shell_NotifyIconW")
+)
+
+func (a *app) tray() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	inst, _, _ := pModuleHandle.Call(0)
+	icon, _, _ := pMkIcon.Call(uintptr(unsafe.Pointer(&trayPNG[0])), uintptr(len(trayPNG)), 1, 0x30000, 32, 32, 0)
+	again, _, _ := pRegMsg.Call(up(u16("TaskbarCreated")))
+	nid := alloc(976)
+	show := func(hwnd uintptr) {
+		clear(nid)
+		le.PutUint32(nid, 976)
+		le.PutUint64(nid[8:], uint64(hwnd))
+		le.PutUint32(nid[16:], 1)
+		le.PutUint32(nid[20:], 7)
+		le.PutUint32(nid[24:], 0x8001)
+		le.PutUint64(nid[32:], uint64(icon))
+		tip := "LookyLook is recording"
+		if a.h.demo {
+			tip = "LookyLook demo"
+		}
+		for i, c := range utf16.Encode([]rune(tip)) {
+			le.PutUint16(nid[40+i*2:], c)
+		}
+		pNotify.Call(0, addr(nid))
+	}
+	cb := syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
+		switch {
+		case msg == 0x8001:
+			switch lp & 0xffff {
+			case 0x202, 0x203:
+				go a.OpenUI()
+			case 0x205:
+				a.menu(hwnd)
+			}
+			return 0
+		case msg == 0x111: // menu choice
+			switch wp & 0xffff {
+			case 1:
+				go a.OpenUI()
+			case 2:
+				go func() {
+					on, _ := a.Autostart()
+					if err := a.SetAutostart(!on); err != nil {
+						say(upFirst(err.Error()))
+					}
+				}()
+			case 3:
+				pNotify.Call(2, addr(nid))
+				pPostQuit.Call(0)
+			}
+			return 0
+		case msg == 0x16 && wp != 0: // Windows is signing out or shutting down
+			a.close()
+			return 0
+		case msg == again && again != 0:
+			show(hwnd)
+			return 0
+		}
+		r, _, _ := pDefWin.Call(hwnd, msg, wp, lp)
+		return r
+	})
+	name := u16("LookyLookTray")
+	wc := alloc(80)
+	clear(wc)
+	le.PutUint32(wc, 80)
+	le.PutUint64(wc[8:], uint64(cb))
+	le.PutUint64(wc[24:], uint64(inst))
+	le.PutUint64(wc[64:], uint64(up(name)))
+	pRegClass.Call(addr(wc))
+	hwnd, _, e := pCreateWin.Call(0, up(name), up(name), 0, 0, 0, 0, 0, 0, 0, inst, 0)
+	if hwnd == 0 {
+		log.Printf("tray: %v", e)
+		select {}
+	}
+	show(hwnd)
+	m := make([]byte, 48)
+	for {
+		r, _, _ := pGetMsg.Call(uintptr(unsafe.Pointer(&m[0])), 0, 0, 0)
+		if int32(r) <= 0 {
+			break
+		}
+		pDispatch.Call(uintptr(unsafe.Pointer(&m[0])))
+	}
+	runtime.KeepAlive(name)
+	runtime.KeepAlive(wc)
+	runtime.KeepAlive(nid)
+}
+
+func (a *app) menu(hwnd uintptr) {
+	mn, _, _ := pMkMenu.Call()
+	pAppendMenu.Call(mn, 0, 1, up(u16("Open LookyLook")))
+	if a.r != nil {
+		fl := uintptr(0)
+		if a.state == 1 {
+			fl = 8
+		}
+		pAppendMenu.Call(mn, fl, 2, up(u16("Start with Windows")))
+	}
+	pAppendMenu.Call(mn, 0x800, 0, 0)
+	pAppendMenu.Call(mn, 0, 3, up(u16("Stop recording and quit")))
+	var pt [2]int32
+	pCursorPos.Call(uintptr(unsafe.Pointer(&pt[0])))
+	pSetFg.Call(hwnd)
+	pTrack.Call(mn, 0, uintptr(pt[0]), uintptr(pt[1]), 0, hwnd, 0)
+	pPostMsg.Call(hwnd, 0, 0, 0)
+	pKillMenu.Call(mn)
+}
