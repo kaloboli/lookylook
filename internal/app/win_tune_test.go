@@ -2,7 +2,12 @@
 
 package app
 
-import "testing"
+import (
+	"testing"
+
+	"lookylook/internal/home"
+	"lookylook/internal/win"
+)
 
 // The power plan must come back exactly as it was.
 func TestPlanThereAndBack(t *testing.T) {
@@ -30,7 +35,7 @@ func TestPlanThereAndBack(t *testing.T) {
 
 // Whatever a PC lacks, reading its settings must not fail over it.
 func TestFactsAnywhere(t *testing.T) {
-	f, err := (&winTune{hw: readHardware, link: (&winNet{}).Link}).Facts()
+	f, err := (&winTune{hw: readHardware, link: (&home.WinNet{}).Link}).Facts()
 	if err != nil || f == nil {
 		t.Fatal(err)
 	}
@@ -40,4 +45,66 @@ func TestFactsAnywhere(t *testing.T) {
 		t.Error("found an SSD that isn't there")
 	}
 	nicSettings(adapterClass + `\0000`)
+}
+
+// Every switch must do what it says, and undo must leave no trace.
+func TestSwitches(t *testing.T) {
+	w := tuneIO(func() (*Hardware, error) { return nil, nil })
+	for id, s := range tuneSpots {
+		s.drop()
+		for _, before := range []string{"", s.want, "1"} {
+			if id == "windowed" && before != "" {
+				before = "VRROptimizeEnable=1;" + windowedKey + "=0;"
+			}
+			if before != "" {
+				if err := s.write(before); err != nil {
+					t.Fatal(id, err)
+				}
+			}
+			p, err := w.Switch(id)
+			if err != nil || p.Had != (before != "") {
+				t.Fatalf("%s: %+v %v", id, p, err)
+			}
+			if id == "windowed" {
+				if getPref(s.read(), windowedKey) != "1" || before != "" && getPref(s.read(), "VRROptimizeEnable") != "1" {
+					t.Errorf("windowed: %q", s.read())
+				}
+			} else if s.read() != s.want {
+				t.Errorf("%s: %q, want %q", id, s.read(), s.want)
+			}
+			if err := w.Restore(id, p); err != nil {
+				t.Fatal(id, err)
+			}
+			if s.read() != before || s.has() != (before != "") {
+				t.Errorf("%s: undo left %q, it was %q", id, s.read(), before)
+			}
+			s.drop()
+		}
+	}
+	if _, err := w.Switch("guard"); err == nil {
+		t.Error("switched off a protection")
+	}
+	g, ok := planGUID(planBalanced)
+	if !ok || g[0] != 0x22 || g[3] != 0x38 || g[8] != 0x96 || g[15] != 0x2e {
+		t.Errorf("%x", g)
+	}
+}
+
+func TestFacts(t *testing.T) {
+	f, err := tuneIO(func() (*Hardware, error) {
+		return &Hardware{Board: Board{Maker: "X"}, RAM: RAM{Type: "DDR5", Sticks: []Stick{{32, 6000, 4800, "", ""}, {32, 5600, 4800, "", ""}}}}, nil
+	}).Facts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%+v", *f)
+	if f.RAMNow != 4800 || f.RAMRated != 5600 || len(f.Disks) == 0 || f.Boot == 0 {
+		t.Errorf("%+v", *f)
+	}
+	if len(f.Screens) == 0 || f.Screens[0].W == 0 || f.Screens[0].Max < f.Screens[0].Hz {
+		t.Errorf("screens: %+v", f.Screens)
+	}
+	if win.StandIn("nvml.dll") != "" && (f.Bar != 256 || f.Lanes != 8 || f.LanesMax != 16 || f.VRAM == 0) {
+		t.Errorf("card: %+v", *f)
+	}
 }

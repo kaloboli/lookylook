@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/home"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
@@ -266,7 +267,9 @@ func TestRouterSteps(t *testing.T) {
 	x.f.Doze = 1
 	n := tuner(t, x, l)
 	n.pc = func() string { return "GEORGE" }
-	n.router = func() RouterInfo { return RouterInfo{Maker: "TP-Link", Model: "Archer AX12", IP: "192.168.0.1"} }
+	n.router = func() home.RouterInfo {
+		return home.RouterInfo{Maker: "TP-Link", Model: "Archer AX12", IP: "192.168.0.1"}
+	}
 	v := n.View(l[len(l)-1].T + 60_000)
 	if got := ids(v.Items); got != "queue eee" {
 		t.Fatal(got)
@@ -281,7 +284,7 @@ func TestRouterSteps(t *testing.T) {
 		t.Errorf("%+v", q)
 	}
 	// an unknown one still gets help, and the person can say which it is
-	n.router = func() RouterInfo { return RouterInfo{Maker: "Nobody", IP: "10.0.0.1"} }
+	n.router = func() home.RouterInfo { return home.RouterInfo{Maker: "Nobody", IP: "10.0.0.1"} }
 	if s := strings.Join(n.View(t0).Items[0].Steps, "\n"); !strings.Contains(s, "Open 10.0.0.1") || !strings.Contains(s, "SQM") || strings.Contains(s, "{") {
 		t.Error(s)
 	}
@@ -290,7 +293,7 @@ func TestRouterSteps(t *testing.T) {
 		t.Error(s)
 	}
 	for _, g := range append(routers, anyRouter) {
-		for _, s := range g.steps(RouterInfo{IP: "1.2.3.4"}, g.queue, "90 Mbps", "9 Mbps", "") {
+		for _, s := range g.steps(home.RouterInfo{IP: "1.2.3.4"}, g.queue, "90 Mbps", "9 Mbps", "") {
 			if strings.ContainsAny(s, "{}") || strings.Contains(s, "()") {
 				t.Errorf("%s: %q", g.brand, s)
 			}
@@ -316,7 +319,9 @@ func TestWifiAdvice(t *testing.T) {
 	x.f.Wifi, x.f.Band = true, "5"
 	x.f.Nic = []NicSet{{"BgScanGlobalBlocking", "Global BG Scan blocking", "Never", "0"}, {"RoamAggressiveness", "Roaming Aggressiveness", "3. Medium", "2"}}
 	n := tuner(t, x, l)
-	n.router = func() RouterInfo { return RouterInfo{Maker: "TP-Link", Model: "Archer AX12", IP: "192.168.0.1"} }
+	n.router = func() home.RouterInfo {
+		return home.RouterInfo{Maker: "TP-Link", Model: "Archer AX12", IP: "192.168.0.1"}
+	}
 	now := l[len(l)-1].T + 60_000
 	if x.on {
 		t.Error("listened without being asked")

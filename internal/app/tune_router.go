@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"lookylook/internal/home"
 	"lookylook/internal/model"
 )
 
@@ -56,25 +57,6 @@ func guideFor(maker, model string) *routerGuide {
 	return anyRouter
 }
 
-// RouterInfo is what LookyLook knows about the router, or was told.
-type RouterInfo struct {
-	Maker string `json:"maker"`
-	Model string `json:"model"`
-	IP    string `json:"ip,omitempty"`
-	Told  bool   `json:"told,omitempty"`  // the user said so
-	Known bool   `json:"known,omitempty"` // its menus are known
-}
-
-func (r RouterInfo) name() string {
-	if r.Model == "" && r.Maker != "" {
-		return "your " + r.Maker + " router"
-	}
-	if s := strings.TrimSpace(r.Maker + " " + strings.TrimSpace(strings.TrimPrefix(r.Model, r.Maker))); s != "" {
-		return s
-	}
-	return "your router"
-}
-
 func mbit(bytesPerSec float64) string {
 	v := bytesPerSec * 8 / 1e6
 	switch {
@@ -87,7 +69,7 @@ func mbit(bytesPerSec float64) string {
 }
 
 // steps opens the router's page first, then follows its maker's menus.
-func (g *routerGuide) steps(r RouterInfo, l []string, down, up, pc string) []string {
+func (g *routerGuide) steps(r home.RouterInfo, l []string, down, up, pc string) []string {
 	at := g.at
 	if r.IP != "" {
 		at = strings.TrimPrefix(at+" or "+r.IP, " or ")

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"lookylook/internal/home"
 	"lookylook/internal/model"
 )
 
@@ -249,7 +250,7 @@ func (f *TuneFacts) nic(match ...string) *NicSet {
 	return nil
 }
 
-func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r RouterInfo, g *routerGuide, add addItem, ok sayFine) {
+func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r home.RouterInfo, g *routerGuide, add addItem, ok sayFine) {
 	if f.Link <= 0 {
 		return
 	}
@@ -518,7 +519,7 @@ func (t *Tuner) parts() []Part {
 	for i, s := range f.Screens {
 		put(&win, i < 2 && s.Hz > 0, "%s at %d Hz", model.FirstOf(s.Name, "screen"), s.Hz)
 	}
-	router := []string{t.routerInfo().name()}
+	router := []string{t.routerInfo().Name()}
 	air := ""
 	if f.Wifi {
 		switch {

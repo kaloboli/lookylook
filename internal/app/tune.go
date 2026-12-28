@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/home"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
@@ -193,7 +194,7 @@ type Trial struct {
 }
 
 type tuneState struct {
-	Router RouterInfo       `json:"router"`
+	Router home.RouterInfo  `json:"router"`
 	Trials []*Trial         `json:"trials"`
 	Hide   map[string]int64 `json:"hide"`
 	Air    bool             `json:"air,omitempty"`
@@ -203,7 +204,7 @@ type tuneState struct {
 type Tuner struct {
 	h      *hub.Hub
 	io     TuneIO
-	router func() RouterInfo // from the home network
+	router func() home.RouterInfo // from the home network
 	pc     func() string
 
 	mu    sync.Mutex
@@ -223,7 +224,7 @@ type cachedRes struct {
 }
 
 func NewTuner(h *hub.Hub, io TuneIO) *Tuner {
-	t := &Tuner{h: h, io: io, res: map[string]cachedRes{}, router: func() RouterInfo { return RouterInfo{} }, pc: func() string { return "" }}
+	t := &Tuner{h: h, io: io, res: map[string]cachedRes{}, router: func() home.RouterInfo { return home.RouterInfo{} }, pc: func() string { return "" }}
 	h.Store().LoadJSON("tune.json", &t.st)
 	for _, tr := range t.st.Trials {
 		if tr.By == "blackbox" { // the name until 1.5.3
@@ -464,7 +465,7 @@ func barCards(name string) bool {
 	return false
 }
 
-func (t *Tuner) routerInfo() RouterInfo {
+func (t *Tuner) routerInfo() home.RouterInfo {
 	r := t.router()
 	if t.st.Router.Told {
 		r.Maker, r.Model, r.Told = t.st.Router.Maker, t.st.Router.Model, true
@@ -476,18 +477,18 @@ func (t *Tuner) routerInfo() RouterInfo {
 // ---- measuring ----
 
 type TuneView struct {
-	Why     string      `json:"why,omitempty"` // it can't be read
-	Items   []Item      `json:"items"`
-	Fine    []Fine      `json:"fine"`
-	Trials  []*Trial    `json:"trials"`
-	Router  RouterInfo  `json:"router"`
-	Parts   []Part      `json:"parts"`
-	Back    string      `json:"back,omitempty"` // progress of the look back
-	Hours   float64     `json:"hours"`          // recorded this week
-	Game    string      `json:"game,omitempty"`
-	Metrics [][3]string `json:"metrics"` // key, name, area
-	Oldest  int64       `json:"oldest"`
-	BusyAt  float64     `json:"busyAt"` // from how many bytes a second the line counts as busy
+	Why     string          `json:"why,omitempty"` // it can't be read
+	Items   []Item          `json:"items"`
+	Fine    []Fine          `json:"fine"`
+	Trials  []*Trial        `json:"trials"`
+	Router  home.RouterInfo `json:"router"`
+	Parts   []Part          `json:"parts"`
+	Back    string          `json:"back,omitempty"` // progress of the look back
+	Hours   float64         `json:"hours"`          // recorded this week
+	Game    string          `json:"game,omitempty"`
+	Metrics [][3]string     `json:"metrics"` // key, name, area
+	Oldest  int64           `json:"oldest"`
+	BusyAt  float64         `json:"busyAt"` // from how many bytes a second the line counts as busy
 }
 
 func (t *Tuner) View(now int64) *TuneView {
@@ -758,7 +759,7 @@ func (t *Tuner) Do(what, id, text string, n int64, now int64) error {
 		delete(t.st.Hide, id)
 	case "router":
 		p := strings.SplitN(text, "|", 2)
-		t.st.Router = RouterInfo{Maker: model.Short(strings.TrimSpace(p[0]), 40)}
+		t.st.Router = home.RouterInfo{Maker: model.Short(strings.TrimSpace(p[0]), 40)}
 		if len(p) == 2 {
 			t.st.Router.Model = model.Short(strings.TrimSpace(p[1]), 60)
 		}

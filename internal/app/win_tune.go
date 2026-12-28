@@ -15,6 +15,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/home"
 	"lookylook/internal/model"
 	"lookylook/internal/win"
 )
@@ -51,14 +52,14 @@ var (
 
 type winTune struct {
 	hw   func() (*Hardware, error)
-	link func() (*NetLink, error)
+	link func() (*home.NetLink, error)
 	air  atomic.Bool
 }
 
 func (w *winTune) Listen(on bool) { w.air.Store(on) }
 
 func tuneIO(hw func() (*Hardware, error)) TuneIO {
-	return &winTune{hw: hw, link: (&winNet{}).Link}
+	return &winTune{hw: hw, link: (&home.WinNet{}).Link}
 }
 
 // A regSpot is where Windows keeps one setting.
@@ -436,7 +437,7 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 	f.Disks = readDrives()
 	if l, err := w.link(); err == nil && l != nil {
 		f.Wifi, f.Link, f.MyIP = l.Wifi, l.Speed, l.Me.String()
-		f.Adapter, f.Doze, f.LinkMax, f.Nic = adapterOf(l.index)
+		f.Adapter, f.Doze, f.LinkMax, f.Nic = adapterOf(l.Index)
 		if l.Wifi {
 			f.Band = wifiBand(l.Speed)
 			if w.air.Load() {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/home"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
 )
@@ -45,7 +46,7 @@ func demoTuner(h *hub.Hub) *Tuner {
 		CPU: "Demo Ryzen 5 7600", WattNow: 220, WattStd: 220, WattMax: 242, OffsetOK: true, Aspm: 1, WifiSave: -1, SSDs: []SSDFact{{"Demo NVMe SSD 2TB", 4, 4, 4, 4}}}}
 	t := NewTuner(h, io)
 	if !t.st.Router.Told {
-		t.st.Router = RouterInfo{Maker: "TP-Link", Model: "Demo AX1500", Told: true}
+		t.st.Router = home.RouterInfo{Maker: "TP-Link", Model: "Demo AX1500", Told: true}
 	}
 	if len(t.st.Trials) == 0 {
 		at := now - demo.Tuned.Milliseconds()

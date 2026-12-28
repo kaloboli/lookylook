@@ -1,4 +1,4 @@
-package app
+package home
 
 import (
 	"bufio"
@@ -34,11 +34,11 @@ type NetLink struct {
 	MAC    string // this PC's own
 	Router netip.Addr
 	RMAC   string // the router's, which is also how a network is recognised
-	index  uint32
+	Index  uint32
 }
 
-// NetIO is what the operating system does for us.
-type NetIO interface {
+// IO is what the operating system does for us.
+type IO interface {
 	Link() (*NetLink, error)              // nil when there's no home-type connection
 	Known() map[netip.Addr]string         // who Windows has heard from lately
 	Arp(l *NetLink, ip netip.Addr) string // asks afresh who has this address, "" when nobody answers
@@ -107,9 +107,9 @@ type devLive struct {
 	warned bool
 }
 
-type HomeNet struct {
+type Net struct {
 	h    *hub.Hub
-	io   NetIO
+	io   IO
 	now  func() int64
 	nap  func(time.Duration)
 	wg   sync.WaitGroup
@@ -144,8 +144,8 @@ const (
 	phoneGrace = 10 * 60_000
 )
 
-func NewHomeNet(h *hub.Hub, io NetIO) *HomeNet {
-	n := &HomeNet{h: h, io: io, now: func() int64 { return time.Now().UnixMilli() }, nap: time.Sleep, live: map[string]*devLive{}, slot: make(chan struct{}, 6)}
+func New(h *hub.Hub, io IO) *Net {
+	n := &Net{h: h, io: io, now: func() int64 { return time.Now().UnixMilli() }, nap: time.Sleep, live: map[string]*devLive{}, slot: make(chan struct{}, 6)}
 	h.Store().LoadJSON("net.json", &n.homes)
 	n.homes = slices.DeleteFunc(n.homes, func(o *NetHome) bool { return o == nil || len(o.RMACs) == 0 })
 	for _, o := range n.homes {
@@ -161,7 +161,7 @@ func NewHomeNet(h *hub.Hub, io NetIO) *HomeNet {
 	return n
 }
 
-func (n *HomeNet) Run(stop <-chan struct{}) {
+func (n *Net) Run(stop <-chan struct{}) {
 	if n.io == nil {
 		return
 	}
@@ -180,7 +180,7 @@ func (n *HomeNet) Run(stop <-chan struct{}) {
 
 // step does whatever is due. Nothing leaves the PC unless looking is switched
 // on for the network it's on right now.
-func (n *HomeNet) step() {
+func (n *Net) step() {
 	now := n.now()
 	if now-n.linkAt >= 15_000 || now < n.linkAt {
 		n.readLink(now)
@@ -251,7 +251,7 @@ func (n *HomeNet) step() {
 	}
 }
 
-func (n *HomeNet) liveOf(id string) *devLive {
+func (n *Net) liveOf(id string) *devLive {
 	l := n.live[id]
 	if l == nil {
 		l = &devLive{}
@@ -260,20 +260,20 @@ func (n *HomeNet) liveOf(id string) *devLive {
 	return l
 }
 
-func (n *HomeNet) Save() {
+func (n *Net) Save() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.save()
 }
 
-func (n *HomeNet) save() {
+func (n *Net) save() {
 	n.dirty, n.saved = false, n.now()
 	n.h.Store().SaveJSON("net.json", n.homes)
 }
 
 // readLink notices which network this PC is on. A network is recognised by
 // its router's hardware address, so a café with the same numbers isn't home.
-func (n *HomeNet) readLink(now int64) {
+func (n *Net) readLink(now int64) {
 	l, err := n.io.Link()
 	why := ""
 	if err != nil {
@@ -298,7 +298,7 @@ func (n *HomeNet) readLink(now int64) {
 			break
 		}
 	}
-	if n.home == nil && was != nil && was.On && old != nil && old.RMAC != l.RMAC && old.index == l.index && old.Me == l.Me && old.Router == l.Router && now-before < 60_000 {
+	if n.home == nil && was != nil && was.On && old != nil && old.RMAC != l.RMAC && old.Index == l.Index && old.Me == l.Me && old.Router == l.Router && now-before < 60_000 {
 		// Same connection, same addresses, and a different box answering as the router.
 		for id, d := range was.Devs {
 			if d.MAC == old.RMAC {
@@ -335,7 +335,7 @@ func (n *HomeNet) readLink(now int64) {
 // check asks one device. A ping it answers is proof enough. If it stays
 // silent, its hardware address is asked for afresh, which even a device that
 // ignores pings has to answer to stay on the network.
-func (n *HomeNet) check(id string, pings int) {
+func (n *Net) check(id string, pings int) {
 	n.mu.Lock()
 	h, l := n.home, n.link
 	if h == nil || l == nil || h.Devs[id] == nil {
@@ -413,7 +413,7 @@ func (n *HomeNet) check(id string, pings int) {
 }
 
 // cutOff reports whether this PC can't even reach its router at the moment.
-func (n *HomeNet) cutOff() bool {
+func (n *Net) cutOff() bool {
 	lost, ok, ever := 0, 0, false
 	n.h.Recent(func(r *store.Recent) {
 		r.Base(func(t *model.Tick) {
@@ -431,7 +431,7 @@ func (n *HomeNet) cutOff() bool {
 	return ever && lost > ok
 }
 
-func (n *HomeNet) here(d *NetDev, now int64, got []float32, pinged bool) {
+func (n *Net) here(d *NetDev, now int64, got []float32, pinged bool) {
 	l := n.liveOf(d.ID)
 	l.miss, l.warned = 0, false
 	d.Seen = now
@@ -453,7 +453,7 @@ func (n *HomeNet) here(d *NetDev, now int64, got []float32, pinged bool) {
 	n.record(d, l, now, got)
 }
 
-func (n *HomeNet) silent(d *NetDev, now int64, got []float32) {
+func (n *Net) silent(d *NetDev, now int64, got []float32) {
 	l := n.liveOf(d.ID)
 	l.miss++
 	l.deaf = 0
@@ -471,7 +471,7 @@ func (n *HomeNet) silent(d *NetDev, now int64, got []float32) {
 	}
 }
 
-func (n *HomeNet) note(d *NetDev, t int64) {
+func (n *Net) note(d *NetDev, t int64) {
 	n.dirty = true
 	if d.personal() {
 		return // no log of when people come and go
@@ -482,7 +482,7 @@ func (n *HomeNet) note(d *NetDev, t int64) {
 	}
 }
 
-func (n *HomeNet) record(d *NetDev, l *devLive, now int64, got []float32) {
+func (n *Net) record(d *NetDev, l *devLive, now int64, got []float32) {
 	for _, v := range got {
 		l.rec = append(l.rec, probe{now, v})
 	}
@@ -518,7 +518,7 @@ func (n *HomeNet) record(d *NetDev, l *devLive, now int64, got []float32) {
 }
 
 // saw is called for every address that answered: an old acquaintance or someone new.
-func (n *HomeNet) saw(now int64, ip netip.Addr, mac string) *NetDev {
+func (n *Net) saw(now int64, ip netip.Addr, mac string) *NetDev {
 	h := n.home
 	if d := h.byMAC(mac); d != nil {
 		if d.MAC != mac {
@@ -586,7 +586,7 @@ func spread(l *NetLink) []netip.Addr {
 	return slices.DeleteFunc(out, func(a netip.Addr) bool { return a == l.Me || a == l.Router })
 }
 
-func (n *HomeNet) look(fast bool) {
+func (n *Net) look(fast bool) {
 	n.mu.Lock()
 	h, l := n.home, n.link
 	if n.busy || h == nil || l == nil || !h.On {
@@ -752,7 +752,7 @@ func (c *Clue) over(old Clue) Clue {
 
 // sameAs recognises a phone that came back with a new private address, by a
 // name that is its own. "iPhone" fits half the street and proves nothing.
-func (n *HomeNet) sameAs(d *NetDev) bool {
+func (n *Net) sameAs(d *NetDev) bool {
 	name := d.heard()
 	if !private(d.MAC) || !ownName(name) {
 		return false
@@ -778,7 +778,7 @@ func (n *HomeNet) sameAs(d *NetDev) bool {
 
 // carryOver brings names along when the router was replaced: the same devices
 // behind a different router are still the same home.
-func (n *HomeNet) carryOver() {
+func (n *Net) carryOver() {
 	for i, o := range n.homes {
 		if o == n.home {
 			continue
@@ -825,9 +825,9 @@ func (h *NetHome) prune(now int64) {
 
 // ---------- things worth a warning ----------
 
-func (n *HomeNet) flag(f model.Flag) string { return n.h.Flags().Home(f) }
+func (n *Net) flag(f model.Flag) string { return n.h.Flags().Home(f) }
 
-func (n *HomeNet) newcomer(d *NetDev) {
+func (n *Net) newcomer(d *NetDev) {
 	sev, k := 2, d.kind(n.link)
 	if d.personal() {
 		sev = 1
@@ -856,7 +856,7 @@ func cap1(s string) string {
 // Ports that let someone in rather than letting a game or a call through.
 var doorPorts = map[int]string{22: "remote logins", 23: "remote logins without encryption", 445: "file sharing", 139: "file sharing", 3389: "Remote Desktop", 5900: "remote control of the screen", 5985: "remote management", 21: "file transfer"}
 
-func (n *HomeNet) readGate() {
+func (n *Net) readGate() {
 	n.mu.Lock()
 	h, l := n.home, n.link
 	n.mu.Unlock()
@@ -927,7 +927,7 @@ func quoted(s string) string {
 	return ", described as “" + s + "”"
 }
 
-func (n *HomeNet) whoIs(ip string) string {
+func (n *Net) whoIs(ip string) string {
 	if n.link != nil && ip == n.link.Me.String() {
 		return "This PC"
 	}
@@ -940,7 +940,7 @@ func (n *HomeNet) whoIs(ip string) string {
 }
 
 // tell lets an open page know that something changed. The caller holds the lock.
-func (n *HomeNet) tell() {
+func (n *Net) tell() {
 	s := n.sum()
 	k := fmt.Sprint(s)
 	if k != n.told {
@@ -949,7 +949,7 @@ func (n *HomeNet) tell() {
 	}
 }
 
-func (n *HomeNet) tell2() {
+func (n *Net) tell2() {
 	n.mu.Lock()
 	s := n.sum()
 	n.told = fmt.Sprint(s)
@@ -966,7 +966,7 @@ type NetSum struct {
 	Gone  []string `json:"gone,omitempty"`
 }
 
-func (n *HomeNet) sum() NetSum {
+func (n *Net) sum() NetSum {
 	s := NetSum{Can: n.link != nil}
 	if n.home == nil || !n.home.On {
 		return s
@@ -996,7 +996,7 @@ func (n *HomeNet) sum() NetSum {
 	return s
 }
 
-func (n *HomeNet) Sum() NetSum { n.mu.Lock(); defer n.mu.Unlock(); return n.sum() }
+func (n *Net) Sum() NetSum { n.mu.Lock(); defer n.mu.Unlock(); return n.sum() }
 
 func (d *NetDev) newish(h *NetHome) bool { return !d.Known && h.Learned > 0 }
 

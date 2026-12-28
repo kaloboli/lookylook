@@ -1,4 +1,4 @@
-package app
+package home
 
 import (
 	"fmt"
@@ -283,7 +283,7 @@ var restarts = map[string]string{
 
 // routerLoss is the share of pings to the router that were lost in the last
 // minutes. When the way to the router is bad, no device behind it can look good.
-func (n *HomeNet) routerLoss() float64 {
+func (n *Net) routerLoss() float64 {
 	lost, all := 0, 0
 	n.h.Recent(func(r *store.Recent) {
 		r.Base(func(t *model.Tick) {
@@ -460,7 +460,7 @@ type WayPart struct {
 	Bad bool `json:"bad"`
 }
 
-func (n *HomeNet) way() (w Way) {
+func (n *Net) way() (w Way) {
 	var r, i detect.Tally
 	n.h.Recent(func(q *store.Recent) {
 		q.Base(func(t *model.Tick) {
@@ -492,7 +492,7 @@ type LinkView struct {
 	Narrow bool   `json:"narrow,omitempty"`
 }
 
-func (n *HomeNet) dev(d *NetDev, now int64, rl float64, full bool) DevView {
+func (n *Net) dev(d *NetDev, now int64, rl float64, full bool) DevView {
 	l := n.live[d.ID]
 	h := d.recent(now, l)
 	v := DevView{ID: d.ID, Name: d.title(n.link), Mine: d.Name != "", Kind: d.kind(n.link), Chosen: d.Kind != "", IP: d.IP, More: d.More, MAC: pretty(d.MAC), Private: private(d.MAC), Personal: d.personal(),
@@ -565,7 +565,7 @@ var kindRank = map[string]int{"wifi": 0, "nas": 1, "pc": 2, "laptop": 3, "phone"
 
 // View is everything the page shows. Asking for it with watch set also makes
 // the checks come every few seconds for as long as the page stays open.
-func (n *HomeNet) View(watch bool) *NetView {
+func (n *Net) View(watch bool) *NetView {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	now := n.now()
@@ -624,7 +624,7 @@ func (n *HomeNet) View(watch bool) *NetView {
 
 // RouterInfo names the router from what it says about itself, or else from the
 // maker of its network chip.
-func (n *HomeNet) RouterInfo() (r RouterInfo) {
+func (n *Net) RouterInfo() (r RouterInfo) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.link == nil {

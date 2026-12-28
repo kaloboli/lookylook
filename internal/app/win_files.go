@@ -18,6 +18,7 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/flags"
+	"lookylook/internal/model"
 	"lookylook/internal/win"
 )
 
@@ -75,7 +76,6 @@ var (
 	pExtractIcons = win.User32.NewProc("PrivateExtractIconsW")
 	pDestroyIcon  = win.User32.NewProc("DestroyIcon")
 	pIconInfo     = win.User32.NewProc("GetIconInfo")
-	pGetDC        = win.User32.NewProc("GetDC")
 	pReleaseDC    = win.User32.NewProc("ReleaseDC")
 	pGetObject    = win.Gdi32.NewProc("GetObjectW")
 	pGetDIBits    = win.Gdi32.NewProc("GetDIBits")
@@ -108,7 +108,7 @@ func fileIcon(path string) []byte {
 	if w <= 0 || h <= 0 || w > 256 || h > 256 {
 		return nil
 	}
-	dc, _, _ := pGetDC.Call(0)
+	dc, _, _ := win.ProcGetDC.Call(0)
 	defer pReleaseDC.Call(0, dc)
 	grab := func(bmp uintptr) []byte {
 		hdr := make([]byte, 48)
@@ -445,7 +445,7 @@ func scanAutostart(sign func(string) (int, string)) []flags.Auto {
 			return nil
 		}
 		rel := strings.TrimPrefix(p, root)
-		if strings.EqualFold(rel, `\LookyLook`) || strings.EqualFold(rel, `\`+oldName) {
+		if strings.EqualFold(rel, `\LookyLook`) || strings.EqualFold(rel, `\`+model.OldName) {
 			return nil
 		}
 		for i, e := range t.Exec {

@@ -249,5 +249,5 @@ func within(file, dir string) bool {
 // isData says whether a folder really holds LookyLook's recordings.
 func isData(d string) bool {
 	b := filepath.Base(d)
-	return (b == appName || b == oldName) && (win.FileExists(filepath.Join(d, "settings.json")) || win.FileExists(filepath.Join(d, "lookylook.log")) || win.FileExists(filepath.Join(d, oldPing+".log")))
+	return (b == appName || b == model.OldName) && (win.FileExists(filepath.Join(d, "settings.json")) || win.FileExists(filepath.Join(d, "lookylook.log")) || win.FileExists(filepath.Join(d, oldPing+".log")))
 }

@@ -1,4 +1,4 @@
-package app
+package home
 
 import (
 	"encoding/binary"
@@ -368,4 +368,23 @@ func netbiosName(b []byte) string {
 		}
 	}
 	return ""
+}
+
+// RouterInfo is what LookyLook knows about the router, or was told.
+type RouterInfo struct {
+	Maker string `json:"maker"`
+	Model string `json:"model"`
+	IP    string `json:"ip,omitempty"`
+	Told  bool   `json:"told,omitempty"`  // the user said so
+	Known bool   `json:"known,omitempty"` // its menus are known
+}
+
+func (r RouterInfo) Name() string {
+	if r.Model == "" && r.Maker != "" {
+		return "your " + r.Maker + " router"
+	}
+	if s := strings.TrimSpace(r.Maker + " " + strings.TrimSpace(strings.TrimPrefix(r.Model, r.Maker))); s != "" {
+		return s
+	}
+	return "your router"
 }

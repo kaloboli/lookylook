@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package home
 
 import (
 	"context"
@@ -35,7 +35,7 @@ var (
 	pCloseSk  = ws2.NewProc("closesocket")
 )
 
-type winNet struct {
+type WinNet struct {
 	mu    sync.Mutex
 	index uint32
 	gate  gateFinder
@@ -43,11 +43,11 @@ type winNet struct {
 	said  string
 }
 
-func homeIO() NetIO { return &winNet{} }
+func System() IO { return &WinNet{} }
 
 // Link picks the cable or Wi-Fi connection that leads to a router. A VPN is
 // skipped: what's behind it isn't the home network.
-func (w *winNet) Link() (*NetLink, error) {
+func (w *WinNet) Link() (*NetLink, error) {
 	n := uint32(64 << 10)
 	var b []byte
 	for try := 0; ; try++ {
@@ -87,7 +87,7 @@ func (w *winNet) Link() (*NetLink, error) {
 		}
 		best = m
 		mac := (*[6]byte)(win.Ptr(a + 80))
-		l = &NetLink{Name: win.Wstr(uintptr(win.Rd64(a+72)), 200), Wifi: typ == 71, Me: me, Net: netip.PrefixFrom(me, bits), MAC: hex.EncodeToString(mac[:]), Router: gw, index: win.Rd32(a + 4)}
+		l = &NetLink{Name: win.Wstr(uintptr(win.Rd64(a+72)), 200), Wifi: typ == 71, Me: me, Net: netip.PrefixFrom(me, bits), MAC: hex.EncodeToString(mac[:]), Router: gw, Index: win.Rd32(a + 4)}
 		for _, v := range []uint64{win.Rd64(a + 184), win.Rd64(a + 192)} {
 			if v > 0 && v < 1<<50 && (l.Speed == 0 || int64(v) < l.Speed) {
 				l.Speed = int64(v)
@@ -99,7 +99,7 @@ func (w *winNet) Link() (*NetLink, error) {
 		return nil, nil
 	}
 	w.mu.Lock()
-	w.index = l.index
+	w.index = l.Index
 	w.mu.Unlock()
 	if l.RMAC = w.Known()[l.Router]; l.RMAC == "" {
 		l.RMAC = sendArp(l.Router) // from Windows' own memory if it can, so the entry in use stays put
@@ -108,7 +108,7 @@ func (w *winNet) Link() (*NetLink, error) {
 }
 
 // Known reads the table in which Windows keeps who answered lately.
-func (w *winNet) Known() map[netip.Addr]string {
+func (w *WinNet) Known() map[netip.Addr]string {
 	w.mu.Lock()
 	ix := w.index
 	w.mu.Unlock()
@@ -139,7 +139,7 @@ func macText(m *[6]byte) string {
 
 // Arp makes Windows forget what it knew about an address and ask again, so
 // an answer means the device is there now.
-func (w *winNet) Arp(l *NetLink, ip netip.Addr) string {
+func (w *WinNet) Arp(l *NetLink, ip netip.Addr) string {
 	if pResolve.Find() != nil {
 		return sendArp(ip)
 	}
@@ -147,7 +147,7 @@ func (w *winNet) Arp(l *NetLink, ip netip.Addr) string {
 	decode.Le.PutUint16(row, 2)
 	a := ip.As4()
 	copy(row[4:], a[:])
-	decode.Le.PutUint32(row[28:], l.index)
+	decode.Le.PutUint32(row[28:], l.Index)
 	r, _, _ := pResolve.Call(win.Addr(row), 0)
 	w.mu.Lock()
 	if w.codes == nil {
@@ -177,7 +177,7 @@ func sendArp(ip netip.Addr) string {
 	return macText((*[6]byte)(m[:6]))
 }
 
-func (w *winNet) Ping(ip netip.Addr) float32 {
+func (w *WinNet) Ping(ip netip.Addr) float32 {
 	h, _, _ := win.ProcIcmpOpen.Call()
 	if h == 0 || h == ^uintptr(0) {
 		return -1
@@ -243,13 +243,13 @@ func sayWin(l *NetLink, msgs []msg, wait time.Duration, got func(netip.AddrPort,
 	return nil
 }
 
-func (w *winNet) Clues(c context.Context, l *NetLink, ips []netip.Addr) map[netip.Addr]*Clue {
+func (w *WinNet) Clues(c context.Context, l *NetLink, ips []netip.Addr) map[netip.Addr]*Clue {
 	return askAround(c, w.say, l, ips)
 }
 
-func (w *winNet) Gate(c context.Context, l *NetLink) (*Gate, error) { return w.gate.read(c, w.say, l) }
+func (w *WinNet) Gate(c context.Context, l *NetLink) (*Gate, error) { return w.gate.read(c, w.say, l) }
 
-func (w *winNet) say(l *NetLink, msgs []msg, wait time.Duration, got func(netip.AddrPort, []byte)) error {
+func (w *WinNet) say(l *NetLink, msgs []msg, wait time.Duration, got func(netip.AddrPort, []byte)) error {
 	n := 0
 	err := sayWin(l, msgs, wait, func(a netip.AddrPort, b []byte) { n++; got(a, b) })
 	w.mu.Lock()
@@ -258,7 +258,7 @@ func (w *winNet) say(l *NetLink, msgs []msg, wait time.Duration, got func(netip.
 	return err
 }
 
-func (w *winNet) Diag() string {
+func (w *WinNet) Diag() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return fmt.Sprintf("address checks by result %v, %s", w.codes, w.said)

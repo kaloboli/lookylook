@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/home"
 	"lookylook/internal/hub"
 )
 
@@ -26,7 +27,7 @@ func Main() {
 	hours := flag.Float64("hours", 1.5, "hours of demo history")
 	flag.Bool("demo", true, "")
 	flag.StringVar(&apiBase, "api", apiBase, "stand-in for the Claude API, for tests")
-	flag.BoolVar(&demoFound, "found", true, "start with the home network already known")
+	flag.BoolVar(&home.DemoFound, "found", true, "start with the home network already known")
 	flag.IntVar(&demo.Busy, "busy", 0, "extra quiet programs, to measure memory under a real load")
 	flag.Parse()
 	go memOnSignal()

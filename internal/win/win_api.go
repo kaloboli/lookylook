@@ -59,6 +59,7 @@ var (
 	ProcModuleHandle    = Kernel32.NewProc("GetModuleHandleW")
 	ProcPerfInfo        = psapi.NewProc("GetPerformanceInfo")
 	ProcForeground      = User32.NewProc("GetForegroundWindow")
+	ProcGetDC           = User32.NewProc("GetDC")
 	ProcWindowPid       = User32.NewProc("GetWindowThreadProcessId")
 	ProcIsHung          = User32.NewProc("IsHungAppWindow")
 	ProcShellWindow     = User32.NewProc("GetShellWindow")

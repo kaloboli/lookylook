@@ -1,4 +1,4 @@
-package app
+package home
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 
 // Do carries out what the page asks. All of it changes LookyLook's own notes;
 // nothing here changes a device or the router.
-func (n *HomeNet) Do(what, id, text string, v int) error {
+func (n *Net) Do(what, id, text string, v int) error {
 	if n.io == nil {
 		return errors.New("This works in the Windows app")
 	}
@@ -111,7 +111,7 @@ func (n *HomeNet) Do(what, id, text string, v int) error {
 }
 
 // FlagKnown keeps a device in step with its warning on the Flags page.
-func (n *HomeNet) FlagKnown(id string, on bool) {
+func (n *Net) FlagKnown(id string, on bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	for _, h := range n.homes {
@@ -126,7 +126,7 @@ func (n *HomeNet) FlagKnown(id string, on bool) {
 	}
 }
 
-func (n *HomeNet) known(d *NetDev, on bool) {
+func (n *Net) known(d *NetDev, on bool) {
 	d.Known = on
 	if d.Flag != "" {
 		if f := n.h.Flags().SetKnown(d.Flag, on); f != nil {
@@ -159,7 +159,7 @@ func (d *NetDev) label(l *NetLink) string {
 }
 
 // Report says how the looking itself is going, for when something seems off.
-func (n *HomeNet) Report() string {
+func (n *Net) Report() string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.link == nil {
@@ -201,7 +201,7 @@ func (n *HomeNet) Report() string {
 
 // Text describes the home network for Claude: health and kinds, no names, no
 // addresses, and nothing about where people's phones have been.
-func (n *HomeNet) Text(id string) string {
+func (n *Net) Text(id string) string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.home == nil || !n.home.On || n.link == nil {

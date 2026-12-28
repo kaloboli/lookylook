@@ -1,4 +1,4 @@
-package app
+package home
 
 import (
 	"context"
@@ -41,7 +41,7 @@ func names(p ...string) map[string]string {
 	return m
 }
 
-var demoFound = true
+var DemoFound = true
 
 const demoRouter = "9c05d6112233"
 
@@ -77,7 +77,7 @@ func (n *demoNet) at(ip netip.Addr) *demoDev {
 
 func (n *demoNet) Link() (*NetLink, error) {
 	me := netip.MustParseAddr("192.168.1.5")
-	return &NetLink{Name: "Ethernet", Speed: 2_500_000_000, Me: me, Net: netip.PrefixFrom(me, 24), MAC: "047c16aa0105", Router: netip.MustParseAddr("192.168.1.1"), RMAC: demoRouter, index: 1}, nil
+	return &NetLink{Name: "Ethernet", Speed: 2_500_000_000, Me: me, Net: netip.PrefixFrom(me, 24), MAC: "047c16aa0105", Router: netip.MustParseAddr("192.168.1.1"), RMAC: demoRouter, Index: 1}, nil
 }
 
 func (n *demoNet) Known() map[netip.Addr]string {
@@ -146,10 +146,10 @@ func (n *demoNet) Gate(context.Context, *NetLink) (*Gate, error) {
 		Ports: []Port{{"UDP", 9308, "192.168.1.22", 9308, "PS5 remote play"}, {"TCP", 5001, "192.168.1.10", 5001, "NAS web page"}}}, nil
 }
 
-// demoHome fills in a week of memories.
-func demoHome(h *hub.Hub, on bool) *HomeNet {
+// Demo fills in a week of memories.
+func Demo(h *hub.Hub, on bool) *Net {
 	io := &demoNet{start: time.Now()}
-	n := NewHomeNet(h, io)
+	n := New(h, io)
 	if !on || len(n.homes) > 0 {
 		return n
 	}

@@ -201,7 +201,7 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 				src = append(src, Source{"TP-Link community: QoS on the AX12 over Wi-Fi", "https://community.tp-link.com/en/home/threads/topic/868104"})
 			}
 			gain := Gain{Text: fmt.Sprintf("At best %.0f%% less ping while the line is busy", best), Kind: "yours", Lo: 0, Hi: best}
-			add(Item{ID: "queue", Area: "net", Icon: "router", Title: "Give this PC the right of way in " + r.name(), Now: "First come, first served", To: "This PC goes first", Metric: "busy", Risk: 1, Why: why, Gain: gain,
+			add(Item{ID: "queue", Area: "net", Icon: "router", Title: "Give this PC the right of way in " + r.Name(), Now: "First come, first served", To: "This PC goes first", Metric: "busy", Risk: 1, Why: why, Gain: gain,
 				Danger: "Low, but it lowers the top speed a little, on purpose. On a fast line some routers can't keep up with it on: if a speed test drops a lot, turn it off.", Undo: "Turn it off on the same page.",
 				Steps: append(g.steps(r, g.queue, down, up, pcName), "Come back here and press It's done. LookyLook compares the next downloads with the ones before."), Src: src})
 		} else {

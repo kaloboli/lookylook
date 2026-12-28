@@ -19,7 +19,7 @@ var (
 
 // fontNames lists the typefaces on this PC, asked for once and kept.
 var fontNames = sync.OnceValue(func() []string {
-	dc, _, _ := pGetDC.Call(0)
+	dc, _, _ := win.ProcGetDC.Call(0)
 	if dc == 0 {
 		return nil
 	}

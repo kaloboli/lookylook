@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"lookylook"
+	"lookylook/internal/home"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/store"
@@ -32,7 +33,7 @@ type Server struct {
 	h        *hub.Hub
 	cl       *Claude
 	dv       *Devices
-	home     *HomeNet
+	home     *home.Net
 	tune     *Tuner
 	up       *Updater
 	port     int
@@ -49,9 +50,9 @@ func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
 	s := &Server{h: h, cl: NewClaude(h, keySealer), dv: NewDevices(h), keys: map[string]time.Time{}}
 	if h.Demo() {
 		s.dv.demo()
-		s.home = demoHome(h, demoFound)
+		s.home = home.Demo(h, home.DemoFound)
 	} else {
-		s.home = NewHomeNet(h, homeIO())
+		s.home = home.New(h, home.System())
 	}
 	if h.Demo() {
 		s.tune = demoTuner(h)

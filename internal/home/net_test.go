@@ -1,4 +1,4 @@
-package app
+package home
 
 import (
 	"context"
@@ -110,7 +110,7 @@ const (
 )
 
 type netRig struct {
-	*HomeNet
+	*Net
 	f   *fakeNet
 	h   *hub.Hub
 	t   int64
@@ -124,11 +124,11 @@ func newRig(t *testing.T) *netRig {
 	}
 	t.Cleanup(h.Close)
 	me := netip.MustParseAddr("192.168.1.5")
-	f := &fakeNet{asked: map[string]int{}, l: &NetLink{Name: "Ethernet", Speed: 1e9, Me: me, Net: netip.PrefixFrom(me, 24), MAC: "047c16000005", Router: netip.MustParseAddr("192.168.1.1"), RMAC: rmac, index: 3},
+	f := &fakeNet{asked: map[string]int{}, l: &NetLink{Name: "Ethernet", Speed: 1e9, Me: me, Net: netip.PrefixFrom(me, 24), MAC: "047c16000005", Router: netip.MustParseAddr("192.168.1.1"), RMAC: rmac, Index: 3},
 		devs: map[string]*fakeDev{"192.168.1.1": {rmac, 1, nil},
 			"192.168.1.10": {nmac, .8, &Clue{Names: names("mdns", "DiskStation"), Does: []string{"_adisk._tcp"}}},
 			"192.168.1.50": {pmac, 40, &Clue{Names: names("mdns", "Marias-iPhone")}}}}
-	r := &netRig{HomeNet: NewHomeNet(h, f), f: f, h: h, t: time.Now().UnixMilli(), tst: t}
+	r := &netRig{Net: New(h, f), f: f, h: h, t: time.Now().UnixMilli(), tst: t}
 	r.now = func() int64 { return r.t }
 	r.nap = func(time.Duration) {}
 	return r
@@ -235,7 +235,7 @@ func TestFindsAndForgetsNobody(t *testing.T) {
 	if err := r.Do("name", d.ID, "  Desk\x00 lamp ", 0); err != nil {
 		t.Fatal(err)
 	}
-	n := NewHomeNet(r.h, r.f)
+	n := New(r.h, r.f)
 	n.readLink(r.t)
 	if n.home == nil || !n.home.On || n.home.Devs[d.ID].Name != "Desk lamp" {
 		t.Fatal("names were lost")
@@ -381,7 +381,7 @@ func TestOtherNetworksAreLeftAlone(t *testing.T) {
 	r.f.l = nil
 	r.run(time.Minute)
 	cafe := home
-	cafe.RMAC, cafe.index = "aabbcc000001", 9
+	cafe.RMAC, cafe.Index = "aabbcc000001", 9
 	r.f.l = &cafe
 	before := r.f.arps
 	r.run(20 * time.Minute)
@@ -422,7 +422,7 @@ func TestNewRouterKeepsNames(t *testing.T) {
 	r.Do("name", r.dev("f0f6c1000020").ID, "Kitchen", 0)
 	r.f.l = nil
 	r.run(time.Minute)
-	n := NetLink{Name: "Ethernet", Me: netip.MustParseAddr("192.168.1.5"), Net: netip.MustParsePrefix("192.168.1.5/24"), MAC: "047c16000005", Router: netip.MustParseAddr("192.168.1.1"), RMAC: "c0c9e3999999", index: 3}
+	n := NetLink{Name: "Ethernet", Me: netip.MustParseAddr("192.168.1.5"), Net: netip.MustParsePrefix("192.168.1.5/24"), MAC: "047c16000005", Router: netip.MustParseAddr("192.168.1.1"), RMAC: "c0c9e3999999", Index: 3}
 	r.f.l = &n
 	r.f.set("192.168.1.1", &fakeDev{"c0c9e3999999", 1, nil})
 	r.run(time.Minute)

@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"lookylook/internal/demo"
-	"lookylook/internal/hub"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +13,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 )
 
 func TestHand(t *testing.T) {
