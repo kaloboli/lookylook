@@ -148,12 +148,14 @@ func (r *Recorder) sign(path string) (int, string) {
 	r.signMu.Lock()
 	c, ok := r.signs[k]
 	r.signMu.Unlock()
-	if ok && c.Mod == st.ModTime().Unix() && c.Size == st.Size() {
+	if ok && c.Mod == st.ModTime().Unix() && c.Size == st.Size() && !(c.State == 2 && flags.StoreApp(path)) {
 		return c.State, c.Who
 	}
 	s, who := checkSignature(path)
 	if l := strings.ToLower(path); s == 2 && strings.HasPrefix(l, strings.ToLower(win.WindowsDir())+`\`) && flags.LooseFolder(path) == "" {
 		s = 0 // Windows' own files are signed through catalogs; a miss there is ours, not theirs
+	} else if s == 2 && flags.StoreApp(path) {
+		s = 0 // signed as a package, not file by file
 	}
 	r.signMu.Lock()
 	r.signs[k] = signed{s, who, st.ModTime().Unix(), st.Size()}

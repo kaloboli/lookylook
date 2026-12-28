@@ -95,7 +95,7 @@ func (h *Hub) Listen() (news <-chan []byte, done func()) {
 func (h *Hub) State() map[string]any {
 	groups, total := h.ev.Groups()
 	for _, g := range groups {
-		g.Arch = h.put.covers(g.Key, g.Last)
+		g.Arch, g.Mark = h.put.covers(g.Key, g.Last), h.put.mark(g.Key)
 	}
 	size, oldest := h.store.Size(), h.store.Oldest()
 	h.mu.RLock()

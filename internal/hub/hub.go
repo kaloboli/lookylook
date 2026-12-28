@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,6 +117,7 @@ type Hub struct {
 	appsDirty bool
 	incDirty  bool
 	put       put
+	marks     marks
 	trimmed   time.Time
 	storeErr  string
 }
@@ -143,6 +145,9 @@ func New(dir string, demo bool) (*Hub, error) {
 			delete(h.apps, k)
 			continue
 		}
+		if a.Signed == 2 && flags.StoreApp(a.Path) {
+			a.Signed, a.Signer = 0, "" // earlier versions called these unsigned
+		}
 		know.Describe(a)
 	}
 	st.LoadJSON("incidents.json", &h.incs)
@@ -162,6 +167,13 @@ func New(dir string, demo bool) (*Hub, error) {
 	if h.put.m == nil {
 		h.put.m = map[string]int64{}
 	}
+	if st.LoadJSON("logmarks.json", &h.put.v); h.put.v == nil {
+		h.put.v = map[string]int{}
+	}
+	if st.LoadJSON("findings.json", &h.marks.m); h.marks.m == nil {
+		h.marks.m = map[string]*mark{}
+	}
+	maps.DeleteFunc(h.marks.m, func(_ string, m *mark) bool { return m == nil })
 	h.hist = NewHistory(st, h.App)
 	h.mins = store.NewMinutes(dir)
 	h.det.Name = h.AppName
@@ -417,7 +429,7 @@ func (h *Hub) dropIncident(id string) {
 func (h *Hub) AddEvent(e *model.RawEvent) {
 	g := h.ev.Add(e)
 	h.fl.Event(e)
-	g.Arch = h.put.covers(g.Key, g.Last)
+	g.Arch, g.Mark = h.put.covers(g.Key, g.Last), h.put.mark(g.Key)
 	h.Cast("event", g)
 }
 
