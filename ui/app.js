@@ -215,6 +215,7 @@ const ON = {
   incident: i => { S.inc.set(i.id, i); if (S.page === 'board') drawDay(); if (S.open === i.id && !$('.casebox:hover')) side(); later(); },
   drop: id => { S.inc.delete(id); later(); },
   arch: a => { setArch(a.what, a.ids, a.on); if (!document.hidden) relist(); },
+  mark: m => { setMark(m.what, m.ids, m.mark); if (!document.hidden) relist(); },
   flag: f => { const was = S.flags.get(f.id), known = was && was.t === f.t; S.flags.set(f.id, f); later(); if (f.sev === 3 && !f.known && !known) toast(f.title); },
   event: g => { S.events.set(g.key, g); later(); },
   update: u => { S.up = u; updateBar(); later(); },

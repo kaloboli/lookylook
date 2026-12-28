@@ -24,12 +24,13 @@ import (
 type put struct {
 	mu sync.Mutex
 	m  map[string]int64
+	v  map[string]int // what the person called each kind of entry: 1 a real problem, -1 a false alarm
 }
 
 func (p *put) covers(key string, last int64) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return last <= p.m[key]
+	return last <= p.m[key] || p.v[key] < 0
 }
 
 // Archive puts things away, or back. It returns the ones it found.
@@ -53,6 +54,8 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 		h.mu.Unlock()
 	case "flag":
 		done = h.fl.Archive(ids, on, now)
+	case "finding":
+		done = h.archiveFindings(ids, on, now)
 	case "event":
 		last := map[string]int64{}
 		groups, _ := h.ev.Groups()
@@ -66,6 +69,9 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 					h.put.m[id] = t
 				} else {
 					delete(h.put.m, id)
+					if h.put.v[id] < 0 { // back on the list means it counts again
+						delete(h.put.v, id)
+					}
 				}
 				done = append(done, id)
 			}
@@ -76,6 +82,7 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 			}
 		}
 		h.store.SaveJSON("archived.json", h.put.m)
+		h.store.SaveJSON("logmarks.json", h.put.v)
 		h.put.mu.Unlock()
 	}
 	if len(done) > 0 { // one message, however many there are

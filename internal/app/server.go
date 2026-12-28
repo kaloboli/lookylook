@@ -327,7 +327,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	case "/api/net":
 		s.json(w, r, s.home.View(q.Get("watch") == "1"))
 	case "/api/insights":
-		s.json(w, r, h.Insights())
+		s.json(w, r, h.Findings())
 	case "/api/about":
 		id := q.Get("id")
 		if !model.HexID.MatchString(id) {
@@ -399,6 +399,9 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/api/archive":
 		s.json(w, r, map[string]any{"ids": h.Archive(b.What, b.IDs, b.On, time.Now().UnixMilli())})
+		return
+	case "/api/mark":
+		s.json(w, r, map[string]any{"ids": h.Mark(b.What, b.IDs, b.Vote, time.Now().UnixMilli())})
 		return
 	case "/api/vote":
 		if !h.Vote(b.ID, b.Vote) {

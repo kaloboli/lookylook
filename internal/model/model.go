@@ -187,7 +187,10 @@ type Flag struct {
 	Next   string `json:"next"`
 	Detail string `json:"detail,omitempty"`
 	Known  bool   `json:"known"`
-	Arch   int64  `json:"arch,omitempty"` // when it was archived
+	Arch   int64  `json:"arch,omitempty"`  // when it was archived
+	Mark   int    `json:"mark,omitempty"`  // 1 the person called it a real problem, -1 a false alarm
+	File   string `json:"file,omitempty"`  // the file it is about
+	Print  string `json:"print,omitempty"` // that file as it was when it was called a false alarm
 }
 
 type EventGroup struct {
@@ -206,6 +209,7 @@ type EventGroup struct {
 	Sample string  `json:"sample"`
 	Times  []int64 `json:"times"`
 	Arch   bool    `json:"arch,omitempty"`
+	Mark   int     `json:"mark,omitempty"` // 1 a real problem, -1 a false alarm
 }
 
 // RawEvent is one entry read from the Windows event log.

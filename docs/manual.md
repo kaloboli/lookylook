@@ -72,11 +72,20 @@ The same page has the font (any on this PC, each sized so that nothing gets cut 
 
 ## Archiving
 
-Lag moments, flags and Windows log entries can be archived, so that they stop filling the lists. Nothing is lost: everything archived is under Archived on its own page, can be put back, and still counts when LookyLook works out repeat offenders and tuning.
+Lag moments, flags, Windows log entries and the findings on top of Programs can be archived, so that they stop filling the lists. Nothing is lost: everything archived is under Archived on its own page, can be put back, and still counts when LookyLook works out repeat offenders and tuning.
 
 - Rest the pointer on a row and press the box at its end, press Delete on the row you're on, or right-click it. **Archive all** takes everything in the list. Each time there's an Undo.
 - An archived **lag moment** loses its marker on the timeline. It still shows in the Last 24 h strip and on the Dial. It stays archived: the next one like it is a new moment.
 - An archived **flag or log entry** comes back by itself if it happens again. **I know this** on a flag is the stronger one: it is never raised again.
+- An archived **finding** on Programs comes back when there's something new: another lag moment, a changed file, or, for a reading such as memory or disk use, when it's still so a day later. **Archived** under the findings shows what was put away.
+
+### Real problem or false alarm
+
+Findings, flags and log entries can be marked as either, on the row, when opened, or with a right-click. The marks stay on this PC.
+
+- **Real problem** keeps it on the list and says so on the row. On Programs it also moves to the top.
+- **False alarm** archives it and keeps it quiet. A finding returns if it gets twice as bad, or if the file it is about changes. So does a flag about a file. A log entry stays quiet until you put it back.
+- Pressing the same mark again takes it off.
 
 ## Which part of the internet failed
 
