@@ -166,7 +166,7 @@ Settings lists each source, whether it is working, and why not.
 
 ## Memory
 
-The recorder keeps the last quarter of an hour packed in memory and reads anything older from disk, a second at a time. Looking far back uses more for a moment, and it is given back within about half a minute. The window is Microsoft Edge and has its own memory: closing it frees that, and recording goes on.
+The recorder keeps the last quarter of an hour packed in memory and reads anything older from disk, a second at a time. Looking far back uses more for a moment, and it is given back within about half a minute. The window is Microsoft Edge and has its own memory: closing it frees that, and recording goes on. The number at the top of the Board counts both and says how much of it is the recorder.
 
 ## Privacy
 

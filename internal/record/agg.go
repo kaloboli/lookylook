@@ -3,6 +3,7 @@ package record
 import (
 	"net/netip"
 	"sort"
+	"strings"
 	"sync"
 
 	"lookylook/internal/model"
@@ -104,6 +105,7 @@ type Agg struct {
 	cpuBand [2]float64 // idle and full-load watts for this processor, for the estimate
 	guessed bool
 
+	self    uint32 // this program's own process
 	game    uint32
 	gameSC  frameKey
 	streak  int
@@ -114,6 +116,19 @@ type Agg struct {
 	lastSys *sysSnap
 	lastGpu *gpuSnap
 	idleW   [2]float32 // lowest watts seen lately: processor, graphics card
+}
+
+// movedAside says whether path is the program at self from before an update,
+// which renames the old file while it's still running.
+func movedAside(path, self string) bool {
+	if self == "" || len(path) < len(self) || !strings.EqualFold(path[:len(self)], self) {
+		return false
+	}
+	n, ok := strings.CutSuffix(path[len(self):], ".old")
+	if !ok || len(n) < 2 || n[0] != '.' {
+		return path[len(self):] == ""
+	}
+	return strings.Trim(n[1:], "0123456789") == ""
 }
 
 func NewAgg() *Agg {
@@ -397,6 +412,9 @@ func (a *Agg) Finish(s int64) *model.Tick {
 			if i == lastQ {
 				x.N++
 				x.M += p.mem
+				if p.pid == a.self {
+					t.Own = model.R0(p.mem)
+				}
 			}
 			if !disk {
 				x.R += float32(p.rd)

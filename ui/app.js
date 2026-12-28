@@ -202,7 +202,9 @@ function onTick(t) {
   if (t.t % 60000 === 0) for (const [k, c] of S.conns) if (now - c.at > 60000) S.conns.delete(k);
   if (document.hidden) { if (t.t % 10000 === 0) headline(); return; } // the taskbar still shows it
   $('#clock').textContent = clock(now, false);
-  const me = (t.a || []).find(a => /^lookylook/i.test(app(a.k).exe)); $('#cost').textContent = me ? `LookyLook uses ${pct(me.c || 0)}, ${mb(me.m || 0)}` : ''; $('#clock').title = $('#cost').textContent; $('#cost').title = 'The recorder itself. This window is drawn by Edge and needs memory of its own, which you get back by closing it. Recording carries on.';
+  const me = (t.a || []).filter(a => /^lookylook/i.test(app(a.k).exe)), use = f => me.reduce((n, a) => n + (a[f] || 0), 0), all = use('m'), own = t.om || 0;
+  $('#cost').textContent = me.length ? `LookyLook uses ${pct(use('c'))}, ${mb(all)}` + (own && all - own > 1 ? ` (${mb(own)} to record)` : '') : ''; $('#clock').title = $('#cost').textContent;
+  $('#cost').title = own && all - own > 1 ? `The recorder uses ${mb(own)}. This window uses ${mb(all - own)}, which you get back by closing it. Recording carries on.` : 'The recorder and this window. Closing the window gives its memory back, and recording carries on.';
   if (S.page === 'tuning') tuneLive(t);
   if (S.page !== 'board') return headline();
   if (S.live) { load(); for (const p of on('programs')) programs(p); netList(); }

@@ -5,6 +5,7 @@ package record
 import (
 	"fmt"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -47,6 +48,8 @@ type procTable struct {
 	first  bool
 	rec    *Recorder
 	toSign chan string
+	self   string // where this program is, and its id
+	own    string
 }
 
 type svcName struct{ short, long string }
@@ -54,7 +57,8 @@ type svcName struct{ short, long string }
 type coreTimes struct{ idle, kernel, user, dpc, intr int64 }
 
 func newProcTable(r *Recorder) *procTable {
-	return &procTable{m: map[uint32]*proc{}, svc: map[uint32][]svcName{}, buf: make([]byte, 2<<20), tids: make([]uint32, 1<<16), ncpu: runtime.NumCPU(), first: true, rec: r,
+	self, _ := os.Executable()
+	return &procTable{self: self, own: model.HashID(self), m: map[uint32]*proc{}, svc: map[uint32][]svcName{}, buf: make([]byte, 2<<20), tids: make([]uint32, 1<<16), ncpu: runtime.NumCPU(), first: true, rec: r,
 		toSign: make(chan string, 4096)}
 }
 
@@ -218,6 +222,7 @@ func (t *procTable) Sample(nowMs int64) error {
 	}
 	t.mu.Unlock()
 
+	sort.Slice(born, func(i, j int) bool { return born[i].created < born[j].created }) // the one that started another comes first
 	for _, p := range born {
 		t.identify(p)
 	}
@@ -298,6 +303,16 @@ func (t *procTable) family(born []*proc) {
 	}
 }
 
+// startedBy is the program that started p, while that one is still known.
+func (t *procTable) startedBy(p *proc) string {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if q := t.m[p.ppid]; q != nil && q.created <= p.created {
+		return q.app
+	}
+	return ""
+}
+
 func (t *procTable) identify(p *proc) {
 	path := imagePath(p.pid)
 	t.mu.RLock()
@@ -314,6 +329,15 @@ func (t *procTable) identify(p *proc) {
 		exe = "Unknown"
 	}
 	low := strings.ToLower(exe)
+	if movedAside(path, t.self) { // our window, still open from before an update
+		path = t.self
+	}
+	if low == "msedgewebview2.exe" && t.startedBy(p) == t.own { // these draw our window and nothing else
+		t.mu.Lock()
+		p.path, p.exe, p.app = path, exe, t.own
+		t.mu.Unlock()
+		return
+	}
 	inf := model.AppInfo{Exe: exe, Path: path, First: time.Now().UnixMilli(), Kind: "app"}
 	key := path
 	if key == "" {

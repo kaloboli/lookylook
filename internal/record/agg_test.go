@@ -112,3 +112,18 @@ func TestAggBuildsAGameTick(t *testing.T) {
 		t.Errorf("cpu %v %v", last.CPU, last.Core)
 	}
 }
+
+func TestMovedAside(t *testing.T) {
+	self := `C:\Program Files\LookyLook\LookyLook.exe`
+	for p, want := range map[string]bool{
+		self: true, `c:\program files\lookylook\lookylook.exe`: true, self + ".1798501215123456789.old": true,
+		self + ".old": false, self + ".x1.old": false, self + ".1.old.exe": false, `C:\Downloads\LookyLook.exe`: false, `C:\Downloads\LookyLook.exe.1.old`: false, "": false,
+	} {
+		if movedAside(p, self) != want {
+			t.Errorf("%q: want %v", p, want)
+		}
+	}
+	if movedAside("", "") {
+		t.Error("nothing is not this program")
+	}
+}
