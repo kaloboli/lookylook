@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"lookylook/internal/win"
 )
 
 // LookyLook used to be called Blackbox. A PC that still has it gets its
@@ -57,7 +59,7 @@ func dataIn(base string) string {
 // clearOld takes the program with the old name off this PC, after moving its start with
 // Windows to this one. It removes only what that program put there itself.
 func (a *app) clearOld() {
-	st := filepath.Join(sysdir, "schtasks.exe")
+	st := filepath.Join(win.Sysdir, "schtasks.exe")
 	if quiet(st, "/Query", "/TN", oldName).Run() == nil {
 		if err := a.SetAutostart(true); err != nil {
 			log.Printf("start with Windows: %v", err)
@@ -67,7 +69,7 @@ func (a *app) clearOld() {
 	}
 	d := oldInstallDir()
 	exe := filepath.Join(d, oldName+".exe")
-	if !fileExists(exe) {
+	if !win.FileExists(exe) {
 		return
 	}
 	l, _ := filepath.Glob(exe + ".*.old")
@@ -77,6 +79,6 @@ func (a *app) clearOld() {
 	os.RemoveAll(filepath.Join(d, "update"))
 	os.Remove(d) // only when nothing else is in it
 	os.Remove(filepath.Join(filepath.Dir(startMenu()), oldName+".lnk"))
-	pRegDropTree.Call(uintptr(syscall.HKEY_LOCAL_MACHINE), up(u16(filepath.Dir(uninstallKey)+`\`+oldName)))
+	pRegDropTree.Call(uintptr(syscall.HKEY_LOCAL_MACHINE), win.At(win.UTF16(filepath.Dir(uninstallKey)+`\`+oldName)))
 	log.Printf("removed the program called %s", oldName)
 }

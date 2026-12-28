@@ -21,6 +21,7 @@ import (
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/power"
+	"lookylook/internal/win"
 )
 
 type Recorder struct {
@@ -87,16 +88,16 @@ func (r *Recorder) Apply(s hub.Settings) {
 }
 
 func (r *Recorder) syncClock() {
-	a := qpc()
+	a := win.Qpc()
 	w := time.Now().UnixMicro()
-	b := qpc()
+	b := win.Qpc()
 	r.qpc0.Store((a + b) / 2)
 	r.wall0.Store(w)
 }
 
 // clock turns a performance counter value into unix milliseconds.
 func (r *Recorder) clock(q int64) float64 {
-	return float64(r.wall0.Load())/1000 + float64(q-r.qpc0.Load())/float64(qpf)*1000
+	return float64(r.wall0.Load())/1000 + float64(q-r.qpc0.Load())/float64(win.Qpf)*1000
 }
 
 func (r *Recorder) describe(path string) string {
@@ -149,7 +150,7 @@ func (r *Recorder) sign(path string) (int, string) {
 		return c.State, c.Who
 	}
 	s, who := checkSignature(path)
-	if l := strings.ToLower(path); s == 2 && strings.HasPrefix(l, strings.ToLower(windowsDir())+`\`) && flags.LooseFolder(path) == "" {
+	if l := strings.ToLower(path); s == 2 && strings.HasPrefix(l, strings.ToLower(win.WindowsDir())+`\`) && flags.LooseFolder(path) == "" {
 		s = 0 // Windows' own files are signed through catalogs; a miss there is ours, not theirs
 	}
 	r.signMu.Lock()
@@ -229,12 +230,12 @@ func (r *Recorder) Start() {
 	r.agg.cpuBand[0], r.agg.cpuBand[1] = power.Range(pc.CPU)
 	admin := pc.Admin
 	if admin {
-		enablePrivilege("SeDebugPrivilege")
-		enablePrivilege("SeSystemProfilePrivilege")
-		enablePrivilege("SeSecurityPrivilege")
+		win.EnablePrivilege("SeDebugPrivilege")
+		win.EnablePrivilege("SeSystemProfilePrivilege")
+		win.EnablePrivilege("SeSecurityPrivilege")
 	}
-	p, _, _ := pCurProcess.Call()
-	pSetPrioClass.Call(p, 0x8000)
+	p, _, _ := win.ProcCurProcess.Call()
+	win.ProcSetPrioClass.Call(p, 0x8000)
 
 	r.procs.Services()
 
@@ -451,7 +452,7 @@ func (r *Recorder) gpuLoop() error {
 	c.add(cGpuMem)
 	c.add(cGpuTot)
 	c.collect()
-	nv, name, nerr := openNvml()
+	nv, name, nerr := win.OpenNvml()
 	note := "Temperature, power and speed from the NVIDIA driver"
 	if nerr != nil {
 		note = "No temperature or power: " + nerr.Error()
@@ -465,7 +466,7 @@ func (r *Recorder) gpuLoop() error {
 		}
 		g := c.gpu()
 		if nv != nil {
-			nv.read(g)
+			readNvml(nv, g)
 		}
 		r.agg.Gpu(time.Now().UnixMilli(), g)
 		return nil
@@ -479,10 +480,10 @@ func (r *Recorder) kernelLoop() error {
 	if drv {
 		flags |= flagDpc | flagIntr
 	}
-	s, err := startSession("LookyLook kernel", guid{0xb1acb0c5, 0x4b1d, 0x4d0e, [8]byte{0x9a, 0x11, 1, 2, 3, 4, 5, 6}}, modeRealTime|modeSystem, flags)
+	s, err := startSession("LookyLook kernel", win.NewGuid(0xb1acb0c5, 0x4b1d, 0x4d0e, [8]byte{0x9a, 0x11, 1, 2, 3, 4, 5, 6}), modeRealTime|modeSystem, flags)
 	if err != nil && drv {
 		flags &^= flagDpc | flagIntr
-		s, err = startSession("LookyLook kernel", guid{0xb1acb0c5, 0x4b1d, 0x4d0e, [8]byte{0x9a, 0x11, 1, 2, 3, 4, 5, 6}}, modeRealTime|modeSystem, flags)
+		s, err = startSession("LookyLook kernel", win.NewGuid(0xb1acb0c5, 0x4b1d, 0x4d0e, [8]byte{0x9a, 0x11, 1, 2, 3, 4, 5, 6}), modeRealTime|modeSystem, flags)
 		drv = false
 	}
 	if err != nil {
@@ -525,7 +526,7 @@ func (r *Recorder) kernelLoop() error {
 	defer close(done)
 	go s.flushEvery(400*time.Millisecond, done)
 
-	per := 1000 / float64(qpf)
+	per := 1000 / float64(win.Qpf)
 	err = s.read(func(e *event) {
 		switch *e.prov {
 		case gPerf:
@@ -643,7 +644,7 @@ func (r *Recorder) started(ms int64, e decode.ProcEvent) {
 			s.ParentExe = p.exe
 		}
 		if s.Path == "" { // already gone; the command line usually still says where it was
-			if c := splitCommand(e.Cmd); strings.Contains(c, `\`) && fileExists(c) {
+			if c := splitCommand(e.Cmd); strings.Contains(c, `\`) && win.FileExists(c) {
 				s.Path = c
 			}
 		}
@@ -656,7 +657,7 @@ func (r *Recorder) started(ms int64, e decode.ProcEvent) {
 }
 
 func (r *Recorder) userLoop() error {
-	s, err := startSession("LookyLook frames", guid{0xb1acb0c5, 0x4b1d, 0x4d0e, [8]byte{0x9a, 0x12, 1, 2, 3, 4, 5, 6}}, modeRealTime, 0)
+	s, err := startSession("LookyLook frames", win.NewGuid(0xb1acb0c5, 0x4b1d, 0x4d0e, [8]byte{0x9a, 0x12, 1, 2, 3, 4, 5, 6}), modeRealTime, 0)
 	if err != nil {
 		return err
 	}
@@ -665,7 +666,7 @@ func (r *Recorder) userLoop() error {
 	var bad []string
 	for _, p := range []struct {
 		n  string
-		g  guid
+		g  win.Guid
 		kw uint64
 		id []uint16
 	}{{"DirectX", gDxgi, 2, []uint16{42, 55}}, {"DirectX 9", gD3d9, 2, []uint16{1}}, {"other games", gDxgk, 0x8000000, []uint16{0xb8}}, {"website names", gDns, 0, []uint16{3008}}} {
@@ -699,7 +700,7 @@ func (r *Recorder) userLoop() error {
 			if e.id != 0xb8 || e.pid <= 4 {
 				return
 			}
-			if t, ok := direct[e.pid]; ok && e.ts-t < 10*qpf {
+			if t, ok := direct[e.pid]; ok && e.ts-t < 10*win.Qpf {
 				return
 			}
 			r.agg.Present(r.clock(e.ts), frameKey{e.pid, 0})
@@ -723,8 +724,8 @@ func (r *Recorder) userLoop() error {
 }
 
 func (r *Recorder) pingLoop() error {
-	h1, _, e := pIcmpOpen.Call()
-	h2, _, _ := pIcmpOpen.Call()
+	h1, _, e := win.ProcIcmpOpen.Call()
+	h2, _, _ := win.ProcIcmpOpen.Call()
 	if h1 == ^uintptr(0) || h2 == ^uintptr(0) {
 		return fmt.Errorf("ping unavailable: %v", e)
 	}
@@ -737,9 +738,9 @@ func (r *Recorder) pingLoop() error {
 		}
 	}
 	refresh()
-	h3, _, _ := pIcmpOpen.Call()
-	h4, _, _ := pIcmpOpen.Call()
-	h5, _, _ := pIcmpOpen.Call()
+	h3, _, _ := win.ProcIcmpOpen.Call()
+	h4, _, _ := win.ProcIcmpOpen.Call()
+	h5, _, _ := win.ProcIcmpOpen.Call()
 	n := 0
 	state := ""
 	var began int64
@@ -803,7 +804,7 @@ func (r *Recorder) pingLoop() error {
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
-				v := pingFor(h3, other, wait)
+				v := win.PingFor(h3, other, wait)
 				r.agg.PingMore(now, false, v)
 				if v < 0 {
 					quiet.Store(0)
@@ -814,7 +815,7 @@ func (r *Recorder) pingLoop() error {
 			go func() {
 				defer wg.Done()
 				if b := box.Load(); b != nil && b.IsValid() {
-					r.agg.PingMore(now, true, pingFor(h4, *b, wait))
+					r.agg.PingMore(now, true, win.PingFor(h4, *b, wait))
 				}
 			}()
 			wg.Wait()
@@ -822,8 +823,8 @@ func (r *Recorder) pingLoop() error {
 		var wg sync.WaitGroup
 		var v float32
 		wg.Add(2)
-		go func() { defer wg.Done(); r.agg.Ping(now, true, ping(h1, ni.gateway)) }()
-		go func() { defer wg.Done(); v = ping(h2, to); r.agg.Ping(now, false, v) }()
+		go func() { defer wg.Done(); r.agg.Ping(now, true, win.Ping(h1, ni.gateway)) }()
+		go func() { defer wg.Done(); v = win.Ping(h2, to); r.agg.Ping(now, false, v) }()
 		watching := !lostAt.IsZero() && time.Since(lostAt) < time.Minute
 		if watching { // for a minute after a lost ping, ask both at the same moment
 			wg.Add(1)
@@ -927,14 +928,14 @@ func (r *Recorder) autoLoop() error {
 		r.hub.Source("auto", "Startup programs", 1, fmt.Sprintf("Watching %d entries", len(list)))
 
 		px := ""
-		if regGet(syscall.HKEY_CURRENT_USER, inet, "ProxyEnable") == "1" {
-			px = regGet(syscall.HKEY_CURRENT_USER, inet, "ProxyServer")
+		if win.RegGet(syscall.HKEY_CURRENT_USER, inet, "ProxyEnable") == "1" {
+			px = win.RegGet(syscall.HKEY_CURRENT_USER, inet, "ProxyServer")
 		}
-		if s := regGet(syscall.HKEY_CURRENT_USER, inet, "AutoConfigURL"); s != "" {
+		if s := win.RegGet(syscall.HKEY_CURRENT_USER, inet, "AutoConfigURL"); s != "" {
 			px += " script " + s
 		}
 		r.hub.Flags().NetConfig(now, "proxy", strings.TrimSpace(px))
-		if b, err := os.ReadFile(filepath.Join(sysdir, `drivers\etc\hosts`)); err == nil {
+		if b, err := os.ReadFile(filepath.Join(win.Sysdir, `drivers\etc\hosts`)); err == nil {
 			var lines []string
 			for _, l := range strings.Split(string(b), "\n") {
 				if l, _, _ = strings.Cut(l, "#"); strings.TrimSpace(l) != "" {

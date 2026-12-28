@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lookylook/internal/win"
 )
 
 // TestCarryFromEdge chooses a theme in a real Edge, the way 1.5.5 did, and
@@ -80,7 +82,7 @@ func TestCarryFromEdge(t *testing.T) {
 		t.Fatalf("not everything came over: %v", s.looks())
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if h, _, _ := pFindWindow.Call(0, up(u16("LookyLook"))); h != 0 {
+	if h, _, _ := pFindWindow.Call(0, win.At(win.UTF16("LookyLook"))); h != 0 {
 		t.Error("Edge's window stayed open")
 	}
 	s.carryLooks(func(string) error { t.Error("Edge was opened a second time"); return nil })

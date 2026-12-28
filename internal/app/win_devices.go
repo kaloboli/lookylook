@@ -17,11 +17,12 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 var (
-	setupapi    = dll("setupapi.dll")
-	cfgmgr      = dll("cfgmgr32.dll")
+	setupapi    = win.Dll("setupapi.dll")
+	cfgmgr      = win.Dll("cfgmgr32.dll")
 	pDevList    = setupapi.NewProc("SetupDiGetClassDevsW")
 	pDevEnum    = setupapi.NewProc("SetupDiEnumDeviceInfo")
 	pDevInst    = setupapi.NewProc("SetupDiGetDeviceInstanceIdW")
@@ -29,10 +30,10 @@ var (
 	pDevReg     = setupapi.NewProc("SetupDiGetDeviceRegistryPropertyW")
 	pDevFree    = setupapi.NewProc("SetupDiDestroyDeviceInfoList")
 	pDevStatus  = cfgmgr.NewProc("CM_Get_DevNode_Status")
-	pFirmware   = kernel32.NewProc("GetSystemFirmwareTable")
-	gDevice     = guid{0xa45c254e, 0xdf1c, 0x4efd, [8]byte{0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}
-	gDriver     = guid{0xa8b865dd, 0x2e3d, 0x4094, [8]byte{0xad, 0x97, 0xe5, 0x93, 0xa7, 0x0c, 0x75, 0xd6}}
-	gBusReports = guid{0x540b947e, 0x8b40, 0x45bc, [8]byte{0xa8, 0xa2, 0x6a, 0x0b, 0x89, 0x4c, 0xbd, 0xa2}}
+	pFirmware   = win.Kernel32.NewProc("GetSystemFirmwareTable")
+	gDevice     = win.NewGuid(0xa45c254e, 0xdf1c, 0x4efd, [8]byte{0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0})
+	gDriver     = win.NewGuid(0xa8b865dd, 0x2e3d, 0x4094, [8]byte{0xad, 0x97, 0xe5, 0x93, 0xa7, 0x0c, 0x75, 0xd6})
+	gBusReports = win.NewGuid(0x540b947e, 0x8b40, 0x45bc, [8]byte{0xa8, 0xa2, 0x6a, 0x0b, 0x89, 0x4c, 0xbd, 0xa2})
 )
 
 type devReader struct {
@@ -42,29 +43,29 @@ type devReader struct {
 	buf  []byte
 }
 
-func (r *devReader) prop(g guid, pid uint32) (typ uint32, b []byte) {
-	*(*guid)(unsafe.Pointer(&r.key[0])) = g
+func (r *devReader) prop(g win.Guid, pid uint32) (typ uint32, b []byte) {
+	*(*win.Guid)(unsafe.Pointer(&r.key[0])) = g
 	decode.Le.PutUint32(r.key[16:], pid)
 	var need uint32
-	ok, _, _ := pDevProp.Call(r.set, addr(r.info), addr(r.key), uintptr(unsafe.Pointer(&typ)), addr(r.buf), uintptr(len(r.buf)), uintptr(unsafe.Pointer(&need)), 0)
+	ok, _, _ := pDevProp.Call(r.set, win.Addr(r.info), win.Addr(r.key), uintptr(unsafe.Pointer(&typ)), win.Addr(r.buf), uintptr(len(r.buf)), uintptr(unsafe.Pointer(&need)), 0)
 	if ok == 0 || int(need) > len(r.buf) {
 		return 0, nil
 	}
 	return typ, r.buf[:need]
 }
 
-func (r *devReader) str(g guid, pid uint32) string {
+func (r *devReader) str(g win.Guid, pid uint32) string {
 	t, b := r.prop(g, pid)
 	if t != 0x12 {
 		return ""
 	}
-	return strings.TrimSpace(utf16le(b))
+	return strings.TrimSpace(win.FromUTF16(b))
 }
 
 // reg reads the same facts the older way, for when the newer call has nothing.
 func (r *devReader) reg(what uint32) []byte {
 	var typ, need uint32
-	ok, _, _ := pDevReg.Call(r.set, addr(r.info), uintptr(what), uintptr(unsafe.Pointer(&typ)), addr(r.buf), uintptr(len(r.buf)), uintptr(unsafe.Pointer(&need)))
+	ok, _, _ := pDevReg.Call(r.set, win.Addr(r.info), uintptr(what), uintptr(unsafe.Pointer(&typ)), win.Addr(r.buf), uintptr(len(r.buf)), uintptr(unsafe.Pointer(&need)))
 	if ok == 0 || int(need) > len(r.buf) {
 		return nil
 	}
@@ -75,10 +76,10 @@ func (r *devReader) text(pid, old uint32) string {
 	if s := r.str(gDevice, pid); s != "" {
 		return s
 	}
-	return strings.TrimSpace(utf16le(r.reg(old)))
+	return strings.TrimSpace(win.FromUTF16(r.reg(old)))
 }
 
-func (r *devReader) list(g guid, pid uint32) []string {
+func (r *devReader) list(g win.Guid, pid uint32) []string {
 	t, b := r.prop(g, pid)
 	if t != 0x2012 {
 		if b = r.reg(1); b == nil { // the only list asked for is the hardware IDs
@@ -113,7 +114,7 @@ func readHardware() (*Hardware, error) {
 	hw := &Hardware{}
 	bios := `HARDWARE\DESCRIPTION\System\BIOS`
 	get := func(n string) string {
-		s := strings.TrimSpace(regGet(syscall.HKEY_LOCAL_MACHINE, bios, n))
+		s := strings.TrimSpace(win.RegGet(syscall.HKEY_LOCAL_MACHINE, bios, n))
 		if l := strings.ToLower(s); strings.Contains(l, "to be filled") || l == "default string" || l == "system manufacturer" || l == "system product name" {
 			return ""
 		}
@@ -128,16 +129,16 @@ func readHardware() (*Hardware, error) {
 		return nil, e
 	}
 	defer pDevFree.Call(set)
-	r := &devReader{set: set, info: alloc(32), key: alloc(24), buf: alloc(8192)}
+	r := &devReader{set: set, info: win.Alloc(32), key: win.Alloc(24), buf: win.Alloc(8192)}
 	inst := make([]uint16, 512)
 	for i := 0; i < 4000; i++ {
 		clear(r.info)
 		decode.Le.PutUint32(r.info, 32)
-		if ok, _, _ := pDevEnum.Call(set, uintptr(i), addr(r.info)); ok == 0 {
+		if ok, _, _ := pDevEnum.Call(set, uintptr(i), win.Addr(r.info)); ok == 0 {
 			break
 		}
 		inst[0] = 0
-		pDevInst.Call(set, addr(r.info), uintptr(unsafe.Pointer(&inst[0])), uintptr(len(inst)), 0)
+		pDevInst.Call(set, win.Addr(r.info), uintptr(unsafe.Pointer(&inst[0])), uintptr(len(inst)), 0)
 		d := Device{inst: syscall.UTF16ToString(inst), class: r.text(9, 7), Svc: r.text(6, 4), HW: r.list(gDevice, 3)}
 		var status, code uint32
 		if ret, _, _ := pDevStatus.Call(uintptr(unsafe.Pointer(&status)), uintptr(unsafe.Pointer(&code)), uintptr(decode.Le.Uint32(r.info[20:])), 0); ret == 0 && status&0x400 != 0 {
@@ -160,9 +161,9 @@ func readHardware() (*Hardware, error) {
 		}
 		if key := r.text(11, 9); key != "" && (d.Ver == "" || d.From == "") {
 			k := `SYSTEM\CurrentControlSet\Control\Class\` + key
-			d.Ver = model.FirstNonEmpty(d.Ver, regGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverVersion"))
-			d.From = model.FirstNonEmpty(d.From, regGet(syscall.HKEY_LOCAL_MACHINE, k, "ProviderName"))
-			if t, err := time.Parse("1-2-2006", regGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverDate")); err == nil && d.Date == 0 && t.Year() >= 2010 {
+			d.Ver = model.FirstNonEmpty(d.Ver, win.RegGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverVersion"))
+			d.From = model.FirstNonEmpty(d.From, win.RegGet(syscall.HKEY_LOCAL_MACHINE, k, "ProviderName"))
+			if t, err := time.Parse("1-2-2006", win.RegGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverDate")); err == nil && d.Date == 0 && t.Year() >= 2010 {
 				d.Date = t.UnixMilli()
 			}
 		}
@@ -170,7 +171,7 @@ func readHardware() (*Hardware, error) {
 			d.HW = d.HW[:4]
 		}
 		if d.Svc != "" {
-			d.Sys = strings.ToLower(filepath.Base(strings.ReplaceAll(regGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+d.Svc, "ImagePath"), `\`, "/")))
+			d.Sys = strings.ToLower(filepath.Base(strings.ReplaceAll(win.RegGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+d.Svc, "ImagePath"), `\`, "/")))
 			if d.Sys == "." || !strings.HasSuffix(d.Sys, ".sys") {
 				d.Sys = strings.ToLower(d.Svc) + ".sys"
 			}
@@ -184,18 +185,18 @@ func readHardware() (*Hardware, error) {
 
 func installedVersion(name string) string {
 	for _, wow := range []bool{true, false} {
-		k := openKey(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`, wow)
+		k := win.OpenKey(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`, wow)
 		if k == 0 {
 			continue
 		}
 		v := ""
-		for _, s := range regKeys(k) {
-			sk := openKey(k, s, wow)
+		for _, s := range win.RegKeys(k) {
+			sk := win.OpenKey(k, s, wow)
 			if sk == 0 {
 				continue
 			}
-			if strings.HasPrefix(regStr(sk, "DisplayName"), name) {
-				if x := regStr(sk, "DisplayVersion"); verLess(v, x) {
+			if strings.HasPrefix(win.RegStr(sk, "DisplayName"), name) {
+				if x := win.RegStr(sk, "DisplayVersion"); verLess(v, x) {
 					v = x
 				}
 			}
@@ -233,7 +234,7 @@ const wuScript = `$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.
 
 // windowsOffers asks Windows Update which drivers it would install, without installing any.
 func windowsOffers(ctx context.Context) ([]offered, error) {
-	c := exec.CommandContext(ctx, filepath.Join(sysdir, `WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-Command", wuScript)
+	c := exec.CommandContext(ctx, filepath.Join(win.Sysdir, `WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-Command", wuScript)
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	c.WaitDelay = 5 * time.Second
 	var out, bad bytes.Buffer

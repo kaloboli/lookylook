@@ -28,6 +28,7 @@ import (
 	"lookylook/internal/demo"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 var trayPNG = lookylook.TrayPNG
@@ -42,7 +43,7 @@ type app struct {
 }
 
 func say(text string) {
-	pMessageBox.Call(0, up(u16(text)), up(u16("LookyLook")), 0x40)
+	win.ProcMessageBox.Call(0, win.At(win.UTF16(text)), win.At(win.UTF16("LookyLook")), 0x40)
 }
 
 // wake asks a copy that is already running to show its window.
@@ -95,13 +96,13 @@ func running() string {
 	return ""
 }
 
-var pFindWindow = user32.NewProc("FindWindowW")
+var pFindWindow = win.User32.NewProc("FindWindowW")
 
 // trayWindow finds the hidden window of a copy that is recording, under either name.
 func trayWindow() uintptr {
-	h, _, _ := pFindWindow.Call(up(u16("LookyLookTray")), 0)
+	h, _, _ := pFindWindow.Call(win.At(win.UTF16("LookyLookTray")), 0)
 	if h == 0 {
-		h, _, _ = pFindWindow.Call(up(u16(oldTray)), 0)
+		h, _, _ = pFindWindow.Call(win.At(win.UTF16(oldTray)), 0)
 	}
 	return h
 }
@@ -132,7 +133,7 @@ func elevate() bool {
 		args = append(args, syscall.EscapeArg(a))
 	}
 	args = append(args, "-elevated")
-	r, _, _ := pShellExecute.Call(0, up(u16("runas")), up(u16(self)), up(u16(strings.Join(args, " "))), 0, 1)
+	r, _, _ := win.ProcShellExecute.Call(0, win.At(win.UTF16("runas")), win.At(win.UTF16(self)), win.At(win.UTF16(strings.Join(args, " "))), 0, 1)
 	return r > 32
 }
 
@@ -162,7 +163,7 @@ func Main() {
 	}
 
 	if *remove {
-		if !*elevated && !isAdmin() {
+		if !*elevated && !win.IsAdmin() {
 			if !elevate() {
 				os.Exit(1)
 			}
@@ -196,7 +197,7 @@ func Main() {
 			return
 		}
 	}
-	if !*pretend && !*elevated && !isAdmin() {
+	if !*pretend && !*elevated && !win.IsAdmin() {
 		if elevate() {
 			return
 		}
@@ -209,7 +210,7 @@ func Main() {
 		say("An older version is still recording.\n\nRight-click its icon next to the clock, choose Stop recording and quit, then open this file again.")
 		return
 	}
-	if !*pretend && *dir == "" && isAdmin() { // without those rights the old program can't be cleared away either
+	if !*pretend && *dir == "" && win.IsAdmin() { // without those rights the old program can't be cleared away either
 		moveData(filepath.Dir(dataDir()))
 	}
 	if *dir != "" {
@@ -222,8 +223,8 @@ func Main() {
 		}
 	}
 	if !*pretend {
-		pCreateMutex.Call(0, 0, up(u16(oldLock))) // so the old program doesn't start beside this one
-		m, _, e := pCreateMutex.Call(0, 0, up(u16(`Local\LookyLookRecorder`)))
+		win.ProcCreateMutex.Call(0, 0, win.At(win.UTF16(oldLock))) // so the old program doesn't start beside this one
+		m, _, e := win.ProcCreateMutex.Call(0, 0, win.At(win.UTF16(`Local\LookyLookRecorder`)))
 		if m != 0 && e == syscall.Errno(183) {
 			wake()
 			return
@@ -241,7 +242,7 @@ func Main() {
 		log.SetOutput(f)
 		debug.SetCrashOutput(f, debug.CrashOptions{})
 	}
-	log.Printf("LookyLook %s starting, admin %v, args %v", model.Version, isAdmin(), os.Args[1:])
+	log.Printf("LookyLook %s starting, admin %v, args %v", model.Version, win.IsAdmin(), os.Args[1:])
 	debug.SetGCPercent(50)
 	debug.SetMemoryLimit(300 << 20)
 
@@ -315,7 +316,7 @@ func (a *app) Icon(i *model.AppInfo) []byte {
 
 func appPath(exe string) string {
 	for _, r := range []syscall.Handle{syscall.HKEY_LOCAL_MACHINE, syscall.HKEY_CURRENT_USER} {
-		if p := strings.Trim(regGet(r, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+exe, ""), `"`); p != "" && fileExists(p) {
+		if p := strings.Trim(win.RegGet(r, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+exe, ""), `"`); p != "" && win.FileExists(p) {
 			return p
 		}
 	}
@@ -333,50 +334,50 @@ func (a *app) OpenUI() {
 	exe, err := os.Executable()
 	args := "-window " + link
 	if err != nil {
-		exe, args = filepath.Join(windowsDir(), "explorer.exe"), `"`+link+`"`
+		exe, args = filepath.Join(win.WindowsDir(), "explorer.exe"), `"`+link+`"`
 	}
 	if err := runAsDesktopUser(exe, args); err != nil {
 		log.Printf("open: %v", err)
-		if !isAdmin() {
+		if !win.IsAdmin() {
 			exec.Command(exe, strings.Fields(args)...).Start()
 			return
 		}
-		if err := runAsDesktopUser(filepath.Join(windowsDir(), "explorer.exe"), `"`+link+`"`); err != nil {
+		if err := runAsDesktopUser(filepath.Join(win.WindowsDir(), "explorer.exe"), `"`+link+`"`); err != nil {
 			say("Open this address in your browser within two minutes:\n\n" + a.s.Link())
 		}
 	}
 }
 
 func runAsDesktopUser(exe, args string) error {
-	hw, _, _ := pShellWindow.Call()
+	hw, _, _ := win.ProcShellWindow.Call()
 	if hw == 0 {
 		return errors.New("the desktop is not ready")
 	}
 	var pid uint32
-	pWindowPid.Call(hw, uintptr(unsafe.Pointer(&pid)))
-	p, _, e := pOpenProcess.Call(0x400, 0, uintptr(pid))
+	win.ProcWindowPid.Call(hw, uintptr(unsafe.Pointer(&pid)))
+	p, _, e := win.ProcOpenProcess.Call(0x400, 0, uintptr(pid))
 	if p == 0 {
 		return e
 	}
-	defer closeHandle(p)
+	defer win.CloseHandle(p)
 	var t, d uintptr
-	if r, _, e := pOpenToken.Call(p, 2, uintptr(unsafe.Pointer(&t))); r == 0 {
+	if r, _, e := win.ProcOpenToken.Call(p, 2, uintptr(unsafe.Pointer(&t))); r == 0 {
 		return e
 	}
-	defer closeHandle(t)
-	if r, _, e := pDupToken.Call(t, 0x18B, 0, 2, 1, uintptr(unsafe.Pointer(&d))); r == 0 {
+	defer win.CloseHandle(t)
+	if r, _, e := win.ProcDupToken.Call(t, 0x18B, 0, 2, 1, uintptr(unsafe.Pointer(&d))); r == 0 {
 		return e
 	}
-	defer closeHandle(d)
+	defer win.CloseHandle(d)
 	si := make([]byte, 104)
 	decode.Le.PutUint32(si, 104)
 	pi := make([]byte, 24)
-	r, _, e := pCreateWithToken.Call(d, 0, up(u16(exe)), up(u16(`"`+exe+`" `+args)), 0, 0, 0, uintptr(unsafe.Pointer(&si[0])), uintptr(unsafe.Pointer(&pi[0])))
+	r, _, e := win.ProcCreateWithToken.Call(d, 0, win.At(win.UTF16(exe)), win.At(win.UTF16(`"`+exe+`" `+args)), 0, 0, 0, uintptr(unsafe.Pointer(&si[0])), uintptr(unsafe.Pointer(&pi[0])))
 	if r == 0 {
 		return e
 	}
-	closeHandle(uintptr(decode.Le.Uint64(pi)))
-	closeHandle(uintptr(decode.Le.Uint64(pi[8:])))
+	win.CloseHandle(uintptr(decode.Le.Uint64(pi)))
+	win.CloseHandle(uintptr(decode.Le.Uint64(pi[8:])))
 	return nil
 }
 
@@ -406,11 +407,11 @@ func (a *app) Autostart() (bool, string) {
 	}
 	if a.state == 0 {
 		a.state = 2
-		if quiet(filepath.Join(sysdir, "schtasks.exe"), "/Query", "/TN", taskName).Run() == nil {
+		if quiet(filepath.Join(win.Sysdir, "schtasks.exe"), "/Query", "/TN", taskName).Run() == nil {
 			a.state = 1
 		}
 	}
-	if !isAdmin() {
+	if !win.IsAdmin() {
 		return a.state == 1, "Needs administrator rights"
 	}
 	return a.state == 1, ""
@@ -427,12 +428,12 @@ func (a *app) SetAutostart(on bool) error {
 	if a.r == nil {
 		return errors.New("this is the demo, so there is nothing to start")
 	}
-	if !isAdmin() {
+	if !win.IsAdmin() {
 		return errors.New("LookyLook needs administrator rights for this. Close it, open it again and choose Yes")
 	}
 	a.auto.Lock()
 	defer a.auto.Unlock()
-	st := filepath.Join(sysdir, "schtasks.exe")
+	st := filepath.Join(win.Sysdir, "schtasks.exe")
 	if !on {
 		if out, err := quiet(st, "/Delete", "/TN", taskName, "/F").CombinedOutput(); err != nil {
 			return fmt.Errorf("Windows refused: %s", strings.TrimSpace(string(out)))
@@ -482,31 +483,31 @@ func (a *app) SetAutostart(on bool) error {
 // ---- the icon next to the clock ----
 
 var (
-	pRegClass   = user32.NewProc("RegisterClassExW")
-	pCreateWin  = user32.NewProc("CreateWindowExW")
-	pDefWin     = user32.NewProc("DefWindowProcW")
-	pGetMsg     = user32.NewProc("GetMessageW")
-	pDispatch   = user32.NewProc("DispatchMessageW")
-	pPostQuit   = user32.NewProc("PostQuitMessage")
-	pRegMsg     = user32.NewProc("RegisterWindowMessageW")
-	pMkIcon     = user32.NewProc("CreateIconFromResourceEx")
-	pMkMenu     = user32.NewProc("CreatePopupMenu")
-	pAppendMenu = user32.NewProc("AppendMenuW")
-	pTrack      = user32.NewProc("TrackPopupMenu")
-	pKillMenu   = user32.NewProc("DestroyMenu")
-	pCursorPos  = user32.NewProc("GetCursorPos")
-	pSetFg      = user32.NewProc("SetForegroundWindow")
-	pPostMsg    = user32.NewProc("PostMessageW")
-	pNotify     = shell32.NewProc("Shell_NotifyIconW")
+	pRegClass   = win.User32.NewProc("RegisterClassExW")
+	pCreateWin  = win.User32.NewProc("CreateWindowExW")
+	pDefWin     = win.User32.NewProc("DefWindowProcW")
+	pGetMsg     = win.User32.NewProc("GetMessageW")
+	pDispatch   = win.User32.NewProc("DispatchMessageW")
+	pPostQuit   = win.User32.NewProc("PostQuitMessage")
+	pRegMsg     = win.User32.NewProc("RegisterWindowMessageW")
+	pMkIcon     = win.User32.NewProc("CreateIconFromResourceEx")
+	pMkMenu     = win.User32.NewProc("CreatePopupMenu")
+	pAppendMenu = win.User32.NewProc("AppendMenuW")
+	pTrack      = win.User32.NewProc("TrackPopupMenu")
+	pKillMenu   = win.User32.NewProc("DestroyMenu")
+	pCursorPos  = win.User32.NewProc("GetCursorPos")
+	pSetFg      = win.User32.NewProc("SetForegroundWindow")
+	pPostMsg    = win.User32.NewProc("PostMessageW")
+	pNotify     = win.Shell32.NewProc("Shell_NotifyIconW")
 )
 
 func (a *app) tray() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	inst, _, _ := pModuleHandle.Call(0)
+	inst, _, _ := win.ProcModuleHandle.Call(0)
 	icon, _, _ := pMkIcon.Call(uintptr(unsafe.Pointer(&trayPNG[0])), uintptr(len(trayPNG)), 1, 0x30000, 32, 32, 0)
-	again, _, _ := pRegMsg.Call(up(u16("TaskbarCreated")))
-	nid := alloc(976)
+	again, _, _ := pRegMsg.Call(win.At(win.UTF16("TaskbarCreated")))
+	nid := win.Alloc(976)
 	show := func(hwnd uintptr) {
 		clear(nid)
 		decode.Le.PutUint32(nid, 976)
@@ -522,7 +523,7 @@ func (a *app) tray() {
 		for i, c := range utf16.Encode([]rune(tip)) {
 			decode.Le.PutUint16(nid[40+i*2:], c)
 		}
-		pNotify.Call(0, addr(nid))
+		pNotify.Call(0, win.Addr(nid))
 	}
 	cb := syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
 		switch {
@@ -546,7 +547,7 @@ func (a *app) tray() {
 					}
 				}()
 			case 3:
-				pNotify.Call(2, addr(nid))
+				pNotify.Call(2, win.Addr(nid))
 				pPostQuit.Call(0)
 			}
 			return 0
@@ -560,15 +561,15 @@ func (a *app) tray() {
 		r, _, _ := pDefWin.Call(hwnd, msg, wp, lp)
 		return r
 	})
-	name := u16("LookyLookTray")
-	wc := alloc(80)
+	name := win.UTF16("LookyLookTray")
+	wc := win.Alloc(80)
 	clear(wc)
 	decode.Le.PutUint32(wc, 80)
 	decode.Le.PutUint64(wc[8:], uint64(cb))
 	decode.Le.PutUint64(wc[24:], uint64(inst))
-	decode.Le.PutUint64(wc[64:], uint64(up(name)))
-	pRegClass.Call(addr(wc))
-	hwnd, _, e := pCreateWin.Call(0, up(name), up(name), 0, 0, 0, 0, 0, 0, 0, inst, 0)
+	decode.Le.PutUint64(wc[64:], uint64(win.At(name)))
+	pRegClass.Call(win.Addr(wc))
+	hwnd, _, e := pCreateWin.Call(0, win.At(name), win.At(name), 0, 0, 0, 0, 0, 0, 0, inst, 0)
 	if hwnd == 0 {
 		log.Printf("tray: %v", e)
 		select {}
@@ -589,16 +590,16 @@ func (a *app) tray() {
 
 func (a *app) menu(hwnd uintptr) {
 	mn, _, _ := pMkMenu.Call()
-	pAppendMenu.Call(mn, 0, 1, up(u16("Open LookyLook")))
+	pAppendMenu.Call(mn, 0, 1, win.At(win.UTF16("Open LookyLook")))
 	if a.r != nil {
 		fl := uintptr(0)
 		if a.state == 1 {
 			fl = 8
 		}
-		pAppendMenu.Call(mn, fl, 2, up(u16("Start with Windows")))
+		pAppendMenu.Call(mn, fl, 2, win.At(win.UTF16("Start with Windows")))
 	}
 	pAppendMenu.Call(mn, 0x800, 0, 0)
-	pAppendMenu.Call(mn, 0, 3, up(u16("Stop recording and quit")))
+	pAppendMenu.Call(mn, 0, 3, win.At(win.UTF16("Stop recording and quit")))
 	var pt [2]int32
 	pCursorPos.Call(uintptr(unsafe.Pointer(&pt[0])))
 	pSetFg.Call(hwnd)

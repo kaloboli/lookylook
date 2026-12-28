@@ -18,14 +18,15 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/flags"
+	"lookylook/internal/win"
 )
 
 // ---- a program's own description ----
 
 var (
-	pVerSize  = verdll.NewProc("GetFileVersionInfoSizeW")
-	pVerInfo  = verdll.NewProc("GetFileVersionInfoW")
-	pVerQuery = verdll.NewProc("VerQueryValueW")
+	pVerSize  = win.Verdll.NewProc("GetFileVersionInfoSizeW")
+	pVerInfo  = win.Verdll.NewProc("GetFileVersionInfoW")
+	pVerQuery = win.Verdll.NewProc("VerQueryValueW")
 )
 
 func fileDescription(path string) string {
@@ -37,27 +38,27 @@ func fileFact(path string, fields ...string) string {
 	if path == "" {
 		return ""
 	}
-	n, _, _ := pVerSize.Call(up(u16(path)), 0)
+	n, _, _ := pVerSize.Call(win.At(win.UTF16(path)), 0)
 	if n == 0 || n > 1<<20 {
 		return ""
 	}
-	b := alloc(int(n))
-	if r, _, _ := pVerInfo.Call(up(u16(path)), 0, n, addr(b)); r == 0 {
+	b := win.Alloc(int(n))
+	if r, _, _ := pVerInfo.Call(win.At(win.UTF16(path)), 0, n, win.Addr(b)); r == 0 {
 		return ""
 	}
 	var p uintptr
 	var l uint32
 	langs := []string{}
-	if r, _, _ := pVerQuery.Call(addr(b), up(u16(`\VarFileInfo\Translation`)), uintptr(unsafe.Pointer(&p)), uintptr(unsafe.Pointer(&l))); r != 0 && l >= 4 {
+	if r, _, _ := pVerQuery.Call(win.Addr(b), win.At(win.UTF16(`\VarFileInfo\Translation`)), uintptr(unsafe.Pointer(&p)), uintptr(unsafe.Pointer(&l))); r != 0 && l >= 4 {
 		const h = "0123456789abcdef"
 		x := func(v uint16) string { return string([]byte{h[v>>12], h[v>>8&15], h[v>>4&15], h[v&15]}) }
-		langs = append(langs, x(rd16(p))+x(rd16(p+2)))
+		langs = append(langs, x(win.Rd16(p))+x(win.Rd16(p+2)))
 	}
 	langs = append(langs, "040904b0", "040904e4", "000004b0")
 	for _, f := range fields {
 		for _, g := range langs {
-			if r, _, _ := pVerQuery.Call(addr(b), up(u16(`\StringFileInfo\`+g+`\`+f)), uintptr(unsafe.Pointer(&p)), uintptr(unsafe.Pointer(&l))); r != 0 && l > 1 {
-				if s := strings.TrimSpace(wstr(p, int(min(l, 200)))); s != "" {
+			if r, _, _ := pVerQuery.Call(win.Addr(b), win.At(win.UTF16(`\StringFileInfo\`+g+`\`+f)), uintptr(unsafe.Pointer(&p)), uintptr(unsafe.Pointer(&l))); r != 0 && l > 1 {
+				if s := strings.TrimSpace(win.Wstr(p, int(min(l, 200)))); s != "" {
 					runtime.KeepAlive(b)
 					return s
 				}
@@ -71,20 +72,20 @@ func fileFact(path string, fields ...string) string {
 // ---- its icon ----
 
 var (
-	pExtractIcons = user32.NewProc("PrivateExtractIconsW")
-	pDestroyIcon  = user32.NewProc("DestroyIcon")
-	pIconInfo     = user32.NewProc("GetIconInfo")
-	pGetDC        = user32.NewProc("GetDC")
-	pReleaseDC    = user32.NewProc("ReleaseDC")
-	pGetObject    = gdi32.NewProc("GetObjectW")
-	pGetDIBits    = gdi32.NewProc("GetDIBits")
-	pDeleteObject = gdi32.NewProc("DeleteObject")
+	pExtractIcons = win.User32.NewProc("PrivateExtractIconsW")
+	pDestroyIcon  = win.User32.NewProc("DestroyIcon")
+	pIconInfo     = win.User32.NewProc("GetIconInfo")
+	pGetDC        = win.User32.NewProc("GetDC")
+	pReleaseDC    = win.User32.NewProc("ReleaseDC")
+	pGetObject    = win.Gdi32.NewProc("GetObjectW")
+	pGetDIBits    = win.Gdi32.NewProc("GetDIBits")
+	pDeleteObject = win.Gdi32.NewProc("DeleteObject")
 )
 
 func fileIcon(path string) []byte {
 	var ic uintptr
 	var id uint32
-	r, _, _ := pExtractIcons.Call(up(u16(path)), 0, 128, 128, uintptr(unsafe.Pointer(&ic)), uintptr(unsafe.Pointer(&id)), 1, 0)
+	r, _, _ := pExtractIcons.Call(win.At(win.UTF16(path)), 0, 128, 128, uintptr(unsafe.Pointer(&ic)), uintptr(unsafe.Pointer(&id)), 1, 0)
 	if r == 0 || r == 0xFFFFFFFF || ic == 0 {
 		return nil
 	}
@@ -159,23 +160,23 @@ func fileIcon(path string) []byte {
 // ---- who signed it ----
 
 var (
-	pVerifyTrust = wintrust.NewProc("WinVerifyTrust")
-	pProvData    = wintrust.NewProc("WTHelperProvDataFromStateData")
-	pProvSigner  = wintrust.NewProc("WTHelperGetProvSignerFromChain")
-	pCatAcquire  = wintrust.NewProc("CryptCATAdminAcquireContext2")
-	pCatHash     = wintrust.NewProc("CryptCATAdminCalcHashFromFileHandle2")
-	pCatEnum     = wintrust.NewProc("CryptCATAdminEnumCatalogFromHash")
-	pCatInfo     = wintrust.NewProc("CryptCATCatalogInfoFromContext")
-	pCatRelease  = wintrust.NewProc("CryptCATAdminReleaseContext")
-	pCatRelCat   = wintrust.NewProc("CryptCATAdminReleaseCatalogContext")
-	pCertName    = crypt32.NewProc("CertGetNameStringW")
+	pVerifyTrust = win.Wintrust.NewProc("WinVerifyTrust")
+	pProvData    = win.Wintrust.NewProc("WTHelperProvDataFromStateData")
+	pProvSigner  = win.Wintrust.NewProc("WTHelperGetProvSignerFromChain")
+	pCatAcquire  = win.Wintrust.NewProc("CryptCATAdminAcquireContext2")
+	pCatHash     = win.Wintrust.NewProc("CryptCATAdminCalcHashFromFileHandle2")
+	pCatEnum     = win.Wintrust.NewProc("CryptCATAdminEnumCatalogFromHash")
+	pCatInfo     = win.Wintrust.NewProc("CryptCATCatalogInfoFromContext")
+	pCatRelease  = win.Wintrust.NewProc("CryptCATAdminReleaseContext")
+	pCatRelCat   = win.Wintrust.NewProc("CryptCATAdminReleaseCatalogContext")
+	pCertName    = win.Crypt32.NewProc("CertGetNameStringW")
 )
 
-var actionVerify = guid{0x00aac56b, 0xcd44, 0x11d0, [8]byte{0x8c, 0xc2, 0, 0xc0, 0x4f, 0xc2, 0x95, 0xee}}
+var actionVerify = win.NewGuid(0x00aac56b, 0xcd44, 0x11d0, [8]byte{0x8c, 0xc2, 0, 0xc0, 0x4f, 0xc2, 0x95, 0xee})
 
 // verify runs one trust check. It never goes online.
 func verify(union uintptr, choice uint32) (code uint32, signer string) {
-	wd := alloc(88)
+	wd := win.Alloc(88)
 	clear(wd)
 	decode.Le.PutUint32(wd, 88)
 	decode.Le.PutUint32(wd[24:], 2)
@@ -184,13 +185,13 @@ func verify(union uintptr, choice uint32) (code uint32, signer string) {
 	decode.Le.PutUint32(wd[48:], 1)
 	decode.Le.PutUint32(wd[72:], 0x1000|0x10) // cached certificates only, no revocation lookups
 	act := actionVerify
-	r, _, _ := pVerifyTrust.Call(^uintptr(0), uintptr(unsafe.Pointer(&act)), addr(wd))
+	r, _, _ := pVerifyTrust.Call(^uintptr(0), uintptr(unsafe.Pointer(&act)), win.Addr(wd))
 	code = uint32(r)
 	if st := uintptr(decode.Le.Uint64(wd[56:])); st != 0 {
 		if pd, _, _ := pProvData.Call(st); pd != 0 {
-			if sg, _, _ := pProvSigner.Call(pd, 0, 0, 0); sg != 0 && rd32(sg+12) > 0 {
-				if ch := uintptr(rd64(sg + 16)); ch != 0 {
-					if cert := uintptr(rd64(ch + 8)); cert != 0 {
+			if sg, _, _ := pProvSigner.Call(pd, 0, 0, 0); sg != 0 && win.Rd32(sg+12) > 0 {
+				if ch := uintptr(win.Rd64(sg + 16)); ch != 0 {
+					if cert := uintptr(win.Rd64(ch + 8)); cert != 0 {
 						nb := make([]uint16, 256)
 						pCertName.Call(cert, 4, 0, 0, uintptr(unsafe.Pointer(&nb[0])), 256)
 						signer = syscall.UTF16ToString(nb)
@@ -200,18 +201,18 @@ func verify(union uintptr, choice uint32) (code uint32, signer string) {
 		}
 	}
 	decode.Le.PutUint32(wd[48:], 2)
-	pVerifyTrust.Call(^uintptr(0), uintptr(unsafe.Pointer(&act)), addr(wd))
+	pVerifyTrust.Call(^uintptr(0), uintptr(unsafe.Pointer(&act)), win.Addr(wd))
 	return code, signer
 }
 
 // checkSignature returns 1 signed, 2 unsigned, 3 altered since signing, 0 could not tell.
 func checkSignature(path string) (int, string) {
-	name := u16(path)
-	fi := alloc(32)
+	name := win.UTF16(path)
+	fi := win.Alloc(32)
 	clear(fi)
 	decode.Le.PutUint32(fi, 32)
-	decode.Le.PutUint64(fi[8:], uint64(up(name)))
-	code, signer := verify(addr(fi), 1)
+	decode.Le.PutUint64(fi[8:], uint64(win.At(name)))
+	code, signer := verify(win.Addr(fi), 1)
 	runtime.KeepAlive(name)
 	runtime.KeepAlive(fi)
 	switch code {
@@ -236,37 +237,37 @@ func checkSignature(path string) (int, string) {
 	}
 	for _, alg := range []string{"SHA256", "SHA1"} {
 		var ctx uintptr
-		if r, _, _ := pCatAcquire.Call(uintptr(unsafe.Pointer(&ctx)), 0, up(u16(alg)), 0, 0); r == 0 {
+		if r, _, _ := pCatAcquire.Call(uintptr(unsafe.Pointer(&ctx)), 0, win.At(win.UTF16(alg)), 0, 0); r == 0 {
 			return 0, ""
 		}
-		h := alloc(64)
+		h := win.Alloc(64)
 		n := uint32(64)
-		r, _, _ := pCatHash.Call(ctx, uintptr(f), uintptr(unsafe.Pointer(&n)), addr(h), 0)
+		r, _, _ := pCatHash.Call(ctx, uintptr(f), uintptr(unsafe.Pointer(&n)), win.Addr(h), 0)
 		if r == 0 {
 			pCatRelease.Call(ctx, 0)
 			return 0, ""
 		}
-		cat, _, _ := pCatEnum.Call(ctx, addr(h), uintptr(n), 0, 0)
+		cat, _, _ := pCatEnum.Call(ctx, win.Addr(h), uintptr(n), 0, 0)
 		if cat == 0 {
 			pCatRelease.Call(ctx, 0)
 			continue
 		}
-		ci := alloc(524)
+		ci := win.Alloc(524)
 		clear(ci)
 		decode.Le.PutUint32(ci, 524)
-		pCatInfo.Call(cat, addr(ci), 0)
-		tag := u16(strings.ToUpper(hex.EncodeToString(h[:n])))
-		wc := alloc(72)
+		pCatInfo.Call(cat, win.Addr(ci), 0)
+		tag := win.UTF16(strings.ToUpper(hex.EncodeToString(h[:n])))
+		wc := win.Alloc(72)
 		clear(wc)
 		decode.Le.PutUint32(wc, 72)
-		decode.Le.PutUint64(wc[8:], uint64(addr(ci)+4))
-		decode.Le.PutUint64(wc[16:], uint64(up(tag)))
-		decode.Le.PutUint64(wc[24:], uint64(up(name)))
+		decode.Le.PutUint64(wc[8:], uint64(win.Addr(ci)+4))
+		decode.Le.PutUint64(wc[16:], uint64(win.At(tag)))
+		decode.Le.PutUint64(wc[24:], uint64(win.At(name)))
 		decode.Le.PutUint64(wc[32:], uint64(f))
-		decode.Le.PutUint64(wc[40:], uint64(addr(h)))
+		decode.Le.PutUint64(wc[40:], uint64(win.Addr(h)))
 		decode.Le.PutUint32(wc[48:], n)
 		decode.Le.PutUint64(wc[64:], uint64(ctx))
-		code, signer := verify(addr(wc), 2)
+		code, signer := verify(win.Addr(wc), 2)
 		pCatRelCat.Call(ctx, cat, 0)
 		pCatRelease.Call(ctx, 0)
 		runtime.KeepAlive(wc)
@@ -293,10 +294,10 @@ func splitCommand(c string) string {
 	}
 	l := strings.ToLower(c)
 	if strings.HasPrefix(l, `\systemroot\`) {
-		c = windowsDir() + c[len(`\systemroot`):]
+		c = win.WindowsDir() + c[len(`\systemroot`):]
 		l = strings.ToLower(c)
 	} else if strings.HasPrefix(l, `system32\`) {
-		c = windowsDir() + `\` + c
+		c = win.WindowsDir() + `\` + c
 		l = strings.ToLower(c)
 	}
 	for _, e := range []string{".exe", ".sys", ".dll", ".bat", ".cmd", ".vbs", ".js", ".ps1"} {
@@ -316,26 +317,24 @@ func splitCommand(c string) string {
 		c = c[:i]
 	}
 	if !strings.Contains(c, `\`) && c != "" {
-		if p := filepath.Join(sysdir, c); fileExists(p) {
+		if p := filepath.Join(win.Sysdir, c); win.FileExists(p) {
 			return p
 		}
-		if p := filepath.Join(sysdir, c+".exe"); fileExists(p) {
+		if p := filepath.Join(win.Sysdir, c+".exe"); win.FileExists(p) {
 			return p
 		}
 	}
 	return c
 }
 
-func fileExists(p string) bool { st, err := os.Stat(p); return err == nil && !st.IsDir() }
-
-var pExpand = kernel32.NewProc("ExpandEnvironmentStringsW")
+var pExpand = win.Kernel32.NewProc("ExpandEnvironmentStringsW")
 
 func expand(s string) string {
 	if !strings.Contains(s, "%") {
 		return s
 	}
 	b := make([]uint16, 4096)
-	n, _, _ := pExpand.Call(up(u16(s)), uintptr(unsafe.Pointer(&b[0])), 4096)
+	n, _, _ := pExpand.Call(win.At(win.UTF16(s)), uintptr(unsafe.Pointer(&b[0])), 4096)
 	if n == 0 || n > 4096 {
 		return s
 	}
@@ -373,24 +372,24 @@ func scanAutostart(sign func(string) (int, string)) []flags.Auto {
 		{syscall.HKEY_LOCAL_MACHINE, `Software\Microsoft\Windows\CurrentVersion\RunOnce`, false, "every user's run-once list"},
 		{syscall.HKEY_LOCAL_MACHINE, `Software\Microsoft\Windows\CurrentVersion\Run`, true, "every user's sign-in programs (32-bit)"},
 	} {
-		k := openKey(r.root, r.path, r.wow)
+		k := win.OpenKey(r.root, r.path, r.wow)
 		if k == 0 {
 			continue
 		}
-		for _, v := range regValues(k) {
+		for _, v := range win.RegValues(k) {
 			w := ""
 			if r.wow {
 				w = "wow"
 			}
-			if cmd := regStr(k, v); cmd != "" {
+			if cmd := win.RegStr(k, v); cmd != "" {
 				add("run"+w+"|"+r.path+"|"+v, r.where, v, cmd, false)
 			}
 		}
 		syscall.RegCloseKey(k)
 	}
 	// Winlogon is a classic hiding place
-	for _, v := range []struct{ name, want string }{{"Shell", "explorer.exe"}, {"Userinit", strings.ToLower(sysdir + `\userinit.exe`)}} {
-		s := regGet(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`, v.name)
+	for _, v := range []struct{ name, want string }{{"Shell", "explorer.exe"}, {"Userinit", strings.ToLower(win.Sysdir + `\userinit.exe`)}} {
+		s := win.RegGet(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`, v.name)
 		if t := strings.Trim(strings.ToLower(s), ", "); s != "" && t != v.want {
 			add("winlogon|"+v.name, "the Windows sign-in process", "Winlogon "+v.name, s, false)
 		}
@@ -403,13 +402,13 @@ func scanAutostart(sign func(string) (int, string)) []flags.Auto {
 			}
 		}
 	}
-	if k := openKey(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services`, false); k != 0 {
-		for _, s := range regKeys(k) {
-			sk := openKey(k, s, false)
+	if k := win.OpenKey(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services`, false); k != 0 {
+		for _, s := range win.RegKeys(k) {
+			sk := win.OpenKey(k, s, false)
 			if sk == 0 {
 				continue
 			}
-			start, typ, img, disp := regStr(sk, "Start"), regStr(sk, "Type"), regStr(sk, "ImagePath"), regStr(sk, "DisplayName")
+			start, typ, img, disp := win.RegStr(sk, "Start"), win.RegStr(sk, "Type"), win.RegStr(sk, "ImagePath"), win.RegStr(sk, "DisplayName")
 			syscall.RegCloseKey(sk)
 			if img == "" || (start != "0" && start != "1" && start != "2") || perUser.MatchString(s) {
 				continue
@@ -425,7 +424,7 @@ func scanAutostart(sign func(string) (int, string)) []flags.Auto {
 		}
 		syscall.RegCloseKey(k)
 	}
-	root := filepath.Join(sysdir, "Tasks")
+	root := filepath.Join(win.Sysdir, "Tasks")
 	filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
@@ -436,7 +435,7 @@ func scanAutostart(sign func(string) (int, string)) []flags.Auto {
 		}
 		s := string(b)
 		if b[0] == 0xff && b[1] == 0xfe {
-			s = utf16le(b[2:])
+			s = win.FromUTF16(b[2:])
 		}
 		if i := strings.Index(s, "?>"); i > 0 && strings.HasPrefix(s, "<?xml") {
 			s = s[i+2:]
@@ -457,21 +456,13 @@ func scanAutostart(sign func(string) (int, string)) []flags.Auto {
 	return out
 }
 
-func utf16le(b []byte) string {
-	u := make([]uint16, len(b)/2)
-	for i := range u {
-		u[i] = decode.Le.Uint16(b[i*2:])
-	}
-	return syscall.UTF16ToString(append(u, 0))
-}
-
 // ---- Windows event log ----
 
 var (
-	pEvtQuery  = wevt.NewProc("EvtQuery")
-	pEvtNext   = wevt.NewProc("EvtNext")
-	pEvtRender = wevt.NewProc("EvtRender")
-	pEvtClose  = wevt.NewProc("EvtClose")
-	pEvtPub    = wevt.NewProc("EvtOpenPublisherMetadata")
-	pEvtFormat = wevt.NewProc("EvtFormatMessage")
+	pEvtQuery  = win.Wevt.NewProc("EvtQuery")
+	pEvtNext   = win.Wevt.NewProc("EvtNext")
+	pEvtRender = win.Wevt.NewProc("EvtRender")
+	pEvtClose  = win.Wevt.NewProc("EvtClose")
+	pEvtPub    = win.Wevt.NewProc("EvtOpenPublisherMetadata")
+	pEvtFormat = win.Wevt.NewProc("EvtFormatMessage")
 )

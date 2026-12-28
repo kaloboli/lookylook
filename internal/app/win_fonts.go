@@ -8,11 +8,13 @@ import (
 	"sync"
 	"syscall"
 	"unsafe"
+
+	"lookylook/internal/win"
 )
 
 var (
-	pEnumFonts = gdi32.NewProc("EnumFontFamiliesExW")
-	pDropDC    = user32.NewProc("ReleaseDC")
+	pEnumFonts = win.Gdi32.NewProc("EnumFontFamiliesExW")
+	pDropDC    = win.User32.NewProc("ReleaseDC")
 )
 
 // fontNames lists the typefaces on this PC, asked for once and kept.
@@ -24,8 +26,8 @@ var fontNames = sync.OnceValue(func() []string {
 	defer pDropDC.Call(0, dc)
 	seen := map[string]bool{}
 	each := syscall.NewCallback(func(lf, tm, kind, arg uintptr) uintptr {
-		charset := byte(rd32(lf+20) >> 24)
-		if n := wstr(lf+28, 32); n != "" && n[0] != '@' && charset != 2 { // sideways twins and picture fonts
+		charset := byte(win.Rd32(lf+20) >> 24)
+		if n := win.Wstr(lf+28, 32); n != "" && n[0] != '@' && charset != 2 { // sideways twins and picture fonts
 			seen[n] = true
 		}
 		return 1

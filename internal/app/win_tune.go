@@ -16,20 +16,21 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 var (
-	pEnumDisplays = user32.NewProc("EnumDisplayDevicesW")
-	pEnumModes    = user32.NewProc("EnumDisplaySettingsExW")
-	powrprof      = dll("powrprof.dll")
+	pEnumDisplays = win.User32.NewProc("EnumDisplayDevicesW")
+	pEnumModes    = win.User32.NewProc("EnumDisplaySettingsExW")
+	powrprof      = win.Dll("powrprof.dll")
 	pPlanGet      = powrprof.NewProc("PowerGetActiveScheme")
 	pPlanSet      = powrprof.NewProc("PowerSetActiveScheme")
 	pPlanName     = powrprof.NewProc("PowerReadFriendlyName")
-	pPowerStatus  = kernel32.NewProc("GetSystemPowerStatus")
-	pDriveType    = kernel32.NewProc("GetDriveTypeW")
-	pDrives       = kernel32.NewProc("GetLogicalDrives")
-	pDiskFree     = kernel32.NewProc("GetDiskFreeSpaceExW")
-	wlanapi       = dll("wlanapi.dll")
+	pPowerStatus  = win.Kernel32.NewProc("GetSystemPowerStatus")
+	pDriveType    = win.Kernel32.NewProc("GetDriveTypeW")
+	pDrives       = win.Kernel32.NewProc("GetLogicalDrives")
+	pDiskFree     = win.Kernel32.NewProc("GetDiskFreeSpaceExW")
+	wlanapi       = win.Dll("wlanapi.dll")
 	pWlanOpen     = wlanapi.NewProc("WlanOpenHandle")
 	pWlanClose    = wlanapi.NewProc("WlanCloseHandle")
 	pWlanList     = wlanapi.NewProc("WlanEnumInterfaces")
@@ -37,15 +38,15 @@ var (
 	pWlanBss      = wlanapi.NewProc("WlanGetNetworkBssList")
 	pPlanRead     = powrprof.NewProc("PowerReadACValueIndex")
 	pPlanWrite    = powrprof.NewProc("PowerWriteACValueIndex")
-	linkDLL       = dll("link:cfgmgr32.dll")
+	linkDLL       = win.Dll("link:cfgmgr32.dll")
 	pDevLocate    = linkDLL.NewProc("CM_Locate_DevNodeW")
 	pDevParent    = linkDLL.NewProc("CM_Get_Parent")
 	pDevNodeProp  = linkDLL.NewProc("CM_Get_DevNode_PropertyW")
-	gPci          = guid{0x3ab22e31, 0x8264, 0x4b4e, [8]byte{0x9a, 0xf5, 0xa8, 0xd2, 0xd8, 0xe3, 0x3e, 0x62}}
+	gPci          = win.NewGuid(0x3ab22e31, 0x8264, 0x4b4e, [8]byte{0x9a, 0xf5, 0xa8, 0xd2, 0xd8, 0xe3, 0x3e, 0x62})
 	pWlanFree     = wlanapi.NewProc("WlanFreeMemory")
-	pRegCreate    = advapi32.NewProc("RegCreateKeyExW")
-	pRegSet       = advapi32.NewProc("RegSetValueExW")
-	pRegDrop      = advapi32.NewProc("RegDeleteValueW")
+	pRegCreate    = win.Advapi32.NewProc("RegCreateKeyExW")
+	pRegSet       = win.Advapi32.NewProc("RegSetValueExW")
+	pRegDrop      = win.Advapi32.NewProc("RegDeleteValueW")
 )
 
 type winTune struct {
@@ -87,10 +88,10 @@ var tuneSpots = map[string]regSpot{
 // userHive is where the settings of the person at the desktop live. LookyLook
 // runs with administrator rights, which can belong to someone else.
 func userHive() (syscall.Handle, string) {
-	hw, _, _ := pShellWindow.Call()
+	hw, _, _ := win.ProcShellWindow.Call()
 	var pid uint32
 	if hw != 0 {
-		pWindowPid.Call(hw, uintptr(unsafe.Pointer(&pid)))
+		win.ProcWindowPid.Call(hw, uintptr(unsafe.Pointer(&pid)))
 	}
 	if pid == 0 {
 		return syscall.HKEY_CURRENT_USER, ""
@@ -113,7 +114,7 @@ func userHive() (syscall.Handle, string) {
 	if err != nil {
 		return syscall.HKEY_CURRENT_USER, ""
 	}
-	if k := openKey(syscall.HKEY_USERS, sid, false); k != 0 {
+	if k := win.OpenKey(syscall.HKEY_USERS, sid, false); k != 0 {
 		syscall.RegCloseKey(k)
 		return syscall.HKEY_USERS, sid + `\`
 	}
@@ -130,34 +131,34 @@ func (s regSpot) at() (syscall.Handle, string) {
 
 func (s regSpot) read() string {
 	root, path := s.at()
-	return regGet(root, path, s.name)
+	return win.RegGet(root, path, s.name)
 }
 
 // has says whether the value exists at all, which an empty one also does.
 func (s regSpot) has() bool {
 	root, path := s.at()
-	k := openKey(root, path, false)
+	k := win.OpenKey(root, path, false)
 	if k == 0 {
 		return false
 	}
 	defer syscall.RegCloseKey(k)
-	return syscall.RegQueryValueEx(k, u16(s.name), nil, nil, nil, nil) == nil
+	return syscall.RegQueryValueEx(k, win.UTF16(s.name), nil, nil, nil, nil) == nil
 }
 
 func (s regSpot) write(v string) error {
 	root, path := s.at()
 	var k syscall.Handle
-	if r, _, _ := pRegCreate.Call(uintptr(root), up(u16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
+	if r, _, _ := pRegCreate.Call(uintptr(root), win.At(win.UTF16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
 		return fmt.Errorf("Windows didn't allow the change (%d)", r)
 	}
 	defer syscall.RegCloseKey(k)
 	var r uintptr
 	if n, err := strconv.ParseUint(v, 10, 32); err == nil && s.name != gamePrefs {
 		d := uint32(n)
-		r, _, _ = pRegSet.Call(uintptr(k), up(u16(s.name)), 0, syscall.REG_DWORD, uintptr(unsafe.Pointer(&d)), 4)
+		r, _, _ = pRegSet.Call(uintptr(k), win.At(win.UTF16(s.name)), 0, syscall.REG_DWORD, uintptr(unsafe.Pointer(&d)), 4)
 	} else {
 		b, _ := syscall.UTF16FromString(v)
-		r, _, _ = pRegSet.Call(uintptr(k), up(u16(s.name)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)*2))
+		r, _, _ = pRegSet.Call(uintptr(k), win.At(win.UTF16(s.name)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)*2))
 	}
 	if r != 0 {
 		return fmt.Errorf("Windows didn't allow the change (%d)", r)
@@ -168,11 +169,11 @@ func (s regSpot) write(v string) error {
 func (s regSpot) drop() error {
 	root, path := s.at()
 	var k syscall.Handle
-	if r, _, _ := pRegCreate.Call(uintptr(root), up(u16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
+	if r, _, _ := pRegCreate.Call(uintptr(root), win.At(win.UTF16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
 		return fmt.Errorf("Windows didn't allow the change (%d)", r)
 	}
 	defer syscall.RegCloseKey(k)
-	if r, _, _ := pRegDrop.Call(uintptr(k), up(u16(s.name))); r != 0 && r != 2 {
+	if r, _, _ := pRegDrop.Call(uintptr(k), win.At(win.UTF16(s.name))); r != 0 && r != 2 {
 		return fmt.Errorf("Windows didn't allow the change (%d)", r)
 	}
 	return nil
@@ -330,8 +331,8 @@ func activePlan() string {
 	if r, _, _ := pPlanGet.Call(0, uintptr(unsafe.Pointer(&g))); r != 0 || g == 0 {
 		return ""
 	}
-	defer pLocalFree.Call(g)
-	b := (*[16]byte)(ptr(g))
+	defer win.ProcLocalFree.Call(g)
+	b := (*[16]byte)(win.Ptr(g))
 	return fmt.Sprintf("%08x-%04x-%04x-%x-%x", decode.Le.Uint32(b[0:]), decode.Le.Uint16(b[4:]), decode.Le.Uint16(b[6:]), b[8:10], b[10:16])
 }
 
@@ -372,7 +373,7 @@ func planName(s string) string {
 
 func (w *winTune) Facts() (*TuneFacts, error) {
 	f := &TuneFacts{Boot: bootedAt(), Sched: -1, Guard: -1, GameMode: -1, Replay: -1, Windowed: -1, Saver: -1, Trim: -1, Doze: -1, Aspm: -1, NvTol: -1, WifiSave: -1}
-	f.CPU = strings.TrimSpace(regGet(syscall.HKEY_LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, "ProcessorNameString"))
+	f.CPU = strings.TrimSpace(win.RegGet(syscall.HKEY_LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, "ProcessorNameString"))
 	if hw, err := w.hw(); err == nil && hw != nil {
 		f.Board, f.RAMType = hw.Board.Maker, hw.RAM.Type
 		for _, s := range hw.RAM.Sticks { // the slowest one sets the pace
@@ -409,10 +410,10 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 	}
 	ci := [8]byte{8}
 	var n uint32
-	if r, _, _ := pNtQuery.Call(103, uintptr(unsafe.Pointer(&ci[0])), 8, uintptr(unsafe.Pointer(&n))); r == 0 {
+	if r, _, _ := win.ProcNtQuery.Call(103, uintptr(unsafe.Pointer(&ci[0])), 8, uintptr(unsafe.Pointer(&n))); r == 0 {
 		f.Guard = model.B2i(decode.Le.Uint32(ci[4:])&0x400 != 0)
 	}
-	if regGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\BitlockerStatus`, "BootStatus") == "1" {
+	if win.RegGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\BitlockerStatus`, "BootStatus") == "1" {
 		f.Locked = 1
 	}
 	f.GameMode = model.B2i(tuneSpots["mode"].read() != "0")
@@ -447,33 +448,33 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 }
 
 func bootedAt() int64 {
-	up, _, _ := pTick64.Call()
+	up, _, _ := win.ProcTick64.Call()
 	return time.Now().UnixMilli() - int64(up)
 }
 
 func windowsBuild() int {
-	n, _ := strconv.Atoi(regGet(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, "CurrentBuildNumber"))
+	n, _ := strconv.Atoi(win.RegGet(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, "CurrentBuildNumber"))
 	return n
 }
 
 // card asks NVIDIA's driver how the card is connected.
 func (w *winTune) card(f *TuneFacts) {
-	n, name, err := openNvml()
+	n, name, err := win.OpenNvml()
 	if err != nil {
 		return
 	}
 	f.GPU = name
 	var m [3]uint64
-	if r, _, _ := n.mem.Call(n.dev, uintptr(unsafe.Pointer(&m[0]))); r == 0 {
+	if r, _, _ := n.Mem.Call(n.Dev, uintptr(unsafe.Pointer(&m[0]))); r == 0 {
 		f.VRAM = int(m[0] >> 20)
 	}
-	d := dll("nvml.dll")
+	d := win.Dll("nvml.dll")
 	num := func(proc string) (v uint32, ok bool) {
 		p := d.NewProc(proc)
 		if p.Find() != nil {
 			return
 		}
-		r, _, _ := p.Call(n.dev, uintptr(unsafe.Pointer(&v)))
+		r, _, _ := p.Call(n.Dev, uintptr(unsafe.Pointer(&v)))
 		return v, r == 0
 	}
 	watts := func(proc string) int {
@@ -485,7 +486,7 @@ func (w *winTune) card(f *TuneFacts) {
 	f.WattNow, f.WattStd = watts("nvmlDeviceGetPowerManagementLimit"), watts("nvmlDeviceGetPowerManagementDefaultLimit")
 	if p := d.NewProc("nvmlDeviceGetPowerManagementLimitConstraints"); p.Find() == nil {
 		var lo, hi uint32
-		if r, _, _ := p.Call(n.dev, uintptr(unsafe.Pointer(&lo)), uintptr(unsafe.Pointer(&hi))); r == 0 && hi < 2_000_000 {
+		if r, _, _ := p.Call(n.Dev, uintptr(unsafe.Pointer(&lo)), uintptr(unsafe.Pointer(&hi))); r == 0 && hi < 2_000_000 {
 			f.WattMax = int(hi+500) / 1000
 		}
 	}
@@ -494,7 +495,7 @@ func (w *winTune) card(f *TuneFacts) {
 	}
 	var bar [3]uint64
 	if p := d.NewProc("nvmlDeviceGetBAR1MemoryInfo"); p.Find() == nil {
-		if r, _, _ := p.Call(n.dev, uintptr(unsafe.Pointer(&bar[0]))); r == 0 {
+		if r, _, _ := p.Call(n.Dev, uintptr(unsafe.Pointer(&bar[0]))); r == 0 {
 			f.Bar = int(max(bar[0], bar[1], bar[2]) >> 20)
 		}
 	}
@@ -504,7 +505,7 @@ func (w *winTune) card(f *TuneFacts) {
 	}{{"nvmlDeviceGetCurrPcieLinkWidth", &f.Lanes}, {"nvmlDeviceGetMaxPcieLinkWidth", &f.LanesMax}} {
 		var v uint32
 		if p := d.NewProc(x.proc); p.Find() == nil {
-			if r, _, _ := p.Call(n.dev, uintptr(unsafe.Pointer(&v))); r == 0 && v <= 32 {
+			if r, _, _ := p.Call(n.Dev, uintptr(unsafe.Pointer(&v))); r == 0 && v <= 32 {
 				*x.to = int(v)
 			}
 		}
@@ -555,14 +556,14 @@ func screenName(display uintptr, n int) string {
 	decode.Le.PutUint32(dd, 840)
 	if r, _, _ := pEnumDisplays.Call(display, 0, uintptr(unsafe.Pointer(&dd[0])), 1); r != 0 {
 		// \\?\DISPLAY#GSM5BBF#5&2e4d6a1&0&UID4352#{...}
-		p := strings.Split(wstr(uintptr(unsafe.Pointer(&dd[328])), 128), "#")
+		p := strings.Split(win.Wstr(uintptr(unsafe.Pointer(&dd[328])), 128), "#")
 		if len(p) >= 3 {
-			k := openKey(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Enum\DISPLAY\`+p[1]+`\`+p[2]+`\Device Parameters`, false)
+			k := win.OpenKey(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Enum\DISPLAY\`+p[1]+`\`+p[2]+`\Device Parameters`, false)
 			if k != 0 {
 				defer syscall.RegCloseKey(k)
 				b := make([]byte, 1024)
 				sz := uint32(len(b))
-				if syscall.RegQueryValueEx(k, u16("EDID"), nil, nil, &b[0], &sz) == nil {
+				if syscall.RegQueryValueEx(k, win.UTF16("EDID"), nil, nil, &b[0], &sz) == nil {
 					if s := edidName(b[:sz]); s != "" {
 						return s
 					}
@@ -578,19 +579,19 @@ func screenName(display uintptr, n int) string {
 }
 
 func readDrives() (out []DiskFact) {
-	win := strings.ToUpper(windowsDir()[:2])
+	windows := strings.ToUpper(win.WindowsDir()[:2])
 	r, _, _ := pDrives.Call()
 	for i := 0; i < 26; i++ {
 		if r&(1<<i) == 0 {
 			continue
 		}
 		n := string(rune('A'+i)) + ":"
-		if t, _, _ := pDriveType.Call(up(u16(n + `\`))); t != 3 {
+		if t, _, _ := pDriveType.Call(win.At(win.UTF16(n + `\`))); t != 3 {
 			continue
 		}
 		var mine, all, free uint64
-		if ok, _, _ := pDiskFree.Call(up(u16(n+`\`)), uintptr(unsafe.Pointer(&mine)), uintptr(unsafe.Pointer(&all)), uintptr(unsafe.Pointer(&free))); ok != 0 {
-			out = append(out, DiskFact{n, float64(free), float64(all), n == win})
+		if ok, _, _ := pDiskFree.Call(win.At(win.UTF16(n+`\`)), uintptr(unsafe.Pointer(&mine)), uintptr(unsafe.Pointer(&all)), uintptr(unsafe.Pointer(&free))); ok != 0 {
+			out = append(out, DiskFact{n, float64(free), float64(all), n == windows})
 		}
 	}
 	return
@@ -601,18 +602,18 @@ func readDrives() (out []DiskFact) {
 func adapterOf(index uint32) (name string, doze int, top int64, set []NicSet) {
 	doze = -1
 	n := uint32(64 << 10)
-	b := alloc(int(n))
-	if r, _, _ := pAdapters.Call(0, 0x80, 0, addr(b), uintptr(unsafe.Pointer(&n))); r != 0 {
+	b := win.Alloc(int(n))
+	if r, _, _ := win.ProcAdapters.Call(0, 0x80, 0, win.Addr(b), uintptr(unsafe.Pointer(&n))); r != 0 {
 		return
 	}
 	id := ""
-	for a := addr(b); a != 0; a = uintptr(rd64(a + 8)) {
-		if rd32(a+4) == index {
-			name = wstr(uintptr(rd64(a+64)), 200)
-			if p := uintptr(rd64(a + 16)); p != 0 {
+	for a := win.Addr(b); a != 0; a = uintptr(win.Rd64(a + 8)) {
+		if win.Rd32(a+4) == index {
+			name = win.Wstr(uintptr(win.Rd64(a+64)), 200)
+			if p := uintptr(win.Rd64(a + 16)); p != 0 {
 				s := make([]byte, 0, 40)
 				for i := uintptr(0); i < 60; i++ {
-					c := *(*byte)(ptr(p + i))
+					c := *(*byte)(win.Ptr(p + i))
 					if c == 0 {
 						break
 					}
@@ -624,15 +625,15 @@ func adapterOf(index uint32) (name string, doze int, top int64, set []NicSet) {
 	}
 	runtime.KeepAlive(b)
 	top = adapterTop(name)
-	k := openKey(syscall.HKEY_LOCAL_MACHINE, adapterClass, false)
+	k := win.OpenKey(syscall.HKEY_LOCAL_MACHINE, adapterClass, false)
 	if k == 0 || id == "" {
 		return
 	}
 	defer syscall.RegCloseKey(k)
-	for _, s := range regKeys(k) {
+	for _, s := range win.RegKeys(k) {
 		p := adapterClass + `\` + s
-		if len(s) == 4 && strings.EqualFold(regGet(syscall.HKEY_LOCAL_MACHINE, p, "NetCfgInstanceId"), id) {
-			switch regGet(syscall.HKEY_LOCAL_MACHINE, p, "*EEE") {
+		if len(s) == 4 && strings.EqualFold(win.RegGet(syscall.HKEY_LOCAL_MACHINE, p, "NetCfgInstanceId"), id) {
+			switch win.RegGet(syscall.HKEY_LOCAL_MACHINE, p, "*EEE") {
 			case "0":
 				doze = 0
 			case "1":
@@ -660,9 +661,9 @@ func wifiBand(speed int64) string {
 		return ""
 	}
 	defer pWlanFree.Call(l)
-	for i := uintptr(0); i < uintptr(rd32(l)) && i < 8; i++ {
+	for i := uintptr(0); i < uintptr(win.Rd32(l)) && i < 8; i++ {
 		it := l + 8 + i*532 // GUID, 256 characters, state
-		if rd32(it+528) != 1 {
+		if win.Rd32(it+528) != 1 {
 			continue
 		}
 		var n uint32
@@ -670,7 +671,7 @@ func wifiBand(speed int64) string {
 		if r, _, _ := pWlanAsk.Call(h, it, 8, 0, uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&d)), 0); r != 0 || d == 0 {
 			continue
 		}
-		ch := rd32(d)
+		ch := win.Rd32(d)
 		pWlanFree.Call(d)
 		switch {
 		case ch == 0:
@@ -687,21 +688,21 @@ func wifiBand(speed int64) string {
 
 // nicSettings lists what the Advanced tab of a network card shows, in the words of its driver.
 func nicSettings(path string) (out []NicSet) {
-	k := openKey(syscall.HKEY_LOCAL_MACHINE, path+`\Ndi\Params`, false)
+	k := win.OpenKey(syscall.HKEY_LOCAL_MACHINE, path+`\Ndi\Params`, false)
 	if k == 0 {
 		return
 	}
 	defer syscall.RegCloseKey(k)
-	for _, n := range regKeys(k) {
+	for _, n := range win.RegKeys(k) {
 		p := path + `\Ndi\Params\` + n
-		s := NicSet{Key: n, Name: regGet(syscall.HKEY_LOCAL_MACHINE, p, "ParamDesc"), Raw: regGet(syscall.HKEY_LOCAL_MACHINE, path, n)}
+		s := NicSet{Key: n, Name: win.RegGet(syscall.HKEY_LOCAL_MACHINE, p, "ParamDesc"), Raw: win.RegGet(syscall.HKEY_LOCAL_MACHINE, path, n)}
 		if s.Raw == "" {
-			s.Raw = regGet(syscall.HKEY_LOCAL_MACHINE, p, "default")
+			s.Raw = win.RegGet(syscall.HKEY_LOCAL_MACHINE, p, "default")
 		}
 		if s.Name == "" || strings.HasPrefix(s.Name, "@") {
 			s.Name = strings.TrimPrefix(n, "*")
 		}
-		s.Now = regGet(syscall.HKEY_LOCAL_MACHINE, p+`\enum`, s.Raw)
+		s.Now = win.RegGet(syscall.HKEY_LOCAL_MACHINE, p+`\enum`, s.Raw)
 		if s.Now == "" || strings.HasPrefix(s.Now, "@") {
 			s.Now = s.Raw
 		}
@@ -719,7 +720,7 @@ func ssdLink(inst, name string) (s SSDFact, ok bool) {
 		return
 	}
 	var disk, ctl, slot uint32
-	if r, _, _ := pDevLocate.Call(uintptr(unsafe.Pointer(&disk)), up(u16(inst)), 0); r != 0 {
+	if r, _, _ := pDevLocate.Call(uintptr(unsafe.Pointer(&disk)), win.At(win.UTF16(inst)), 0); r != 0 {
 		return
 	}
 	if r, _, _ := pDevParent.Call(uintptr(unsafe.Pointer(&ctl)), uintptr(disk), 0); r != 0 {
@@ -728,11 +729,11 @@ func ssdLink(inst, name string) (s SSDFact, ok bool) {
 	pDevParent.Call(uintptr(unsafe.Pointer(&slot)), uintptr(ctl), 0)
 	num := func(node, pid uint32) int {
 		key := make([]byte, 20)
-		*(*guid)(unsafe.Pointer(&key[0])) = gPci
+		*(*win.Guid)(unsafe.Pointer(&key[0])) = gPci
 		decode.Le.PutUint32(key[16:], pid)
 		var typ, v uint32
 		n := uint32(4)
-		if r, _, _ := pDevNodeProp.Call(uintptr(node), addr(key), uintptr(unsafe.Pointer(&typ)), uintptr(unsafe.Pointer(&v)), uintptr(unsafe.Pointer(&n)), 0); r != 0 || typ != 7 || v > 64 {
+		if r, _, _ := pDevNodeProp.Call(uintptr(node), win.Addr(key), uintptr(unsafe.Pointer(&typ)), uintptr(unsafe.Pointer(&v)), uintptr(unsafe.Pointer(&n)), 0); r != 0 || typ != 7 || v > 64 {
 			return 0
 		}
 		return int(v)
@@ -762,9 +763,9 @@ func listen() *Air {
 		return nil
 	}
 	defer pWlanFree.Call(l)
-	for i := uintptr(0); i < uintptr(rd32(l)) && i < 8; i++ {
+	for i := uintptr(0); i < uintptr(win.Rd32(l)) && i < 8; i++ {
 		it := l + 8 + i*532
-		if rd32(it+528) != 1 {
+		if win.Rd32(it+528) != 1 {
 			continue
 		}
 		var n uint32
@@ -776,7 +777,7 @@ func listen() *Air {
 		if r != 0 || c == 0 {
 			continue
 		}
-		mine := *(*[6]byte)(ptr(c + 560))
+		mine := *(*[6]byte)(win.Ptr(c + 560))
 		pWlanFree.Call(c)
 		r, _, _ = pWlanBss.Call(h, it, 0, 3, 0, 0, uintptr(unsafe.Pointer(&b)))
 		if r == 5 {
@@ -786,23 +787,23 @@ func listen() *Air {
 			continue
 		}
 		a := &Air{}
-		size := uintptr(rd32(b))
-		for k := uintptr(0); k < uintptr(rd32(b+4)) && k < 500; k++ {
+		size := uintptr(win.Rd32(b))
+		for k := uintptr(0); k < uintptr(win.Rd32(b+4)) && k < 500; k++ {
 			e := b + 8 + k*360
 			if e+360 > b+size {
 				break
 			}
-			freq := int(rd32(e+92)) / 1000
-			off, m := uintptr(rd32(e+352)), uintptr(rd32(e+356))
+			freq := int(win.Rd32(e+92)) / 1000
+			off, m := uintptr(win.Rd32(e+352)), uintptr(win.Rd32(e+356))
 			var ie []byte
 			if m > 0 && m < 1<<16 && e+off+m <= b+size {
-				ie = append(ie, unsafe.Slice((*byte)(ptr(e+off)), int(m))...)
+				ie = append(ie, unsafe.Slice((*byte)(win.Ptr(e+off)), int(m))...)
 			}
-			x := Net5{Freq: freq, Signal: int(int32(rd32(e + 56)))}
+			x := Net5{Freq: freq, Signal: int(int32(win.Rd32(e + 56)))}
 			x.Mid, x.Width = widthOf(freq, ie)
-			if *(*[6]byte)(ptr(e + 40)) == mine {
+			if *(*[6]byte)(win.Ptr(e + 40)) == mine {
 				a.Mine = &x
-			} else if !sameBox(mine, *(*[6]byte)(ptr(e + 40))) {
+			} else if !sameBox(mine, *(*[6]byte)(win.Ptr(e + 40))) {
 				a.Others = append(a.Others, x)
 			}
 		}

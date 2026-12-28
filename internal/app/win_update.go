@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 // Switching to a new version. A copy of the running program stays behind as a
@@ -24,7 +25,7 @@ func updateDir() string { return filepath.Join(installDir(), "update") }
 // cleanUpdateDir gives an empty folder inside Program Files, so nobody without
 // administrator rights can swap the file between the check and the start.
 func cleanUpdateDir() (string, error) {
-	if !isAdmin() {
+	if !win.IsAdmin() {
 		return "", errors.New("LookyLook needs administrator rights for this. Close it, open it again and choose Yes")
 	}
 	if err := os.RemoveAll(updateDir()); err != nil {

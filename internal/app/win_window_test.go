@@ -14,6 +14,7 @@ import (
 
 	"lookylook/internal/demo"
 	"lookylook/internal/hub"
+	"lookylook/internal/win"
 )
 
 // TestWindow opens the real window on a real desktop and works its buttons with
@@ -60,7 +61,7 @@ func TestWindow(t *testing.T) {
 	var hwnd uintptr
 	for i := 0; i < 60 && hwnd == 0; i++ {
 		time.Sleep(500 * time.Millisecond)
-		hwnd, _, _ = pFindWindow.Call(up(u16(windowClass(link))), 0)
+		hwnd, _, _ = pFindWindow.Call(win.At(win.UTF16(windowClass(link))), 0)
 	}
 	if hwnd == 0 {
 		b, _ := os.ReadFile(filepath.Join(dataIn(home), "window.log"))
@@ -70,12 +71,12 @@ func TestWindow(t *testing.T) {
 	if pDpiAware.Find() == nil {
 		pDpiAware.Call(^uintptr(3))
 	}
-	getText, winRect := user32.NewProc("GetWindowTextW"), user32.NewProc("GetWindowRect")
-	setPos, mouse := user32.NewProc("SetCursorPos"), user32.NewProc("mouse_event")
+	getText, winRect := win.User32.NewProc("GetWindowTextW"), win.User32.NewProc("GetWindowRect")
+	setPos, mouse := win.User32.NewProc("SetCursorPos"), win.User32.NewProc("mouse_event")
 	title := func() string {
 		b := make([]uint16, 200)
 		getText.Call(hwnd, uintptr(unsafe.Pointer(&b[0])), 200)
-		return wstr(uintptr(unsafe.Pointer(&b[0])), 200)
+		return win.Wstr(uintptr(unsafe.Pointer(&b[0])), 200)
 	}
 	for i := 0; (title() == "LookyLook" || strings.HasPrefix(title(), "Starting")) && i < 80; i++ { // the page puts its headline in the title
 		time.Sleep(500 * time.Millisecond)
@@ -163,7 +164,7 @@ func TestWindow(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Error("the close button left it running")
 	}
-	if !fileExists(filepath.Join(dataIn(home), "window", "place")) || !fileExists(filepath.Join(dataIn(home), "window", "tone")) {
+	if !win.FileExists(filepath.Join(dataIn(home), "window", "place")) || !win.FileExists(filepath.Join(dataIn(home), "window", "tone")) {
 		t.Error("it didn't remember its place and colour")
 	}
 }

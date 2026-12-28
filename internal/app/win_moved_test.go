@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 func TestRecordingsMoveFromTheOldName(t *testing.T) {
@@ -26,7 +27,7 @@ func TestRecordingsMoveFromTheOldName(t *testing.T) {
 		t.Fatal("recordings that couldn't be moved should stay in use")
 	}
 	moveData(base)
-	if dataIn(base) != now || !isData(now) || fileExists(filepath.Join(old, "settings.json")) {
+	if dataIn(base) != now || !isData(now) || win.FileExists(filepath.Join(old, "settings.json")) {
 		t.Fatal("the recordings didn't move")
 	}
 	// Someone who opens the old program again gets a second folder. It stays.

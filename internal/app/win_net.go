@@ -16,19 +16,18 @@ import (
 	"unsafe"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/win"
 )
 
 // Asking the home network, with nothing but ordinary Windows calls.
 
 var (
-	arpDLL    = dll("arp:iphlpapi.dll")
-	pResolve  = arpDLL.NewProc("ResolveIpNetEntry2")
-	pSendArp  = iphlp.NewProc("SendARP")
-	pNetTable = arpDLL.NewProc("GetIpNetTable2")
-	pFreeNet  = arpDLL.NewProc("FreeMibTable")
-	pAdapters = arpDLL.NewProc("GetAdaptersAddresses")
+	pResolve  = win.ArpDLL.NewProc("ResolveIpNetEntry2")
+	pSendArp  = win.Iphlp.NewProc("SendARP")
+	pNetTable = win.ArpDLL.NewProc("GetIpNetTable2")
+	pFreeNet  = win.ArpDLL.NewProc("FreeMibTable")
 
-	ws2       = dll("ws2_32.dll")
+	ws2       = win.Dll("ws2_32.dll")
 	pSocket   = ws2.NewProc("socket")
 	pSendTo   = ws2.NewProc("sendto")
 	pRecvFrom = ws2.NewProc("recvfrom")
@@ -52,8 +51,8 @@ func (w *winNet) Link() (*NetLink, error) {
 	n := uint32(64 << 10)
 	var b []byte
 	for try := 0; ; try++ {
-		b = alloc(int(n))
-		r, _, _ := pAdapters.Call(0, 0x80, 0, addr(b), uintptr(unsafe.Pointer(&n)))
+		b = win.Alloc(int(n))
+		r, _, _ := win.ProcAdapters.Call(0, 0x80, 0, win.Addr(b), uintptr(unsafe.Pointer(&n)))
 		if r == 0 {
 			break
 		}
@@ -61,24 +60,24 @@ func (w *winNet) Link() (*NetLink, error) {
 			n += 32 << 10
 			continue
 		}
-		return nil, winErr("GetAdaptersAddresses", r)
+		return nil, win.WinErr("GetAdaptersAddresses", r)
 	}
 	var l *NetLink
 	best := uint32(math.MaxUint32)
-	for a := addr(b); a != 0; a = uintptr(rd64(a + 8)) {
-		typ, m := rd32(a+100), rd32(a+216)
-		if rd32(a+104) != 1 || typ != 6 && typ != 71 || rd32(a+88) != 6 || m >= best {
+	for a := win.Addr(b); a != 0; a = uintptr(win.Rd64(a + 8)) {
+		typ, m := win.Rd32(a+100), win.Rd32(a+216)
+		if win.Rd32(a+104) != 1 || typ != 6 && typ != 71 || win.Rd32(a+88) != 6 || m >= best {
 			continue
 		}
 		var gw, me netip.Addr
 		bits := 0
-		for g := uintptr(rd64(a + 208)); g != 0; g = uintptr(rd64(g + 8)) {
-			if ip := sockAddr(g + 16); ip.Is4() && !ip.IsUnspecified() && !gw.IsValid() {
+		for g := uintptr(win.Rd64(a + 208)); g != 0; g = uintptr(win.Rd64(g + 8)) {
+			if ip := win.SockAddr(g + 16); ip.Is4() && !ip.IsUnspecified() && !gw.IsValid() {
 				gw = ip
 			}
 		}
-		for u := uintptr(rd64(a + 24)); u != 0; u = uintptr(rd64(u + 8)) {
-			ip, p := sockAddr(u+16), int(*(*uint8)(ptr(u + 56)))
+		for u := uintptr(win.Rd64(a + 24)); u != 0; u = uintptr(win.Rd64(u + 8)) {
+			ip, p := win.SockAddr(u+16), int(*(*uint8)(win.Ptr(u + 56)))
 			if ip.Is4() && gw.IsValid() && p > 0 && p < 32 && netip.PrefixFrom(ip, p).Contains(gw) {
 				me, bits = ip, p
 			}
@@ -87,9 +86,9 @@ func (w *winNet) Link() (*NetLink, error) {
 			continue
 		}
 		best = m
-		mac := (*[6]byte)(ptr(a + 80))
-		l = &NetLink{Name: wstr(uintptr(rd64(a+72)), 200), Wifi: typ == 71, Me: me, Net: netip.PrefixFrom(me, bits), MAC: hex.EncodeToString(mac[:]), Router: gw, index: rd32(a + 4)}
-		for _, v := range []uint64{rd64(a + 184), rd64(a + 192)} {
+		mac := (*[6]byte)(win.Ptr(a + 80))
+		l = &NetLink{Name: win.Wstr(uintptr(win.Rd64(a+72)), 200), Wifi: typ == 71, Me: me, Net: netip.PrefixFrom(me, bits), MAC: hex.EncodeToString(mac[:]), Router: gw, index: win.Rd32(a + 4)}
+		for _, v := range []uint64{win.Rd64(a + 184), win.Rd64(a + 192)} {
 			if v > 0 && v < 1<<50 && (l.Speed == 0 || int64(v) < l.Speed) {
 				l.Speed = int64(v)
 			}
@@ -119,13 +118,13 @@ func (w *winNet) Known() map[netip.Addr]string {
 		return out
 	}
 	defer pFreeNet.Call(t)
-	for i := uintptr(0); i < uintptr(rd32(t)) && i < 20000; i++ {
+	for i := uintptr(0); i < uintptr(win.Rd32(t)) && i < 20000; i++ {
 		r := t + 8 + i*88
-		if rd32(r+28) != ix || rd32(r+72) != 6 || rd32(r+76) < 2 {
+		if win.Rd32(r+28) != ix || win.Rd32(r+72) != 6 || win.Rd32(r+76) < 2 {
 			continue
 		}
-		if m := macText((*[6]byte)(ptr(r + 40))); m != "" {
-			out[netip.AddrFrom4(*(*[4]byte)(ptr(r + 4)))] = m
+		if m := macText((*[6]byte)(win.Ptr(r + 40))); m != "" {
+			out[netip.AddrFrom4(*(*[4]byte)(win.Ptr(r + 4)))] = m
 		}
 	}
 	return out
@@ -144,12 +143,12 @@ func (w *winNet) Arp(l *NetLink, ip netip.Addr) string {
 	if pResolve.Find() != nil {
 		return sendArp(ip)
 	}
-	row := alloc(88)
+	row := win.Alloc(88)
 	decode.Le.PutUint16(row, 2)
 	a := ip.As4()
 	copy(row[4:], a[:])
 	decode.Le.PutUint32(row[28:], l.index)
-	r, _, _ := pResolve.Call(addr(row), 0)
+	r, _, _ := pResolve.Call(win.Addr(row), 0)
 	w.mu.Lock()
 	if w.codes == nil {
 		w.codes = map[uintptr]int{}
@@ -179,15 +178,15 @@ func sendArp(ip netip.Addr) string {
 }
 
 func (w *winNet) Ping(ip netip.Addr) float32 {
-	h, _, _ := pIcmpOpen.Call()
+	h, _, _ := win.ProcIcmpOpen.Call()
 	if h == 0 || h == ^uintptr(0) {
 		return -1
 	}
 	defer pIcmpClose.Call(h)
-	return ping(h, ip)
+	return win.Ping(h, ip)
 }
 
-var pIcmpClose = iphlp.NewProc("IcmpCloseHandle")
+var pIcmpClose = win.Iphlp.NewProc("IcmpCloseHandle")
 
 var startSockets = sync.OnceValue(func() error {
 	var d syscall.WSAData
@@ -220,7 +219,7 @@ func sayWin(l *NetLink, msgs []msg, wait time.Duration, got func(netip.AddrPort,
 		be.PutUint16(to[2:], m.to.Port())
 		a := m.to.Addr().As4()
 		copy(to[4:], a[:])
-		if r, _, _ := pSendTo.Call(s, addr(m.b), uintptr(len(m.b)), 0, uintptr(unsafe.Pointer(&to)), 16); int32(r) == int32(len(m.b)) {
+		if r, _, _ := pSendTo.Call(s, win.Addr(m.b), uintptr(len(m.b)), 0, uintptr(unsafe.Pointer(&to)), 16); int32(r) == int32(len(m.b)) {
 			sent++
 		}
 		if i%8 == 7 {
@@ -234,7 +233,7 @@ func sayWin(l *NetLink, msgs []msg, wait time.Duration, got func(netip.AddrPort,
 	for end := time.Now().Add(wait); time.Now().Before(end); {
 		var from [16]byte
 		n := uint32(16)
-		r, _, e := pRecvFrom.Call(s, addr(buf), uintptr(len(buf)), 0, uintptr(unsafe.Pointer(&from)), uintptr(unsafe.Pointer(&n)))
+		r, _, e := pRecvFrom.Call(s, win.Addr(buf), uintptr(len(buf)), 0, uintptr(unsafe.Pointer(&from)), uintptr(unsafe.Pointer(&n)))
 		if k := int32(r); k > 0 {
 			got(netip.AddrPortFrom(netip.AddrFrom4([4]byte(from[4:8])), be.Uint16(from[2:])), buf[:k])
 		} else if en, ok := e.(syscall.Errno); ok && en != 10060 && en != 10054 && en != 10040 {

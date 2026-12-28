@@ -6,6 +6,8 @@ import (
 	"log"
 	"path/filepath"
 	"time"
+
+	"lookylook/internal/win"
 )
 
 // carryLooks opens Edge once more, briefly, to fetch the choices it kept for a
@@ -13,7 +15,7 @@ import (
 func (s *Server) carryLooks(open func(link string) error) {
 	s.carrying.Lock() // a second click waits, or its window would open without them
 	defer s.carrying.Unlock()
-	if !s.before || s.looksKept() || fileExists(filepath.Join(s.h.Store().Dir, "window", "tone")) {
+	if !s.before || s.looksKept() || win.FileExists(filepath.Join(s.h.Store().Dir, "window", "tone")) {
 		return
 	}
 	if err := open(s.Link() + "&carry=1"); err != nil {

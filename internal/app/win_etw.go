@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/win"
 )
 
 // Windows' own event tracing: the same feed that Microsoft's performance tools
@@ -19,30 +20,24 @@ import (
 // and one for games' frames and website lookups.
 
 var (
-	pStartTrace   = trace.NewProc("StartTraceW")
-	pControlTrace = trace.NewProc("ControlTraceW")
-	pEnableTrace  = trace.NewProc("EnableTraceEx2")
-	pOpenTrace    = trace.NewProc("OpenTraceW")
-	pProcessTrace = trace.NewProc("ProcessTrace")
-	pCloseTrace   = trace.NewProc("CloseTrace")
+	pStartTrace   = win.Trace.NewProc("StartTraceW")
+	pControlTrace = win.Trace.NewProc("ControlTraceW")
+	pEnableTrace  = win.Trace.NewProc("EnableTraceEx2")
+	pOpenTrace    = win.Trace.NewProc("OpenTraceW")
+	pProcessTrace = win.Trace.NewProc("ProcessTrace")
+	pCloseTrace   = win.Trace.NewProc("CloseTrace")
 )
 
-type guid struct {
-	a    uint32
-	b, c uint16
-	d    [8]byte
-}
-
 var (
-	gDisk    = guid{0x3d6fa8d4, 0xfe05, 0x11d0, [8]byte{0x9d, 0xda, 0, 0xc0, 0x4f, 0xd7, 0xba, 0x7c}}
-	gProcess = guid{0x3d6fa8d0, 0xfe05, 0x11d0, [8]byte{0x9d, 0xda, 0, 0xc0, 0x4f, 0xd7, 0xba, 0x7c}}
-	gTcp     = guid{0x9a280ac0, 0xc8e0, 0x11d1, [8]byte{0x84, 0xe2, 0, 0xc0, 0x4f, 0xb9, 0x98, 0xa2}}
-	gUdp     = guid{0xbf3a50c5, 0xa9c9, 0x4988, [8]byte{0xa0, 0x05, 0x2d, 0xf0, 0xb7, 0xc8, 0x0f, 0x80}}
-	gPerf    = guid{0xce1dbfb4, 0x137e, 0x4da6, [8]byte{0x87, 0xb0, 0x3f, 0x59, 0xaa, 0x10, 0x2c, 0xbc}}
-	gDxgi    = guid{0xca11c036, 0x0102, 0x4a2d, [8]byte{0xa6, 0xad, 0xf0, 0x3c, 0xfe, 0xd5, 0xd3, 0xc9}}
-	gD3d9    = guid{0x783aca0a, 0x790e, 0x4d7f, [8]byte{0x84, 0x51, 0xaa, 0x85, 0x05, 0x11, 0xc6, 0xb9}}
-	gDxgk    = guid{0x802ec45a, 0x1e99, 0x4b83, [8]byte{0x99, 0x20, 0x87, 0xc9, 0x82, 0x77, 0xba, 0x9d}}
-	gDns     = guid{0x1c95126e, 0x7eea, 0x49a9, [8]byte{0xa3, 0xfe, 0xa3, 0x78, 0xb0, 0x3d, 0xdb, 0x4d}}
+	gDisk    = win.NewGuid(0x3d6fa8d4, 0xfe05, 0x11d0, [8]byte{0x9d, 0xda, 0, 0xc0, 0x4f, 0xd7, 0xba, 0x7c})
+	gProcess = win.NewGuid(0x3d6fa8d0, 0xfe05, 0x11d0, [8]byte{0x9d, 0xda, 0, 0xc0, 0x4f, 0xd7, 0xba, 0x7c})
+	gTcp     = win.NewGuid(0x9a280ac0, 0xc8e0, 0x11d1, [8]byte{0x84, 0xe2, 0, 0xc0, 0x4f, 0xb9, 0x98, 0xa2})
+	gUdp     = win.NewGuid(0xbf3a50c5, 0xa9c9, 0x4988, [8]byte{0xa0, 0x05, 0x2d, 0xf0, 0xb7, 0xc8, 0x0f, 0x80})
+	gPerf    = win.NewGuid(0xce1dbfb4, 0x137e, 0x4da6, [8]byte{0x87, 0xb0, 0x3f, 0x59, 0xaa, 0x10, 0x2c, 0xbc})
+	gDxgi    = win.NewGuid(0xca11c036, 0x0102, 0x4a2d, [8]byte{0xa6, 0xad, 0xf0, 0x3c, 0xfe, 0xd5, 0xd3, 0xc9})
+	gD3d9    = win.NewGuid(0x783aca0a, 0x790e, 0x4d7f, [8]byte{0x84, 0x51, 0xaa, 0x85, 0x05, 0x11, 0xc6, 0xb9})
+	gDxgk    = win.NewGuid(0x802ec45a, 0x1e99, 0x4b83, [8]byte{0x99, 0x20, 0x87, 0xc9, 0x82, 0x77, 0xba, 0x9d})
+	gDns     = win.NewGuid(0x1c95126e, 0x7eea, 0x49a9, [8]byte{0xa3, 0xfe, 0xa3, 0x78, 0xb0, 0x3d, 0xdb, 0x4d})
 )
 
 const (
@@ -65,10 +60,10 @@ type traceSession struct {
 	closed bool
 }
 
-func traceProps(name string, id guid, mode, flags uint32) []byte {
+func traceProps(name string, id win.Guid, mode, flags uint32) []byte {
 	b := make([]byte, 120+1024)
 	decode.Le.PutUint32(b[0:], uint32(len(b)))
-	*(*guid)(unsafe.Pointer(&b[24])) = id
+	*(*win.Guid)(unsafe.Pointer(&b[24])) = id
 	decode.Le.PutUint32(b[40:], 1) // QPC clock
 	decode.Le.PutUint32(b[44:], 0x20000)
 	decode.Le.PutUint32(b[48:], 128) // KB per buffer
@@ -81,17 +76,17 @@ func traceProps(name string, id guid, mode, flags uint32) []byte {
 	return b
 }
 
-func startSession(name string, id guid, mode, flags uint32) (*traceSession, error) {
+func startSession(name string, id win.Guid, mode, flags uint32) (*traceSession, error) {
 	s := &traceSession{name: name}
 	for try := 0; try < 2; try++ {
 		s.props = traceProps(name, id, mode, flags)
-		r, _, _ := pStartTrace.Call(uintptr(unsafe.Pointer(&s.handle)), up(u16(name)), uintptr(unsafe.Pointer(&s.props[0])))
+		r, _, _ := pStartTrace.Call(uintptr(unsafe.Pointer(&s.handle)), win.At(win.UTF16(name)), uintptr(unsafe.Pointer(&s.props[0])))
 		if r == 0 {
 			return s, nil
 		}
 		if r == 183 && try == 0 { // left over from a crash
 			p := traceProps(name, id, mode, 0)
-			pControlTrace.Call(0, up(u16(name)), uintptr(unsafe.Pointer(&p[0])), 1)
+			pControlTrace.Call(0, win.At(win.UTF16(name)), uintptr(unsafe.Pointer(&p[0])), 1)
 			time.Sleep(200 * time.Millisecond)
 			continue
 		}
@@ -101,7 +96,7 @@ func startSession(name string, id guid, mode, flags uint32) (*traceSession, erro
 		case 1450:
 			return nil, fmt.Errorf("Windows has no trace slots left. Close other monitoring tools and restart LookyLook")
 		}
-		return nil, winErr("StartTrace", r)
+		return nil, win.WinErr("StartTrace", r)
 	}
 	return nil, fmt.Errorf("another copy is holding the trace")
 }
@@ -112,7 +107,7 @@ func (s *traceSession) control(code uintptr) {
 	if s.closed {
 		return
 	}
-	p := traceProps(s.name, guid{}, 0, 0)
+	p := traceProps(s.name, win.Guid{}, 0, 0)
 	pControlTrace.Call(uintptr(s.handle), 0, uintptr(unsafe.Pointer(&p[0])), code)
 	if code == 1 {
 		s.closed = true
@@ -122,20 +117,20 @@ func (s *traceSession) control(code uintptr) {
 func (s *traceSession) Stop() { s.control(1) }
 
 // enable turns on a provider, limited to the event numbers we read.
-func (s *traceSession) enable(g guid, keywords uint64, ids ...uint16) error {
-	f := alloc(4 + 2*len(ids))
+func (s *traceSession) enable(g win.Guid, keywords uint64, ids ...uint16) error {
+	f := win.Alloc(4 + 2*len(ids))
 	f[0] = 1
 	decode.Le.PutUint16(f[2:], uint16(len(ids)))
 	for i, id := range ids {
 		decode.Le.PutUint16(f[4+2*i:], id)
 	}
-	fd := alloc(16)
-	decode.Le.PutUint64(fd, uint64(addr(f)))
+	fd := win.Alloc(16)
+	decode.Le.PutUint64(fd, uint64(win.Addr(f)))
 	decode.Le.PutUint32(fd[8:], uint32(len(f)))
 	decode.Le.PutUint32(fd[12:], 0x80000200)
-	pb := alloc(48)
+	pb := win.Alloc(48)
 	decode.Le.PutUint32(pb, 2)
-	decode.Le.PutUint64(pb[32:], uint64(addr(fd)))
+	decode.Le.PutUint64(pb[32:], uint64(win.Addr(fd)))
 	decode.Le.PutUint32(pb[40:], 1)
 	r, _, _ := pEnableTrace.Call(uintptr(s.handle), uintptr(unsafe.Pointer(&g)), 1, 5, uintptr(keywords), 0, 0, uintptr(unsafe.Pointer(&pb[0])))
 	runtime.KeepAlive(f)
@@ -145,14 +140,14 @@ func (s *traceSession) enable(g guid, keywords uint64, ids ...uint16) error {
 		r, _, _ = pEnableTrace.Call(uintptr(s.handle), uintptr(unsafe.Pointer(&g)), 1, 5, uintptr(keywords), 0, 0, 0)
 	}
 	if r != 0 {
-		return winErr("EnableTrace", r)
+		return win.WinErr("EnableTrace", r)
 	}
 	return nil
 }
 
 // event is one trace record, valid only during the callback.
 type event struct {
-	prov     *guid
+	prov     *win.Guid
 	id       uint16
 	ver, op  uint8
 	pid, tid uint32
@@ -164,19 +159,19 @@ type event struct {
 func (s *traceSession) read(fn func(*event)) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	name := u16(s.name)
-	lf := alloc(448) // EVENT_TRACE_LOGFILEW
-	base := addr(lf)
-	*(*uintptr)(ptr(base + 8)) = up(name)
-	*(*uint32)(ptr(base + 28)) = 0x100 | 0x10000000 | 0x1000
+	name := win.UTF16(s.name)
+	lf := win.Alloc(448) // EVENT_TRACE_LOGFILEW
+	base := win.Addr(lf)
+	*(*uintptr)(win.Ptr(base + 8)) = win.At(name)
+	*(*uint32)(win.Ptr(base + 28)) = 0x100 | 0x10000000 | 0x1000
 	var ev event
-	*(*uintptr)(ptr(base + 424)) = syscall.NewCallback(func(rec uintptr) uintptr {
-		n := int(rd16(rec + 86))
-		ud := *(*uintptr)(ptr(rec + 96))
-		ev = event{prov: (*guid)(ptr(rec + 24)), id: rd16(rec + 40), ver: *(*uint8)(ptr(rec + 42)), op: *(*uint8)(ptr(rec + 45)),
-			tid: rd32(rec + 8), pid: rd32(rec + 12), ts: int64(rd64(rec + 16))}
+	*(*uintptr)(win.Ptr(base + 424)) = syscall.NewCallback(func(rec uintptr) uintptr {
+		n := int(win.Rd16(rec + 86))
+		ud := *(*uintptr)(win.Ptr(rec + 96))
+		ev = event{prov: (*win.Guid)(win.Ptr(rec + 24)), id: win.Rd16(rec + 40), ver: *(*uint8)(win.Ptr(rec + 42)), op: *(*uint8)(win.Ptr(rec + 45)),
+			tid: win.Rd32(rec + 8), pid: win.Rd32(rec + 12), ts: int64(win.Rd64(rec + 16))}
 		if ud != 0 && n > 0 {
-			ev.data = unsafe.Slice((*byte)(ptr(ud)), n)
+			ev.data = unsafe.Slice((*byte)(win.Ptr(ud)), n)
 		}
 		s.events.Add(1)
 		safely(func() { fn(&ev) })
@@ -192,7 +187,7 @@ func (s *traceSession) read(fn func(*event)) error {
 	runtime.KeepAlive(lf)
 	runtime.KeepAlive(name)
 	if r != 0 {
-		return winErr("ProcessTrace", r)
+		return win.WinErr("ProcessTrace", r)
 	}
 	return nil
 }

@@ -17,6 +17,7 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 type proc struct {
@@ -78,7 +79,7 @@ func (t *procTable) pidOfThread(tid uint32) uint32 {
 func (t *procTable) query(class uintptr) ([]byte, error) {
 	for {
 		var n uint32
-		r, _, _ := pNtQuery.Call(class, uintptr(unsafe.Pointer(&t.buf[0])), uintptr(len(t.buf)), uintptr(unsafe.Pointer(&n)))
+		r, _, _ := win.ProcNtQuery.Call(class, uintptr(unsafe.Pointer(&t.buf[0])), uintptr(len(t.buf)), uintptr(unsafe.Pointer(&n)))
 		if uint32(r) == 0xC0000004 { // too small
 			t.buf = make([]byte, max(len(t.buf)*2, int(n)+256<<10))
 			continue
@@ -96,7 +97,7 @@ func (t *procTable) query(class uintptr) ([]byte, error) {
 func (t *procTable) sampleCores() []coreTimes {
 	b := make([]byte, 48*256)
 	var n uint32
-	r, _, _ := pNtQuery.Call(8, uintptr(unsafe.Pointer(&b[0])), uintptr(48*t.ncpu), uintptr(unsafe.Pointer(&n)))
+	r, _, _ := win.ProcNtQuery.Call(8, uintptr(unsafe.Pointer(&b[0])), uintptr(48*t.ncpu), uintptr(unsafe.Pointer(&n)))
 	if r != 0 {
 		return nil
 	}
@@ -114,9 +115,9 @@ func (t *procTable) Sample(nowMs int64) error {
 	if err != nil {
 		return err
 	}
-	q := qpc()
+	q := win.Qpc()
 	cores := t.sampleCores()
-	dt := float64(q-t.last) / float64(qpf)
+	dt := float64(q-t.last) / float64(win.Qpf)
 	firstEver := t.first
 	t.first = false
 	t.last = q
@@ -161,7 +162,7 @@ func (t *procTable) Sample(nowMs int64) error {
 				nl := int(decode.Le.Uint16(e[0x38:]))
 				np := uintptr(decode.Le.Uint64(e[0x40:]))
 				if np >= base && np+uintptr(nl) <= end && nl > 0 {
-					p.exe = syscall.UTF16ToString(unsafe.Slice((*uint16)(ptr(np)), nl/2))
+					p.exe = syscall.UTF16ToString(unsafe.Slice((*uint16)(win.Ptr(np)), nl/2))
 				} else if pid == 4 {
 					p.exe = "System"
 				}
@@ -239,14 +240,14 @@ func (t *procTable) Sample(nowMs int64) error {
 }
 
 func imagePath(pid uint32) string {
-	h, _, _ := pOpenProcess.Call(0x1000, 0, uintptr(pid))
+	h, _, _ := win.ProcOpenProcess.Call(0x1000, 0, uintptr(pid))
 	if h == 0 {
 		return ""
 	}
-	defer closeHandle(h)
+	defer win.CloseHandle(h)
 	b := make([]uint16, 1024)
 	n := uint32(len(b))
-	if r, _, _ := pImageName.Call(h, 0, uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n))); r == 0 {
+	if r, _, _ := win.ProcImageName.Call(h, 0, uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n))); r == 0 {
 		return ""
 	}
 	return syscall.UTF16ToString(b[:n])
@@ -342,7 +343,7 @@ func (t *procTable) identify(p *proc) {
 		if inf.Name == "" {
 			inf.Name = strings.TrimSuffix(strings.TrimSuffix(exe, ".exe"), ".EXE")
 		}
-		if path == "" || strings.HasPrefix(strings.ToLower(path), strings.ToLower(windowsDir())+`\`) {
+		if path == "" || strings.HasPrefix(strings.ToLower(path), strings.ToLower(win.WindowsDir())+`\`) {
 			inf.Kind = "windows"
 		}
 	}
@@ -363,11 +364,9 @@ func (t *procTable) identify(p *proc) {
 	}
 }
 
-func windowsDir() string { return filepath.Dir(sysdir) }
-
-var pEnumServices = advapi32.NewProc("EnumServicesStatusExW")
-var pOpenSCM = advapi32.NewProc("OpenSCManagerW")
-var pCloseSvc = advapi32.NewProc("CloseServiceHandle")
+var pEnumServices = win.Advapi32.NewProc("EnumServicesStatusExW")
+var pOpenSCM = win.Advapi32.NewProc("OpenSCManagerW")
+var pCloseSvc = win.Advapi32.NewProc("CloseServiceHandle")
 
 // Services learns which Windows services live inside which process.
 func (t *procTable) Services() error {
@@ -386,7 +385,7 @@ func (t *procTable) Services() error {
 			o := i * 56
 			pid := decode.Le.Uint32(buf[o+44:])
 			if pid != 0 {
-				m[pid] = append(m[pid], svcName{wstr(uintptr(decode.Le.Uint64(buf[o:])), 300), wstr(uintptr(decode.Le.Uint64(buf[o+8:])), 300)})
+				m[pid] = append(m[pid], svcName{win.Wstr(uintptr(decode.Le.Uint64(buf[o:])), 300), win.Wstr(uintptr(decode.Le.Uint64(buf[o+8:])), 300)})
 			}
 		}
 		if r != 0 {

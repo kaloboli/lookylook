@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 type evXML struct {
@@ -59,7 +60,7 @@ var evChannels = []struct{ name, filter string }{
 func (r *evReader) message(prov string, ev uintptr) string {
 	pm, ok := r.pubs[prov]
 	if !ok {
-		pm, _, _ = pEvtPub.Call(0, up(u16(prov)), 0, 0, 0)
+		pm, _, _ = pEvtPub.Call(0, win.At(win.UTF16(prov)), 0, 0, 0)
 		r.pubs[prov] = pm
 	}
 	if pm == 0 {
@@ -79,7 +80,7 @@ func (r *evReader) Read(ch, filter string, days int) ([]model.RawEvent, error) {
 	if l := r.last[ch]; l > 0 {
 		q = fmt.Sprintf(`*[System[%s and EventRecordID > %d]]`, filter, l)
 	}
-	h, _, e := pEvtQuery.Call(0, up(u16(ch)), up(u16(q)), 1)
+	h, _, e := pEvtQuery.Call(0, win.At(win.UTF16(ch)), win.At(win.UTF16(q)), 1)
 	if h == 0 {
 		return nil, fmt.Errorf("%s: %v", ch, e)
 	}

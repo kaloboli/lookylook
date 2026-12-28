@@ -14,6 +14,7 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 func TestSealOnWindows(t *testing.T) {
@@ -33,12 +34,12 @@ func TestSealOnWindows(t *testing.T) {
 
 func TestDevicesOnWindows(t *testing.T) {
 	set, _, _ := pDevList.Call(0, 0, 0, 6)
-	r := &devReader{set: set, info: alloc(32), key: alloc(24), buf: alloc(8192)}
+	r := &devReader{set: set, info: win.Alloc(32), key: win.Alloc(24), buf: win.Alloc(8192)}
 	n, named := 0, 0
 	for i := 0; ; i++ {
 		clear(r.info)
 		decode.Le.PutUint32(r.info, 32)
-		if ok, _, _ := pDevEnum.Call(set, uintptr(i), addr(r.info)); ok == 0 {
+		if ok, _, _ := pDevEnum.Call(set, uintptr(i), win.Addr(r.info)); ok == 0 {
 			break
 		}
 		n++
@@ -47,7 +48,7 @@ func TestDevicesOnWindows(t *testing.T) {
 		}
 		t.Logf("%q class %q hw %q svc %q driver %q %q", model.FirstNonEmpty(r.text(14, 0xC), r.text(2, 0)), r.text(9, 7), r.list(gDevice, 3), r.text(6, 4), r.str(gDriver, 3), r.text(11, 9))
 		if i == 0 {
-			ok, _, e := pDevProp.Call(set, addr(r.info), addr(r.key), addr(r.buf[8000:]), addr(r.buf), 4000, addr(r.buf[8100:]), 0)
+			ok, _, e := pDevProp.Call(set, win.Addr(r.info), win.Addr(r.key), win.Addr(r.buf[8000:]), win.Addr(r.buf), 4000, win.Addr(r.buf[8100:]), 0)
 			t.Logf("newer call: %d %v", ok, e)
 		}
 	}
@@ -90,13 +91,13 @@ func TestShowRefuses(t *testing.T) {
 // Writes made-up driver facts into Wine's registry and reads them back through
 // the same calls the app uses. Never does this on a real PC.
 func TestDriverFacts(t *testing.T) {
-	if ntdll.NewProc("wine_get_version").Find() != nil {
+	if win.Ntdll.NewProc("wine_get_version").Find() != nil {
 		t.Skip("only under Wine")
 	}
 	put := setupapi.NewProc("SetupDiSetDevicePropertyW")
 	set, _, _ := pDevList.Call(0, 0, 0, 6)
 	defer pDevFree.Call(set)
-	r := &devReader{set: set, info: alloc(32), key: alloc(24), buf: alloc(8192)}
+	r := &devReader{set: set, info: win.Alloc(32), key: win.Alloc(24), buf: win.Alloc(8192)}
 	wide := func(s string) []byte {
 		var b []byte
 		for _, u := range append(utf16.Encode([]rune(s)), 0) {
@@ -111,7 +112,7 @@ func TestDriverFacts(t *testing.T) {
 	for i := 0; !done; i++ {
 		clear(r.info)
 		decode.Le.PutUint32(r.info, 32)
-		if ok, _, _ := pDevEnum.Call(set, uintptr(i), addr(r.info)); ok == 0 {
+		if ok, _, _ := pDevEnum.Call(set, uintptr(i), win.Addr(r.info)); ok == 0 {
 			t.Fatal("no display adapter")
 		}
 		if r.text(9, 7) != "Display" {
@@ -123,11 +124,11 @@ func TestDriverFacts(t *testing.T) {
 			typ uintptr
 			b   []byte
 		}{{3, 0x12, wide("32.0.16.2147")}, {9, 0x12, wide("NVIDIA")}, {2, 0x10, ft}} {
-			*(*guid)(unsafe.Pointer(&r.key[0])) = gDriver
+			*(*win.Guid)(unsafe.Pointer(&r.key[0])) = gDriver
 			decode.Le.PutUint32(r.key[16:], x.pid)
-			b := alloc(len(x.b))
+			b := win.Alloc(len(x.b))
 			copy(b, x.b)
-			if ok, _, e := put.Call(set, addr(r.info), addr(r.key), x.typ, addr(b), uintptr(len(b)), 0); ok == 0 {
+			if ok, _, e := put.Call(set, win.Addr(r.info), win.Addr(r.key), x.typ, win.Addr(b), uintptr(len(b)), 0); ok == 0 {
 				t.Fatal(e)
 			}
 		}
@@ -153,14 +154,14 @@ func TestNetOnWindows(t *testing.T) {
 	l, err := w.Link()
 	t.Logf("link %+v err %v", l, err)
 	t.Logf("known %v", w.Known())
-	if l != nil && standIn("arp:iphlpapi.dll") != "" && (l.Name != "Ethernet" || l.RMAC != "c0c9e3000001" || l.Speed != 1e9 || l.Net.Bits() != 24 || l.MAC != "047c16000105" || len(w.Known()) != 2 || l.index != 14) {
+	if l != nil && win.StandIn("arp:iphlpapi.dll") != "" && (l.Name != "Ethernet" || l.RMAC != "c0c9e3000001" || l.Speed != 1e9 || l.Net.Bits() != 24 || l.MAC != "047c16000105" || len(w.Known()) != 2 || l.index != 14) {
 		t.Fatal("the adapter was misread")
 	}
 	if l == nil {
 		me := netip.MustParseAddr("192.168.77.5")
 		l = &NetLink{Me: me, Net: netip.PrefixFrom(me, 24), Router: netip.MustParseAddr("192.168.77.1"), index: 1}
 	}
-	if standIn("arp:iphlpapi.dll") != "" {
+	if win.StandIn("arp:iphlpapi.dll") != "" {
 		at := func(n byte) netip.Addr { a := l.Me.As4(); a[3] = n; return netip.AddrFrom4(a) }
 		if m := w.Arp(l, at(20)); m != "f0f6c1000020" {
 			t.Fatalf("%q", m)
@@ -251,7 +252,7 @@ func TestFacts(t *testing.T) {
 	if len(f.Screens) == 0 || f.Screens[0].W == 0 || f.Screens[0].Max < f.Screens[0].Hz {
 		t.Errorf("screens: %+v", f.Screens)
 	}
-	if standIn("nvml.dll") != "" && (f.Bar != 256 || f.Lanes != 8 || f.LanesMax != 16 || f.VRAM == 0) {
+	if win.StandIn("nvml.dll") != "" && (f.Bar != 256 || f.Lanes != 8 || f.LanesMax != 16 || f.VRAM == 0) {
 		t.Errorf("card: %+v", *f)
 	}
 }

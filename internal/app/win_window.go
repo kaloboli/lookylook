@@ -17,6 +17,7 @@ import (
 
 	"lookylook/internal/decode"
 	"lookylook/internal/model"
+	"lookylook/internal/win"
 )
 
 // LookyLook's own window: no title bar of its own, the page runs up to the top
@@ -26,32 +27,32 @@ import (
 // administrator rights, and is gone from memory once it's closed.
 
 var (
-	dwmapi  = dll("dwmapi.dll")
+	dwmapi  = win.Dll("dwmapi.dll")
 	pComMem = ole32.NewProc("CoTaskMemFree")
 
 	pDwmSet     = dwmapi.NewProc("DwmSetWindowAttribute")
-	pShowWin    = user32.NewProc("ShowWindow")
-	pIsIconic   = user32.NewProc("IsIconic")
-	pIsZoomed   = user32.NewProc("IsZoomed")
-	pClientRect = user32.NewProc("GetClientRect")
-	pSetWinPos  = user32.NewProc("SetWindowPos")
-	pKillWin    = user32.NewProc("DestroyWindow")
-	pSetTitle   = user32.NewProc("SetWindowTextW")
-	pGetPlace   = user32.NewProc("GetWindowPlacement")
-	pSetPlace   = user32.NewProc("SetWindowPlacement")
-	pSysMetric  = user32.NewProc("GetSystemMetricsForDpi")
-	pWinDpi     = user32.NewProc("GetDpiForWindow")
-	pDpiAware   = user32.NewProc("SetProcessDpiAwarenessContext")
-	pSysParams  = user32.NewProc("SystemParametersInfoW")
-	pLetGo      = user32.NewProc("ReleaseCapture")
-	pTranslate  = user32.NewProc("TranslateMessage")
-	pFillRect   = user32.NewProc("FillRect")
-	pRedraw     = user32.NewProc("InvalidateRect")
-	pLoadCursor = user32.NewProc("LoadCursorW")
-	pAllowFront = user32.NewProc("AllowSetForegroundWindow")
-	pExeIcons   = shell32.NewProc("ExtractIconExW")
-	pBrush      = gdi32.NewProc("CreateSolidBrush")
-	pDelete     = gdi32.NewProc("DeleteObject")
+	pShowWin    = win.User32.NewProc("ShowWindow")
+	pIsIconic   = win.User32.NewProc("IsIconic")
+	pIsZoomed   = win.User32.NewProc("IsZoomed")
+	pClientRect = win.User32.NewProc("GetClientRect")
+	pSetWinPos  = win.User32.NewProc("SetWindowPos")
+	pKillWin    = win.User32.NewProc("DestroyWindow")
+	pSetTitle   = win.User32.NewProc("SetWindowTextW")
+	pGetPlace   = win.User32.NewProc("GetWindowPlacement")
+	pSetPlace   = win.User32.NewProc("SetWindowPlacement")
+	pSysMetric  = win.User32.NewProc("GetSystemMetricsForDpi")
+	pWinDpi     = win.User32.NewProc("GetDpiForWindow")
+	pDpiAware   = win.User32.NewProc("SetProcessDpiAwarenessContext")
+	pSysParams  = win.User32.NewProc("SystemParametersInfoW")
+	pLetGo      = win.User32.NewProc("ReleaseCapture")
+	pTranslate  = win.User32.NewProc("TranslateMessage")
+	pFillRect   = win.User32.NewProc("FillRect")
+	pRedraw     = win.User32.NewProc("InvalidateRect")
+	pLoadCursor = win.User32.NewProc("LoadCursorW")
+	pAllowFront = win.User32.NewProc("AllowSetForegroundWindow")
+	pExeIcons   = win.Shell32.NewProc("ExtractIconExW")
+	pBrush      = win.Gdi32.NewProc("CreateSolidBrush")
+	pDelete     = win.Gdi32.NewProc("DeleteObject")
 )
 
 func comID(s string) syscall.GUID {
@@ -81,16 +82,16 @@ func onAnswer(id string, fn func(a, b uintptr)) uintptr {
 	if answerVt == nil {
 		answerVt = &[4]uintptr{
 			syscall.NewCallback(func(o, id, out uintptr) uintptr {
-				if g := *(*syscall.GUID)(ptr(id)); g != iUnknown && g != (*answer)(ptr(o)).id {
-					*(*uintptr)(ptr(out)) = 0
+				if g := *(*syscall.GUID)(win.Ptr(id)); g != iUnknown && g != (*answer)(win.Ptr(o)).id {
+					*(*uintptr)(win.Ptr(out)) = 0
 					return 0x80004002 // no such interface
 				}
-				*(*uintptr)(ptr(out)) = o
+				*(*uintptr)(win.Ptr(out)) = o
 				return 0
 			}),
 			syscall.NewCallback(func(uintptr) uintptr { return 1 }),
 			syscall.NewCallback(func(uintptr) uintptr { return 1 }),
-			syscall.NewCallback(func(o, a, b uintptr) uintptr { (*answer)(ptr(o)).fn(a, b); return 0 }),
+			syscall.NewCallback(func(o, a, b uintptr) uintptr { (*answer)(win.Ptr(o)).fn(a, b); return 0 }),
 		}
 	}
 	h := &answer{answerVt, comID(id), fn}
@@ -105,7 +106,7 @@ func comText(o uintptr, n int) string {
 		return ""
 	}
 	defer pComMem.Call(p)
-	return wstr(p, 4096)
+	return win.Wstr(p, 4096)
 }
 
 // webViewDLL finds the WebView2 that Windows keeps up to date.
@@ -115,8 +116,8 @@ func webViewDLL() string {
 		root syscall.Handle
 		path string
 	}{{syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\WOW6432Node\` + id}, {syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\` + id}, {syscall.HKEY_CURRENT_USER, `SOFTWARE\` + id}} {
-		if d := regGet(k.root, k.path, "EBWebView"); d != "" {
-			if f := filepath.Join(d, `EBWebView\x64\EmbeddedBrowserWebView.dll`); fileExists(f) {
+		if d := win.RegGet(k.root, k.path, "EBWebView"); d != "" {
+			if f := filepath.Join(d, `EBWebView\x64\EmbeddedBrowserWebView.dll`); win.FileExists(f) {
 				return f
 			}
 		}
@@ -132,11 +133,11 @@ func windowClass(link string) string { // one window for each recorder
 
 // showWindow brings up a window that is already open.
 func showWindow(link string) bool {
-	h, _, _ := pFindWindow.Call(up(u16(windowClass(link))), 0)
+	h, _, _ := pFindWindow.Call(win.At(win.UTF16(windowClass(link))), 0)
 	if h == 0 {
 		return false
 	}
-	if r, _, _ := pIsHung.Call(h); r != 0 {
+	if r, _, _ := win.ProcIsHung.Call(h); r != 0 {
 		return false
 	}
 	if r, _, _ := pIsIconic.Call(h); r != 0 {
@@ -153,7 +154,7 @@ func browse(link string) error {
 			return exec.Command(p, "--app="+link).Start()
 		}
 	}
-	return exec.Command(filepath.Join(windowsDir(), "explorer.exe"), link).Start()
+	return exec.Command(filepath.Join(win.WindowsDir(), "explorer.exe"), link).Start()
 }
 
 type window struct {
@@ -212,7 +213,7 @@ func runWindow(link, dir string) error {
 		})
 		w.fail(comCall(env, 3, w.hwnd, ctl))
 	})
-	if r, _, _ := make1.Call(1, 0, up(u16(dir)), 0, env); int32(r) < 0 {
+	if r, _, _ := make1.Call(1, 0, win.At(win.UTF16(dir)), 0, env); int32(r) < 0 {
 		w.fail(fmt.Errorf("WebView2 refused (%#x)", uint32(r)))
 	}
 	m := make([]byte, 48)
@@ -240,27 +241,27 @@ func (w *window) fail(err error) {
 // open makes the frame and shows it at once in the page's colour, so that
 // nothing flashes white while the page loads.
 func (w *window) open(class string) error {
-	inst, _, _ := pModuleHandle.Call(0)
+	inst, _, _ := win.ProcModuleHandle.Call(0)
 	self, _ := os.Executable()
 	var big, small uintptr
-	pExeIcons.Call(up(u16(self)), 0, uintptr(unsafe.Pointer(&big)), uintptr(unsafe.Pointer(&small)), 1)
+	pExeIcons.Call(win.At(win.UTF16(self)), 0, uintptr(unsafe.Pointer(&big)), uintptr(unsafe.Pointer(&small)), 1)
 	arrow, _, _ := pLoadCursor.Call(0, 32512)
-	name := u16(class)
-	wc := alloc(80)
+	name := win.UTF16(class)
+	wc := win.Alloc(80)
 	clear(wc)
 	decode.Le.PutUint32(wc, 80)
 	decode.Le.PutUint64(wc[8:], uint64(syscall.NewCallback(w.proc)))
 	decode.Le.PutUint64(wc[24:], uint64(inst))
 	decode.Le.PutUint64(wc[32:], uint64(big))
 	decode.Le.PutUint64(wc[40:], uint64(arrow))
-	decode.Le.PutUint64(wc[64:], uint64(up(name)))
+	decode.Le.PutUint64(wc[64:], uint64(win.At(name)))
 	decode.Le.PutUint64(wc[72:], uint64(small))
-	pRegClass.Call(addr(wc))
+	pRegClass.Call(win.Addr(wc))
 	var work [4]int32 // the screen without the taskbar
 	pSysParams.Call(0x30, 0, uintptr(unsafe.Pointer(&work[0])), 0)
 	sw, sh := work[2]-work[0], work[3]-work[1]
 	wd, ht := sw*88/100, sh*90/100
-	h, _, e := pCreateWin.Call(0, up(name), up(u16("LookyLook")), 0xCF0000, uintptr(work[0]+(sw-wd)/2), uintptr(work[1]+(sh-ht)/2), uintptr(wd), uintptr(ht), 0, 0, inst, 0)
+	h, _, e := pCreateWin.Call(0, win.At(name), win.At(win.UTF16("LookyLook")), 0xCF0000, uintptr(work[0]+(sw-wd)/2), uintptr(work[1]+(sh-ht)/2), uintptr(wd), uintptr(ht), 0, 0, inst, 0)
 	runtime.KeepAlive(name)
 	runtime.KeepAlive(wc)
 	if h == 0 {
@@ -287,7 +288,7 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		if wp == 0 {
 			break
 		}
-		top := (*int32)(ptr(lp + 4))
+		top := (*int32)(win.Ptr(lp + 4))
 		was := *top
 		pDefWin.Call(h, msg, wp, lp)
 		*top = was
@@ -310,7 +311,7 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 			if wp == 2 {
 				s = "maximised"
 			}
-			comCall(w.view, 33, up(u16(s)))
+			comCall(w.view, 33, win.At(win.UTF16(s)))
 		}
 		if w.ctl != 0 {
 			comCall(w.ctl, 4, uintptr(model.B2i(wp != 1))) // a minimised page rests
@@ -329,10 +330,10 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 		if d == 0 {
 			d = 96
 		}
-		*(*int32)(ptr(lp + 24)), *(*int32)(ptr(lp + 28)) = int32(720*d/96), int32(480*d/96)
+		*(*int32)(win.Ptr(lp + 24)), *(*int32)(win.Ptr(lp + 28)) = int32(720*d/96), int32(480*d/96)
 		return 0
 	case 0x2E0: // another screen, another scale
-		r := *(*[4]int32)(ptr(lp))
+		r := *(*[4]int32)(win.Ptr(lp))
 		pSetWinPos.Call(h, 0, uintptr(r[0]), uintptr(r[1]), uintptr(r[2]-r[0]), uintptr(r[3]-r[1]), 0x14)
 		return 0
 	case 0x10: // close
@@ -398,12 +399,12 @@ func (w *window) fill(ctl uintptr) error {
 		u := comText(e, 3)
 		comCall(e, 6, 1)
 		if strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") { // links open in the person's own browser
-			pShellExecute.Call(0, up(u16("open")), up(u16(u)), 0, 0, 1)
+			win.ProcShellExecute.Call(0, win.At(win.UTF16("open")), win.At(win.UTF16(u)), 0, 0, 1)
 		}
 	}), tk)
 	comCall(view, 46, onAnswer("f5f2b923-953e-4042-9f95-f3a118e1afd4", func(v, _ uintptr) {
 		if t := comText(v, 48); t != "" && !strings.HasPrefix(t, "127.0.0.1") {
-			pSetTitle.Call(w.hwnd, up(u16(t)))
+			pSetTitle.Call(w.hwnd, win.At(win.UTF16(t)))
 		}
 	}), tk)
 	comCall(view, 25, onAnswer("79e0aea4-990b-42d9-aa1d-0fcc2e5bc7f1", func(v, e uintptr) {
@@ -418,7 +419,7 @@ func (w *window) fill(ctl uintptr) error {
 	}), tk)
 	w.ctl, w.view = ctl, view
 	w.fit()
-	if err := comCall(view, 5, up(u16(w.link))); err != nil {
+	if err := comCall(view, 5, win.At(win.UTF16(w.link))); err != nil {
 		return err
 	}
 	w.up = true
@@ -446,7 +447,7 @@ func (w *window) order(s string) {
 		if z != 0 {
 			s = "maximised"
 		}
-		comCall(w.view, 33, up(u16(s)))
+		comCall(w.view, 33, win.At(win.UTF16(s)))
 	case "tone": // "tone 1b2229 dark"
 		hex, mode, _ := strings.Cut(rest, " ")
 		v, err := strconv.ParseUint(hex, 16, 24)
@@ -494,7 +495,7 @@ func closeWindows() {
 	for i := 0; i < 20; i++ {
 		any := false
 		for _, p := range []string{"47811", "47812", "47813"} {
-			if h, _, _ := pFindWindow.Call(up(u16("LookyLookWindow"+p)), 0); h != 0 {
+			if h, _, _ := pFindWindow.Call(win.At(win.UTF16("LookyLookWindow"+p)), 0); h != 0 {
 				pPostMsg.Call(h, 0x10, 0, 0)
 				any = true
 			}
