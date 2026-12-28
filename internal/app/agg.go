@@ -75,6 +75,7 @@ type sysSnap struct {
 	clk, cpuT, cpuW          float32
 	dact                     float32
 	dnam                     string
+	drives                   []model.DriveT
 	ni, no                   float32
 	fg                       uint32
 	hung                     bool
@@ -346,6 +347,7 @@ func (a *Agg) Finish(s int64) *model.Tick {
 	if y := d.sys; y != nil {
 		t.Mem, t.MTot, t.Com, t.CTot = model.R0(y.mem), model.R0(y.memTot), model.R0(y.com), model.R0(y.comTot)
 		t.Clk, t.CpuT, t.DAct, t.DNam = model.R1(y.clk), model.R1(y.cpuT), model.R1(y.dact), y.dnam
+		t.DrvT = y.drives
 		t.NI, t.NO, t.Hung, t.CpuW = model.R0(y.ni), model.R0(y.no), y.hung, model.R1(y.cpuW)
 		a.lastFg = y.fg
 	}

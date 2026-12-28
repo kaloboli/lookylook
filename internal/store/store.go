@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -387,8 +388,8 @@ func (s *Store) SaveJSON(name string, v any) error {
 // Fold turns several seconds into one point: averages for load, the worst
 // value for anything that shows up as lag.
 type Fold struct {
-	o                  model.Tick
-	N, fpsN, clkN, ctN float32
+	o             model.Tick
+	N, fpsN, clkN float32
 }
 
 func (f *Fold) Add(t *model.Tick) {
@@ -409,10 +410,7 @@ func (f *Fold) Add(t *model.Tick) {
 		o.Clk += t.Clk
 		f.clkN++
 	}
-	if t.CpuT > 0 {
-		o.CpuT += t.CpuT
-		f.ctN++
-	}
+	mx(&o.CpuT, t.CpuT)
 	o.Dpc += t.Dpc
 	if t.DpcMs > o.DpcMs {
 		o.DpcMs, o.DpcDrv = t.DpcMs, t.DpcDrv
@@ -440,6 +438,7 @@ func (f *Fold) Add(t *model.Tick) {
 	if t.DLat > o.DLat {
 		o.DLat, o.DNam = t.DLat, t.DNam
 	}
+	o.DrvT = hotter(o.DrvT, t.DrvT)
 	o.NI += t.NI
 	o.NO += t.NO
 	worst := func(a *float32, b float32) {
@@ -462,6 +461,30 @@ func (f *Fold) Add(t *model.Tick) {
 	}
 }
 
+// hotter keeps the highest temperature of every drive. The lists belong to the
+// seconds they came from, so a change is made in a copy.
+func hotter(a, b []model.DriveT) []model.DriveT {
+	if len(a) == 0 {
+		return b
+	}
+	own := false
+	for _, x := range b {
+		i := slices.IndexFunc(a, func(y model.DriveT) bool { return y.N == x.N })
+		if i >= 0 && a[i].C >= x.C {
+			continue
+		}
+		if !own {
+			a, own = slices.Clone(a), true
+		}
+		if i < 0 {
+			a = append(a, x)
+		} else {
+			a[i].C = x.C
+		}
+	}
+	return a
+}
+
 func (f *Fold) Done() model.Tick {
 	if f.N == 0 {
 		return model.Tick{}
@@ -476,9 +499,6 @@ func (f *Fold) Done() model.Tick {
 	}
 	if f.clkN > 0 {
 		o.Clk /= f.clkN
-	}
-	if f.ctN > 0 {
-		o.CpuT /= f.ctN
 	}
 	return o
 }

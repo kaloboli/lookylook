@@ -134,7 +134,8 @@ func (s *Sim) Tick(t int64) *model.Tick {
 	pos := func(v float32) float32 { return max(0, v) }
 	k := &model.Tick{T: t, Clk: 118 + n(1.5), CpuT: 62 + n(1) + float32(s.w(0, .3, -5, 6)), GPU: model.Clampf(88+n(3)+float32(s.w(1, .8, -9, 8)), 0, 100), GpuT: 64 + float32(s.w(2, .15, -3, 5)), GpuW: 176 + n(5), GpuMz: 2610,
 		VTot: 12282, MTot: 65200, CTot: 69300, DpcMs: pos(.18 + n(.05)), DpcDrv: "nvlddmkm.sys", Dpc: pos(.4 + n(.1)), DAct: pos(3 + n(2)), DLat: pos(.8 + n(.4)), DNam: "C:",
-		PG: pos(.6 + n(.12)), PN: 27 + n(1.3), HF: pos(6 + n(6)), Fg: s.ID["wow.exe"], Game: s.ID["wow.exe"]}
+		DrvT: []model.DriveT{{N: "Demo NVMe SSD 2TB", C: model.R0(51 + float32(s.w(3, .1, -4, 9)))}, {N: "Demo SATA SSD 1TB", C: model.R0(36 + float32(s.w(4, .05, -2, 3)))}},
+		PG:   pos(.6 + n(.12)), PN: 27 + n(1.3), HF: pos(6 + n(6)), Fg: s.ID["wow.exe"], Game: s.ID["wow.exe"]}
 	apps := map[string]*model.AppS{}
 	for _, a := range simApps {
 		if a.exe == "TiWorker.exe" && what != "update" {

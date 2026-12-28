@@ -164,6 +164,7 @@ var readings = []reading{
 		return float64(t.VMem / t.VTot * 100)
 	}, pctS, true},
 	{"Graphics card temperature", func(t *model.Tick) float64 { return orNone(t.GpuT) }, func(v float64) string { return fmt.Sprintf("%.0f °C", v) }, true},
+	{"Hottest drive", func(t *model.Tick) float64 { return orNone(model.Warmest(t.DrvT).C) }, func(v float64) string { return fmt.Sprintf("%.0f °C", v) }, true},
 	{"Processor power", func(t *model.Tick) float64 {
 		if t.CpuE {
 			return -1

@@ -41,6 +41,7 @@ type Recorder struct {
 	pingTo       atomic.Value
 	net          atomic.Pointer[netInfo]
 	fg           atomic.Uint32
+	drives       atomic.Pointer[[]model.DriveT]
 
 	descMu sync.Mutex
 	desc   map[string]string
@@ -258,6 +259,7 @@ func (r *Recorder) Start() {
 
 	r.guard("sys", "Memory, disk, network totals and power", r.systemLoop)
 	r.guard("gpu", "Graphics card per program", r.gpuLoop)
+	r.guard("drives", "Drive temperatures", r.driveLoop)
 
 	r.guard("stall", "Whole-PC freezes", func() error {
 		h.Source("stall", "Whole-PC freezes", 1, "Checks 100 times a second")
@@ -375,7 +377,7 @@ func (r *Recorder) systemLoop() error {
 		notes = append(notes, "counters unavailable")
 	}
 	var ad adapters
-	aidaSeen, wattsFrom := false, ""
+	tempFrom, wattsFrom := "", ""
 	n := 0
 	note := func() {
 		s := append([]string(nil), notes...)
@@ -385,13 +387,13 @@ func (r *Recorder) systemLoop() error {
 		default:
 			s = append(s, "processor power from "+wattsFrom)
 		}
-		if aidaSeen {
-			s = append(s, "processor temperature from AIDA64")
+		if tempFrom != "" {
+			s = append(s, "processor temperature from "+tempFrom)
 		} else {
-			s = append(s, "no processor temperature")
+			s = append(s, "no processor temperature, because Windows doesn't give it out")
 		}
-		if wattsFrom == "" || !aidaSeen {
-			s = append(s, "to measure what's missing, turn on Shared Memory in AIDA64 under File, Preferences, External Applications, and leave AIDA64 running")
+		if wattsFrom == "" || tempFrom == "" {
+			s = append(s, "to measure what's missing, leave Core Temp running, or AIDA64 with Shared Memory turned on under File, Preferences, External Applications")
 		}
 		r.hub.Source("sys", "Memory, disk, network totals and power", 1, model.UpFirst(strings.Join(s, "; ")))
 	}
@@ -420,16 +422,27 @@ func (r *Recorder) systemLoop() error {
 		if s.cpuW > 0 {
 			from = "Windows"
 		}
-		if n%2 == 0 || aidaSeen || wattsFrom == "AIDA64" {
+		if n%2 == 0 || tempFrom != "" || wattsFrom == "AIDA64" || wattsFrom == "Core Temp" {
 			t, w, _ := readAida()
+			who := "AIDA64"
+			if t == 0 {
+				t, w = readCoreTemp()
+				who = "Core Temp"
+			}
 			s.cpuT = t
 			if s.cpuW == 0 && w > 0 {
-				s.cpuW, from = w, "AIDA64"
+				s.cpuW, from = w, who
 			}
-			if t > 0 != aidaSeen {
-				aidaSeen = t > 0
+			if t == 0 {
+				who = ""
+			}
+			if who != tempFrom {
+				tempFrom = who
 				note()
 			}
+		}
+		if d := r.drives.Load(); d != nil {
+			s.drives = *d
 		}
 		if from != wattsFrom && n > 3 {
 			wattsFrom = from

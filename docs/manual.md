@@ -152,7 +152,8 @@ Every program gets a line a minute (kept 8 days) and a line an hour (kept 120 da
 | Graphics use and video memory per program | Windows GPU counters | No |
 | Graphics temperature, power, clock | NVIDIA driver (`nvml.dll`) | No |
 | Processor power | Windows' energy counters, or AIDA64. Without either, estimated from load and marked with ≈ | No |
-| Processor temperature | AIDA64, if its Shared Memory option is on | No |
+| Processor temperature | Core Temp while it runs, or AIDA64 with its Shared Memory option on. Windows itself doesn't give it out | No |
+| Drive temperatures | The drive's own sensor, through Windows' storage driver, four times a minute. A sleeping drive is left asleep | No |
 | Power per program | Estimated: measured watts above idle, shared out by use | No |
 | Hardware and drivers | Windows' device list, registry and the board's own tables | No |
 | Devices at home | Pings, fresh address checks (ARP), Bonjour, UPnP and Windows names, asked of each device | No |

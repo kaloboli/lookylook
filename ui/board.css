@@ -25,6 +25,14 @@ button.svc:hover{background:var(--raise)}
 .p-programs>header>.when{margin-left:0}
 .panel>header>h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:none;max-width:100%}
 .p-reading>header>h2,.p-activity>header>h2{flex:0 1 auto}
+/* ---- temperatures ---- */
+.heatrow{grid-template-columns:34px minmax(0,1fr) 58px}
+.row.heatrow .w{font:700 19px/1 var(--disp);color:var(--ink);font-size:19px}
+.heatrow .wrap{white-space:normal;overflow:visible}
+.hbar{display:block;position:relative;height:5px;border-radius:3px;background:var(--soft);margin:6px 0 4px}
+.hbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--c)}
+.hbar>.top{width:2px;top:-2px;bottom:-2px;margin-left:-1px;background:var(--ink3)}
+.each{display:flex;gap:9px;align-items:center}.each>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.csub.each{justify-content:flex-end}.each .swatch{width:8px;height:8px}
 .homerow{grid-template-columns:34px minmax(0,1fr) 20px 52px}
 .homerow .ic.dev{width:30px;height:30px;justify-self:center}
 

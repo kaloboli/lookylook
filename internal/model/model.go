@@ -33,11 +33,12 @@ type Tick struct {
 	CTot float32 `json:"cl"`
 	HF   float32 `json:"hf"` // pages read back from disk per second
 
-	DR   float32 `json:"dr"` // bytes/s
-	DW   float32 `json:"dw"`
-	DAct float32 `json:"da"` // busiest disk, % active
-	DLat float32 `json:"dl"` // slowest single disk request, ms
-	DNam string  `json:"dn,omitempty"`
+	DR   float32  `json:"dr"` // bytes/s
+	DW   float32  `json:"dw"`
+	DAct float32  `json:"da"` // busiest disk, % active
+	DLat float32  `json:"dl"` // slowest single disk request, ms
+	DNam string   `json:"dn,omitempty"`
+	DrvT []DriveT `json:"kt,omitempty"` // each drive that says how warm it is
 
 	NI float32 `json:"ni"` // bytes/s
 	NO float32 `json:"no"`
@@ -59,6 +60,23 @@ type Tick struct {
 	Conns []ConnS `json:"n,omitempty"`
 
 	Dt float32 `json:"-"` // real length of the sample, s
+}
+
+// DriveT is one drive's own temperature sensor. Whole ticks share these lists,
+// so a list is replaced, never changed.
+type DriveT struct {
+	N string  `json:"n"` // model
+	C float32 `json:"c"` // °C
+}
+
+// Warmest is the hottest drive, or nothing when none of them says.
+func Warmest(l []DriveT) (d DriveT) {
+	for _, x := range l {
+		if x.C > d.C {
+			d = x
+		}
+	}
+	return d
 }
 
 // AppS is one program during one second (all its processes together).

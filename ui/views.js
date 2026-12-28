@@ -4,6 +4,7 @@
 // ---------- lanes ----------
 // Coloured lanes are resources being used. Plain lanes are how it feels.
 const cpuW = t => (t.ce ? '≈ ' : '') + watt(t.cw);
+const warmest = t => Math.max(0, ...(t.kt || []).map(d => d.c)); // the hottest drive
 const LANES = {
   frames: { name: 'Frames', max: 40, fmt: ms, a: t => t.fp ? t.fx : null, b: t => t.fp ? t.fm : null, an: 'slowest frame', bn: 'typical frame', v: t => t.fp ? Math.round(t.fp) + ' fps' : 'No game', s: t => t.fp ? 'worst ' + ms(t.fx) : 'waits for a game in front' },
   cpu: { name: 'Processor', res: 'c', fix: 100, fmt: pct, a: t => t.c, b: t => t.cm, an: 'all cores', bn: 'busiest core', v: t => pct(t.c), s: t => 'busiest core ' + pct(t.cm) },
@@ -16,7 +17,7 @@ const LANES = {
   net: { name: 'Network', res: 'n', max: 1e5, fmt: rate, a: t => t.ni, b: t => t.no, an: 'down', bn: 'up', v: t => rate(t.ni), s: t => 'up ' + rate(t.no) },
   ping: { name: 'Ping', max: 60, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, b: t => t.pg > 0 ? t.pg : null, an: 'internet', bn: 'your router', lost: t => inet(t) === -1, v: t => inet(t) === -1 ? 'Lost' : inet(t) > 0 ? ms(inet(t)) : 'Off', s: t => t.pg === -1 ? 'router lost' : t.pg > 0 ? 'your router ' + ms(t.pg) : '' },
   intr: { name: 'Driver delays', max: 4, fmt: ms, a: t => Math.max(t.dm, t.st || 0), an: 'longest hold-up', v: t => t.st >= 60 ? 'Froze ' + ms(t.st) : ms(t.dm), s: t => t.dm >= .5 && t.dd ? t.dd : 'drivers behaving' },
-  temp: { name: 'Temperature', fix: 100, fmt: temp, a: t => t.gt || null, b: t => t.ct || null, an: 'graphics card', bn: 'processor', v: t => t.gt ? temp(t.gt) : 'No reading', s: t => t.ct ? 'processor ' + temp(t.ct) : 'graphics card' },
+  temp: { name: 'Temperature', fix: 100, fmt: temp, each: { g: t => t.gt || null, c: t => t.ct || null, d: t => warmest(t) || null }, an: 'graphics card, processor and hottest drive', v: t => { const h = Math.max(t.gt || 0, t.ct || 0, warmest(t)); return h ? temp(h) : 'No reading'; }, s: t => [['graphics card', t.gt], ['processor', t.ct], ['drive', warmest(t)]].filter(x => x[1]).map(x => x[0] + ' ' + temp(x[1])).join(', ') },
   vram: { name: 'Graphics memory', res: 'g', fix: 100, fmt: pct, a: t => t.vt ? t.v / t.vt * 100 : null, an: 'in use', v: t => mb(t.v || 0), s: t => t.vt ? 'of ' + Math.round(t.vt / 1024) + ' GB' : '' },
   io: { name: 'Disk speed', res: 'd', max: 1e7, fmt: rate, a: t => t.dr, b: t => t.dw, an: 'reading', bn: 'writing', v: t => rate(t.dr), s: t => 'writing ' + rate(t.dw) },
   wait: { name: 'Disk wait', max: 20, fmt: ms, a: t => t.dl, an: 'slowest request', v: t => ms(t.dl), s: () => 'slowest request' },
@@ -24,14 +25,14 @@ const LANES = {
   fault: { name: 'Memory reloads', max: 200, fmt: v => Math.round(v) + '/s', a: t => t.hf, an: 'pages fetched back from disk', v: t => Math.round(t.hf) + '/s', s: () => 'fetched back from disk' },
 };
 const PRESET = {
-  'Everyday': ['frames', 'cpu', 'gpu', 'cpuw', 'gpuw', 'disk', 'net', 'mem', 'ping', 'intr'],
+  'Everyday': ['frames', 'cpu', 'gpu', 'temp', 'cpuw', 'gpuw', 'disk', 'net', 'mem', 'ping', 'intr'],
   'Gaming': ['frames', 'gpu', 'vram', 'cpu', 'temp', 'power', 'ping', 'intr'],
   'Power and heat': ['cpuw', 'gpuw', 'temp', 'cpu', 'clock', 'gpu', 'frames'],
   'Network': ['net', 'ping', 'disk', 'cpu'],
   'Finding a freeze': ['intr', 'frames', 'wait', 'disk', 'fault', 'mem', 'cpu', 'gpu'],
 };
 let shown = (store('lanes') || PRESET.Everyday).filter(k => LANES[k]);
-if (shown.join() === 'frames,cpu,gpu,power,disk,net,mem,ping,intr') shown = PRESET.Everyday.slice(); // the older default, before processor power had its own lane
+if (['frames,cpu,gpu,power,disk,net,mem,ping,intr', 'frames,cpu,gpu,cpuw,gpuw,disk,net,mem,ping,intr'].includes(shown.join())) shown = PRESET.Everyday.slice(); // the older defaults, before processor power and temperature had their own lanes
 const HOT = { frames: 'frames', cpu: 'cpu', gpu: 'gpu', mem: 'mem', disk: 'disk', net: 'net', ping: 'ping', intr: 'intr' };
 
 function buildLanes() {
@@ -94,18 +95,19 @@ function draw() {
 function laneLines(g, l, pts, x, step, top, bot, col, wide) {
   let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
   const Y = v => bot - Math.min(1, v / mx) * (bot - top);
-  const line = (fn, c, area) => {
+  const line = (fn, c, area, thick = 1.3) => {
     let runs = [], cur = null, prev = 0;
     for (const p of pts) { const v = fn(p); if (v == null || (cur && p.t - prev > step * 2.6)) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(x(p.t + step / 2), Y(v)); }
     for (const r of runs) {
       g.beginPath(); for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[0], r[1]);
       if (r.length === 2) g.lineTo(r[0] + 1.5, r[1]);
-      g.strokeStyle = c; g.lineWidth = area ? 2.2 : 1.3; g.lineJoin = g.lineCap = 'round'; g.globalAlpha = area ? 1 : .75; g.stroke();
+      g.strokeStyle = c; g.lineWidth = area ? 2.2 : thick; g.lineJoin = g.lineCap = 'round'; g.globalAlpha = area || thick > 1.3 ? 1 : .75; g.stroke();
       if (area) { g.lineTo(r[r.length - 2], bot); g.lineTo(r[0], bot); g.closePath(); g.globalAlpha = 1; g.fillStyle = fade(g, c, top, bot, .46, .04); g.fill(); } g.globalAlpha = 1;
     }
   };
+  if (l.each) for (const k in l.each) line(l.each[k], css(RES[k].col), false, 2);
   if (l.b) line(l.b, css('--ink3'), false);
-  line(l.a, col, true);
+  if (l.a) line(l.a, col, true);
   if (l.lost) { g.fillStyle = css('--lag'); for (const p of pts) if (l.lost(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }
   return mx;
 }
@@ -138,13 +140,18 @@ function stack(g, l, y, h, C) {
   });
   scaleText(g, r.fmt(mx), W, y);
 }
+// What's under a lane's name. A lane of several things names each by its colour.
+function sayLane(l, e, t) {
+  const s = t ? l.s(t) : ''; if (!l.each) { e.textContent = s; return; }
+  e.classList.add('each'); e.title = s; e.setAttribute('aria-label', s); e.replaceChildren(...(t ? Object.keys(l.each) : []).filter(k => l.each[k](t)).map(k => add(el('span'), swatch(k), l.fmt(l.each[k](t)))));
+}
 function labels() {
   const i = S.open && S.inc.get(S.open);
   const t = S.hover != null ? nearest(S.hover) : i ? nearest((i.t0 + i.t1) / 2) : S.pin != null ? (S.pinTick || nearest(S.pin)) : S.last;
   const lane = i && i.causes[0] && i.causes[0].lane;
   for (const k of shown) {
     const l = LANES[k]; if (!l.e) continue;
-    l.e.v.textContent = t ? l.v(t) : ''; const s = t ? l.s(t) : ''; l.e.s.textContent = s; l.e.box.classList.toggle('bare', !s);
+    l.e.v.textContent = t ? l.v(t) : ''; const s = t ? l.s(t) : ''; sayLane(l, l.e.s, t); l.e.box.classList.toggle('bare', !s);
     l.e.box.classList.toggle('hot', HOT[lane] === k);
     if (k === S.lens) {
       const q = stackParts(); l.e.list.replaceChildren();

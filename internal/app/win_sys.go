@@ -469,6 +469,21 @@ func readAida() (temp, watts float32, ok bool) {
 	return parseAida(s), parseWatts(s), true
 }
 
+// readCoreTemp asks Core Temp, a small free program that shares what it reads.
+func readCoreTemp() (temp, watts float32) {
+	h, _, _ := win.ProcOpenMap.Call(4, 0, win.At(win.UTF16("CoreTempMappingObjectEx")))
+	if h == 0 {
+		return 0, 0
+	}
+	defer win.CloseHandle(h)
+	v, _, _ := win.ProcMapView.Call(h, 4, 0, 0, decode.CoreTempSize)
+	if v == 0 {
+		return 0, 0
+	}
+	defer win.ProcUnmap.Call(v)
+	return decode.CoreTemp(unsafe.Slice((*byte)(win.Ptr(v)), decode.CoreTempSize))
+}
+
 // aidaText reads the shared block. One AIDA64 release wrote it in two-byte characters.
 func aidaText(b []byte) string {
 	if len(b) > 3 && b[0] != 0 && b[1] == 0 && b[2] != 0 {
