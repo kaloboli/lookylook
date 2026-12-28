@@ -7,6 +7,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // demoNet is an invented home, so the page can be tried without a network.
@@ -155,7 +157,7 @@ func demoHome(h *Hub, on bool) *HomeNet {
 		if d.added {
 			continue
 		}
-		v := &NetDev{ID: hashID("dev|" + d.mac), MAC: d.mac, IP: d.ip, Clue: d.clue, First: now - 9*86400_000, Seen: now - 30_000, Since: now - int64(3+i)*86400_000, Up: true, Known: true, Pings: 900}
+		v := &NetDev{ID: model.HashID("dev|" + d.mac), MAC: d.mac, IP: d.ip, Clue: d.clue, First: now - 9*86400_000, Seen: now - 30_000, Since: now - int64(3+i)*86400_000, Up: true, Known: true, Pings: 900}
 		v.Clue.T = now - 3600_000
 		if d.off != nil {
 			v.Up, v.Seen = false, now-int64(d.off2(i))

@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Finding, fetching and checking a new version. Putting it in place is up to
@@ -242,7 +244,7 @@ func (u *Updater) latest() (*release, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := r.Files[runtime.GOOS+"-"+runtime.GOARCH]; !ok || !newer(r.Version, version) {
+	if _, ok := r.Files[runtime.GOOS+"-"+runtime.GOARCH]; !ok || !newer(r.Version, model.Version) {
 		return nil, nil
 	}
 	return r, nil
@@ -282,7 +284,7 @@ func (u *Updater) Install() error {
 			why = u.failed()
 		}
 		u.set(func(s *updateState) {
-			s.Stage, s.Err = "idle", firstNonEmpty(why, "The new version didn't start, so this one carries on")
+			s.Stage, s.Err = "idle", model.FirstNonEmpty(why, "The new version didn't start, so this one carries on")
 		})
 	})
 	return nil

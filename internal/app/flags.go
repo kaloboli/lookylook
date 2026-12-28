@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Flags are changes from this PC's own normal that a careful person would want
@@ -41,9 +43,9 @@ type Auto struct {
 
 type Flagger struct {
 	mu    sync.Mutex
-	flags map[string]*Flag
+	flags map[string]*model.Flag
 	base  Baseline
-	emit  func(*Flag)
+	emit  func(*model.Flag)
 	save  func()
 	up    map[string]*upload
 	fails []int64
@@ -58,12 +60,12 @@ type upload struct {
 }
 
 func NewFlagger() *Flagger {
-	return &Flagger{flags: map[string]*Flag{}, up: map[string]*upload{},
+	return &Flagger{flags: map[string]*model.Flag{}, up: map[string]*upload{},
 		base: Baseline{Autos: map[string]string{}, Listen: map[string]bool{}, Net: map[string]string{}}}
 }
 
-func (f *Flagger) add(fl Flag) {
-	fl.ID = hashID(fl.Rule + "|" + fl.App + "|" + fl.Detail)
+func (f *Flagger) add(fl model.Flag) {
+	fl.ID = model.HashID(fl.Rule + "|" + fl.App + "|" + fl.Detail)
 	if x := f.flags[fl.ID]; x != nil {
 		if x.Arch > 0 && !x.Known && fl.T > x.Arch { // archived, and now it happened again
 			x.Arch, x.T, x.Sev = 0, fl.T, max(x.Sev, fl.Sev)
@@ -115,14 +117,6 @@ var (
 		"mshta.exe": true, "regsvr32.exe": true, "rundll32.exe": true, "certutil.exe": true, "bitsadmin.exe": true}
 )
 
-func short(s string, n int) string {
-	r := []rune(strings.TrimSpace(s))
-	if len(r) > n {
-		return string(r[:n]) + "…"
-	}
-	return string(r)
-}
-
 func winBase(p string) string {
 	p = strings.ReplaceAll(p, `\`, "/")
 	return filepath.Base(p)
@@ -153,7 +147,7 @@ func (f *Flagger) Started(p ProcStart) {
 			good = good || (len(dir) > 2 && dir[2:] == want)
 		}
 		if !good {
-			f.add(Flag{T: p.T, Sev: 3, Rule: "impostor", App: p.App, Title: p.Exe + " is running from the wrong place",
+			f.add(model.Flag{T: p.T, Sev: 3, Rule: "impostor", App: p.App, Title: p.Exe + " is running from the wrong place",
 				Why:    "That name belongs to a core part of Windows, which only ever runs from the Windows folder. Malware borrows these names to blend in.",
 				Benign: "Rare. Some developer tools ship copies.",
 				Next:   "Run a full Defender scan and look the file up before trusting it.", Detail: p.Path})
@@ -163,10 +157,10 @@ func (f *Flagger) Started(p ProcStart) {
 	cmd := p.Cmd
 	if scriptHost[exe] && cmd != "" {
 		if doc, ok := docParent[strings.ToLower(p.ParentExe)]; ok {
-			f.add(Flag{T: p.T, Sev: 3, Rule: "docscript", App: p.App, Title: doc + " started a command line",
+			f.add(model.Flag{T: p.T, Sev: 3, Rule: "docscript", App: p.App, Title: doc + " started a command line",
 				Why:    "Documents have no reason to run commands. It is how booby-trapped attachments start.",
 				Benign: "A company add-in or macro you use on purpose.",
-				Next:   "Close the document, and scan it before opening it again.", Detail: short(cmd, 300)})
+				Next:   "Close the document, and scan it before opening it again.", Detail: model.Short(cmd, 300)})
 		}
 		switch {
 		case (exe == "powershell.exe" || exe == "pwsh.exe") && reEnc.MatchString(cmd):
@@ -174,29 +168,29 @@ func (f *Flagger) Started(p ProcStart) {
 			if looseFolder(p.ParentExe) != "" || reHidden.MatchString(cmd) {
 				sev = 3
 			}
-			f.add(Flag{T: p.T, Sev: sev, Rule: "encoded", App: p.App, Title: "A scrambled PowerShell command ran",
+			f.add(model.Flag{T: p.T, Sev: sev, Rule: "encoded", App: p.App, Title: "A scrambled PowerShell command ran",
 				Why:    "The command was encoded so it can't be read at a glance. Attack tools do this to hide what they run.",
 				Benign: "Installers, device managers and some game launchers also do it.",
-				Next:   "It was started by " + orUnknown(p.ParentExe) + ". If you know that program, you're fine.", Detail: short(cmd, 300)})
+				Next:   "It was started by " + orUnknown(p.ParentExe) + ". If you know that program, you're fine.", Detail: model.Short(cmd, 300)})
 		case reFetch.MatchString(cmd),
 			exe == "mshta.exe" && strings.Contains(strings.ToLower(cmd), "http"),
 			exe == "regsvr32.exe" && strings.Contains(strings.ToLower(cmd), "/i:http"),
 			exe == "certutil.exe" && strings.Contains(strings.ToLower(cmd), "urlcache"):
-			f.add(Flag{T: p.T, Sev: 3, Rule: "fetchrun", App: p.App, Title: "A script downloaded something and ran it",
+			f.add(model.Flag{T: p.T, Sev: 3, Rule: "fetchrun", App: p.App, Title: "A script downloaded something and ran it",
 				Why:    "One command fetched code from the internet and ran it straight away, with nothing saved for antivirus to check first.",
 				Benign: "Developer tools such as Scoop, Chocolatey and Rust install this way. Fine if you just ran one.",
-				Next:   "If you didn't start this yourself, disconnect and run a full Defender scan.", Detail: short(cmd, 300)})
+				Next:   "If you didn't start this yourself, disconnect and run a full Defender scan.", Detail: model.Short(cmd, 300)})
 		}
 	}
 
 	if where := looseFolder(p.Path); where != "" && (p.Signed == 2 || p.Signed == 3) {
-		f.add(Flag{T: p.T, Sev: 2, Rule: "loose", App: p.App, Title: p.Exe + " is unsigned and ran from " + where,
+		f.add(model.Flag{T: p.T, Sev: 2, Rule: "loose", App: p.App, Title: p.Exe + " is unsigned and ran from " + where,
 			Why:    "No publisher stands behind this file, and that folder is where unwanted downloads end up.",
 			Benign: "Small free tools and installers often look like this.",
 			Next:   "If you didn't open it, delete it and scan the PC.", Detail: p.Path})
 	}
 	if p.Signed == 3 {
-		f.add(Flag{T: p.T, Sev: 3, Rule: "tampered", App: p.App, Title: p.Exe + " was changed after its maker signed it",
+		f.add(model.Flag{T: p.T, Sev: 3, Rule: "tampered", App: p.App, Title: p.Exe + " was changed after its maker signed it",
 			Why:    "The file's signature no longer matches its contents, so something altered it.",
 			Benign: "Game mods and cracks do this. So does a damaged download.",
 			Next:   "Reinstall the program from its official source.", Detail: p.Path})
@@ -211,7 +205,7 @@ func orUnknown(s string) string {
 }
 
 // Online is called the first time a program ever uses the internet.
-func (f *Flagger) Online(t int64, a *AppInfo, host string) {
+func (f *Flagger) Online(t int64, a *model.AppInfo, host string) {
 	if a == nil || a.Signed != 2 || a.Path == "" || strings.EqualFold(a.Path, ownPath) {
 		return
 	}
@@ -234,12 +228,12 @@ func (f *Flagger) Online(t int64, a *AppInfo, host string) {
 	if host != "" {
 		d += "\nFirst contact: " + host
 	}
-	f.add(Flag{T: t, Sev: sev, Rule: "online", App: a.ID, Title: a.Name + " went online for the first time", Why: why,
+	f.add(model.Flag{T: t, Sev: sev, Rule: "online", App: a.ID, Title: a.Name + " went online for the first time", Why: why,
 		Benign: "Indie games, mods and your own tools are often unsigned.",
 		Next:   "Check you recognise the program and who it is talking to.", Detail: d})
 }
 
-func (f *Flagger) Listening(t int64, a *AppInfo, port uint16, proto string) {
+func (f *Flagger) Listening(t int64, a *model.AppInfo, port uint16, proto string) {
 	if a == nil || a.Kind != "app" {
 		return
 	}
@@ -258,7 +252,7 @@ func (f *Flagger) Listening(t int64, a *AppInfo, port uint16, proto string) {
 	if a.Signed == 2 {
 		sev = 2
 	}
-	f.add(Flag{T: t, Sev: sev, Rule: "listen", App: a.ID, Title: a.Name + " now accepts connections from your network",
+	f.add(model.Flag{T: t, Sev: sev, Rule: "listen", App: a.ID, Title: a.Name + " now accepts connections from your network",
 		Why:    fmt.Sprintf("It opened %s port %d to other devices, which it hadn't done before.", proto, port),
 		Benign: "Games, casting apps, and developer tools do this.",
 		Next:   "Fine if you use it for multiplayer or sharing. Otherwise look at its settings.", Detail: a.Path})
@@ -314,7 +308,7 @@ func (f *Flagger) Autos(t int64, list []Auto) {
 		if had {
 			d += "\nBefore: " + old
 		}
-		f.add(Flag{T: t, Sev: sev, Rule: "autostart", Title: title, Why: why,
+		f.add(model.Flag{T: t, Sev: sev, Rule: "autostart", Title: title, Why: why,
 			Benign: "Normal just after you install or update something.",
 			Next:   "Didn't install anything? Turn it off in Task Manager, Startup apps, then look it up.", Detail: d})
 	}
@@ -353,15 +347,15 @@ func (f *Flagger) NetConfig(t int64, key, val string) {
 	if key == "proxy" && val == "" {
 		return
 	}
-	d := "Now: " + short(val, 300)
+	d := "Now: " + model.Short(val, 300)
 	if old != "" {
-		d += "\nBefore: " + short(old, 300)
+		d += "\nBefore: " + model.Short(old, 300)
 	}
-	f.add(Flag{T: t, Sev: sev, Rule: "netconfig", Title: name, Why: why, Benign: benign, Next: "If you didn't change this, find out what did before signing in anywhere.", Detail: d})
+	f.add(model.Flag{T: t, Sev: sev, Rule: "netconfig", Title: name, Why: why, Benign: benign, Next: "If you didn't change this, find out what did before signing in anywhere.", Detail: d})
 }
 
 // Event turns the few log entries that matter for security into flags.
-func (f *Flagger) Event(e *RawEvent) {
+func (f *Flagger) Event(e *model.RawEvent) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	p := strings.ToLower(e.Prov)
@@ -380,12 +374,12 @@ func (f *Flagger) Event(e *RawEvent) {
 		if looseFolder(path) != "" || strings.Contains(strings.ToLower(path), "powershell") || strings.Contains(strings.ToLower(path), "cmd.exe") {
 			sev = 3
 		}
-		f.add(Flag{T: e.T, Sev: sev, Rule: "service", Title: "New background service: " + short(name, 60),
+		f.add(model.Flag{T: e.T, Sev: sev, Rule: "service", Title: "New background service: " + model.Short(name, 60),
 			Why:    "Services run without a window and with high rights, so a new one is worth a glance.",
 			Benign: "Games with anti-cheat, drivers and hardware monitors install them.",
 			Next:   "Check the name matches something you installed around then.", Detail: path})
 	case (p == "microsoft-windows-eventlog" && (e.ID == 1102 || e.ID == 104)):
-		f.add(Flag{T: e.T, Sev: 3, Rule: "logclear", Title: "Someone cleared a Windows log",
+		f.add(model.Flag{T: e.T, Sev: 3, Rule: "logclear", Title: "Someone cleared a Windows log",
 			Why:    "Clearing logs removes the traces of what happened before. Windows never does it by itself.",
 			Benign: "Cleaner tools such as CCleaner do it if you tell them to.",
 			Next:   "If that wasn't you or a cleaner, run a full Defender scan.", Detail: fmt.Sprintf("%s, %s", get("Channel"), time.UnixMilli(e.T).Format("2 Jan 15:04"))})
@@ -393,11 +387,11 @@ func (f *Flagger) Event(e *RawEvent) {
 		threat, path := get("Threat Name"), get("Path")
 		switch e.ID {
 		case 1116, 1006:
-			f.add(Flag{T: e.T, Sev: 3, Rule: "malware", Title: "Defender found " + orWord(threat, "malware"),
+			f.add(model.Flag{T: e.T, Sev: 3, Rule: "malware", Title: "Defender found " + orWord(threat, "malware"),
 				Why: "Windows' own antivirus identified this file as harmful.", Benign: "False alarms happen with game mods and cracks.",
 				Next: "Open Windows Security, Protection history, and check it was removed.", Detail: path})
 		case 5001, 5010, 5012:
-			f.add(Flag{T: e.T, Sev: 3, Rule: "avoff", Title: "Defender protection was switched off",
+			f.add(model.Flag{T: e.T, Sev: 3, Rule: "avoff", Title: "Defender protection was switched off",
 				Why: "Malware often turns it off first.", Benign: "Installing another antivirus does it too.",
 				Next: "Open Windows Security and turn real-time protection back on.", Detail: time.UnixMilli(e.T).Format("2 Jan 15:04")})
 		}
@@ -410,14 +404,14 @@ func (f *Flagger) Event(e *RawEvent) {
 		}
 		f.fails = append(keep, e.T)
 		if len(f.fails) == 6 {
-			f.add(Flag{T: e.T, Sev: 2, Rule: "logon", Title: "Repeated failed sign-ins",
+			f.add(model.Flag{T: e.T, Sev: 2, Rule: "logon", Title: "Repeated failed sign-ins",
 				Why:    "Six wrong passwords in ten minutes looks like guessing.",
 				Benign: "A saved password that is out of date, often from another device on your network.",
 				Next:   "Check where they came from. If Remote Desktop is on and you don't use it, turn it off.",
 				Detail: fmt.Sprintf("Account %s, from %s, %s", orWord(get("TargetUserName"), "unknown"), orWord(get("IpAddress"), "this PC"), time.UnixMilli(e.T).Format("2 Jan 15:04"))})
 		}
 	case p == "microsoft-windows-security-auditing" && e.ID == 4720:
-		f.add(Flag{T: e.T, Sev: 2, Rule: "newuser", Title: "A new Windows account was created", Why: "A hidden extra account is a way back in.",
+		f.add(model.Flag{T: e.T, Sev: 2, Rule: "newuser", Title: "A new Windows account was created", Why: "A hidden extra account is a way back in.",
 			Benign: "You added a user, or a tool like Docker or a game service did.", Next: "Check Settings, Accounts, Other users.", Detail: get("TargetUserName")})
 	}
 }
@@ -430,7 +424,7 @@ func orWord(a, b string) string {
 }
 
 // Traffic watches for programs sending far more than they normally do.
-func (f *Flagger) Traffic(t *Tick, info func(string) *AppInfo) {
+func (f *Flagger) Traffic(t *model.Tick, info func(string) *model.AppInfo) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	m := t.T / 60000
@@ -468,7 +462,7 @@ func (f *Flagger) Traffic(t *Tick, info func(string) *AppInfo) {
 				if a.Signed == 2 {
 					sev = 2
 				}
-				f.add(Flag{T: t.T, Sev: sev, Rule: "upload", App: s.K, Title: fmt.Sprintf("%s sent %s in ten minutes", a.Name, fmtBytes(sum)),
+				f.add(model.Flag{T: t.T, Sev: sev, Rule: "upload", App: s.K, Title: fmt.Sprintf("%s sent %s in ten minutes", a.Name, model.FmtBytes(sum)),
 					Why:    "That is far more than it normally uploads, and it wasn't the program you were using.",
 					Benign: "Cloud backup, game sharing or a video call.",
 					Next:   "See who it is talking to on the Network page.", Detail: time.UnixMilli(t.T).Format("2 Jan")})
@@ -498,14 +492,14 @@ func (f *Flagger) Tick(now int64) {
 	}
 }
 
-func (f *Flagger) List() []*Flag {
+func (f *Flagger) List() []*model.Flag {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.listLocked()
 }
 
-func (f *Flagger) listLocked() []*Flag {
-	out := make([]*Flag, 0, len(f.flags))
+func (f *Flagger) listLocked() []*model.Flag {
+	out := make([]*model.Flag, 0, len(f.flags))
 	for _, x := range f.flags {
 		c := *x
 		out = append(out, &c)
@@ -513,7 +507,7 @@ func (f *Flagger) listLocked() []*Flag {
 	return out
 }
 
-func (f *Flagger) SetKnown(id string, known bool) *Flag {
+func (f *Flagger) SetKnown(id string, known bool) *model.Flag {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	x := f.flags[id]
@@ -531,9 +525,9 @@ func (f *Flagger) SetKnown(id string, known bool) *Flag {
 var ownPath, _ = os.Executable()
 
 // Home takes a warning about the home network.
-func (f *Flagger) Home(fl Flag) string {
+func (f *Flagger) Home(fl model.Flag) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.add(fl)
-	return hashID(fl.Rule + "|" + fl.App + "|" + fl.Detail)
+	return model.HashID(fl.Rule + "|" + fl.App + "|" + fl.Detail)
 }

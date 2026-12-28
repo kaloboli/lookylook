@@ -6,6 +6,8 @@ import (
 	"math/rand"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Demo mode replays scripted trouble through the same detector, store and page
@@ -48,7 +50,7 @@ type Sim struct {
 	r      *rand.Rand
 	id     map[string]string
 	mu     sync.Mutex
-	frames []FramePt
+	frames []model.FramePt
 	walk   [8]float64
 	idle   [2]float32
 	t0     int64
@@ -58,20 +60,20 @@ func NewSim(h *Hub) *Sim {
 	s := &Sim{h: h, r: rand.New(rand.NewSource(7)), id: map[string]string{}, idle: [2]float32{21, 14}}
 	now := time.Now().UnixMilli()
 	for _, a := range simApps {
-		id := hashID(a.path + a.exe + a.svc)
+		id := model.HashID(a.path + a.exe + a.svc)
 		s.id[a.exe+a.svc] = id
-		inf := AppInfo{ID: id, Name: a.name, Exe: a.exe, Path: a.path, Signer: a.signer, Signed: a.signed, First: now - 40*86400_000, Kind: a.kind, Svc: a.svc}
+		inf := model.AppInfo{ID: id, Name: a.name, Exe: a.exe, Path: a.path, Signer: a.signer, Signed: a.signed, First: now - 40*86400_000, Kind: a.kind, Svc: a.svc}
 		inf.Began = now - 5*3600_000
 		switch a.exe {
 		case "MapSniffer.exe":
-			inf.First, inf.Net, inf.Began, inf.By = now-3600_000, now-3000_000, now-3000_000, hashID(`C:\Windows\explorer.exe`+"explorer.exe")
+			inf.First, inf.Net, inf.Began, inf.By = now-3600_000, now-3000_000, now-3000_000, model.HashID(`C:\Windows\explorer.exe`+"explorer.exe")
 			inf.Auto = "your sign-in programs"
 		case "chrome.exe":
 			inf.Front, inf.Ver, inf.Co = now-82*60_000, "151.0.7730.61", "Google LLC"
 		case "discord.exe", "aida64.exe", "Spotify.exe", "wow.exe":
-			inf.By = hashID(`C:\Windows\explorer.exe` + "explorer.exe")
+			inf.By = model.HashID(`C:\Windows\explorer.exe` + "explorer.exe")
 		case "steamwebhelper.exe":
-			inf.By = hashID(`C:\Program Files (x86)\Steam\steam.exe` + "steam.exe")
+			inf.By = model.HashID(`C:\Program Files (x86)\Steam\steam.exe` + "steam.exe")
 		case "steam.exe", "OneDrive.exe", "logioptionsplus_agent.exe":
 			inf.Auto = "your sign-in programs"
 		case "QuietTray64.exe":
@@ -85,10 +87,10 @@ func NewSim(h *Hub) *Sim {
 	return s
 }
 
-func (s *Sim) window(app string, t0, t1 int64) []FramePt {
+func (s *Sim) window(app string, t0, t1 int64) []model.FramePt {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var o []FramePt
+	var o []model.FramePt
 	for _, f := range s.frames {
 		if f.T >= t0 && f.T <= t1 {
 			o = append(o, f)
@@ -98,7 +100,7 @@ func (s *Sim) window(app string, t0, t1 int64) []FramePt {
 }
 
 func (s *Sim) w(i int, step, lo, hi float64) float64 {
-	s.walk[i] = clamp(s.walk[i]+s.r.NormFloat64()*step, lo, hi)
+	s.walk[i] = model.Clamp(s.walk[i]+s.r.NormFloat64()*step, lo, hi)
 	return s.walk[i]
 }
 
@@ -109,7 +111,7 @@ var simPlan = []struct {
 
 const simCycle = 1800
 
-func (s *Sim) Tick(t int64) *Tick {
+func (s *Sim) Tick(t int64) *model.Tick {
 	sec := int((t / 1000) % simCycle)
 	what, phase := "", 0
 	for _, p := range simPlan {
@@ -119,16 +121,16 @@ func (s *Sim) Tick(t int64) *Tick {
 	}
 	n := func(sd float32) float32 { return float32(s.r.NormFloat64()) * sd }
 	pos := func(v float32) float32 { return max(0, v) }
-	k := &Tick{T: t, Clk: 118 + n(1.5), CpuT: 62 + n(1) + float32(s.w(0, .3, -5, 6)), GPU: clampf(88+n(3)+float32(s.w(1, .8, -9, 8)), 0, 100), GpuT: 64 + float32(s.w(2, .15, -3, 5)), GpuW: 176 + n(5), GpuMz: 2610,
+	k := &model.Tick{T: t, Clk: 118 + n(1.5), CpuT: 62 + n(1) + float32(s.w(0, .3, -5, 6)), GPU: model.Clampf(88+n(3)+float32(s.w(1, .8, -9, 8)), 0, 100), GpuT: 64 + float32(s.w(2, .15, -3, 5)), GpuW: 176 + n(5), GpuMz: 2610,
 		VTot: 12282, MTot: 65200, CTot: 69300, DpcMs: pos(.18 + n(.05)), DpcDrv: "nvlddmkm.sys", Dpc: pos(.4 + n(.1)), DAct: pos(3 + n(2)), DLat: pos(.8 + n(.4)), DNam: "C:",
 		PG: pos(.6 + n(.12)), PN: 27 + n(1.3), HF: pos(6 + n(6)), Fg: s.id["wow.exe"], Game: s.id["wow.exe"]}
-	apps := map[string]*AppS{}
+	apps := map[string]*model.AppS{}
 	for _, a := range simApps {
 		if a.exe == "TiWorker.exe" && what != "update" {
 			continue
 		}
 		j := 1 + float32(s.r.NormFloat64())*.12
-		x := &AppS{K: s.id[a.exe+a.svc], N: a.n, C: pos(a.cpu * j), G: pos(a.gpu * j), V: a.vram, M: a.mem * (1 + n(.004))}
+		x := &model.AppS{K: s.id[a.exe+a.svc], N: a.n, C: pos(a.cpu * j), G: pos(a.gpu * j), V: a.vram, M: a.mem * (1 + n(.004))}
 		x.P = x.C * 1.25
 		apps[a.exe+a.svc] = x
 	}
@@ -201,7 +203,7 @@ func (s *Sim) Tick(t int64) *Tick {
 			k.Stall = 1340
 			hit(1, 1330, 1360)
 			k.DLat = 1300
-			s.h.AddEvent(&RawEvent{Chan: "System", Prov: "stornvme", ID: 129, Level: 3, T: t + 300, Msg: `Reset to device, \Device\RaidPort1, was issued.`})
+			s.h.AddEvent(&model.RawEvent{Chan: "System", Prov: "stornvme", ID: 129, Level: 3, T: t + 300, Msg: `Reset to device, \Device\RaidPort1, was issued.`})
 		}
 	case "update":
 		a := apps["TiWorker.exe"]
@@ -224,7 +226,7 @@ func (s *Sim) Tick(t int64) *Tick {
 			k.PN, k.P2 = -1, -1
 		}
 	}
-	var frames []FramePt
+	var frames []model.FramePt
 	at := float32(0)
 	hi := 0
 	for at < 1000 {
@@ -233,7 +235,7 @@ func (s *Sim) Tick(t int64) *Tick {
 			f = hits[hi+1]
 			hi += 2
 		}
-		frames = append(frames, FramePt{T: t + int64(at), Ms: f})
+		frames = append(frames, model.FramePt{T: t + int64(at), Ms: f})
 		at += f
 		k.FMax = max(k.FMax, f)
 	}
@@ -243,7 +245,7 @@ func (s *Sim) Tick(t int64) *Tick {
 	s.mu.Lock()
 	s.frames = append(s.frames, frames...)
 	if len(s.frames) > 14000 {
-		s.frames = append([]FramePt(nil), s.frames[len(s.frames)-9000:]...)
+		s.frames = append([]model.FramePt(nil), s.frames[len(s.frames)-9000:]...)
 	}
 	s.mu.Unlock()
 
@@ -279,12 +281,12 @@ func (s *Sim) Tick(t int64) *Tick {
 		if i == 2 {
 			v = 78 + n(5)
 		}
-		k.Cores = append(k.Cores, uint8(clampf(v, 0, 100)))
+		k.Cores = append(k.Cores, uint8(model.Clampf(v, 0, 100)))
 		k.Core = max(k.Core, float32(k.Cores[i]))
 	}
 	cn := func(app, host, addr string, port uint16, udp bool, in, out, rt float32) {
 		if x := apps[app]; x != nil {
-			k.Conns = append(k.Conns, ConnS{K: x.K, H: host, A: addr, P: port, U: udp, I: in, O: out, RT: rt})
+			k.Conns = append(k.Conns, model.ConnS{K: x.K, H: host, A: addr, P: port, U: udp, I: in, O: out, RT: rt})
 		}
 	}
 	s.filler(k)
@@ -302,30 +304,28 @@ func (s *Sim) Tick(t int64) *Tick {
 // the load of a real PC rather than the tidy one in the script.
 var simBusy int
 
-func (s *Sim) filler(k *Tick) {
+func (s *Sim) filler(k *model.Tick) {
 	for i := 0; i < simBusy; i++ {
-		id := hashID(fmt.Sprint("filler", i))
+		id := model.HashID(fmt.Sprint("filler", i))
 		if s.h.App(id) == nil {
-			s.h.PutApp(AppInfo{ID: id, Name: fmt.Sprint("Background helper ", i), Exe: fmt.Sprint("helper", i, ".exe"), Path: fmt.Sprintf(`C:\\Program Files\\Helper %d\\helper%d.exe`, i, i), Kind: []string{"app", "service", "windows"}[i%3], Signed: 1, Signer: "Demo Publisher", First: k.T})
+			s.h.PutApp(model.AppInfo{ID: id, Name: fmt.Sprint("Background helper ", i), Exe: fmt.Sprint("helper", i, ".exe"), Path: fmt.Sprintf(`C:\\Program Files\\Helper %d\\helper%d.exe`, i, i), Kind: []string{"app", "service", "windows"}[i%3], Signed: 1, Signer: "Demo Publisher", First: k.T})
 		}
 		v := float32(s.r.Float64())
-		a := AppS{K: id, N: 1 + i%4, M: 12 + float32(i%17)*9 + v, C: r1(v * v * .5)}
+		a := model.AppS{K: id, N: 1 + i%4, M: 12 + float32(i%17)*9 + v, C: model.R1(v * v * .5)}
 		if i%5 == 0 {
 			a.R, a.W = v*2e4, v*6e4
 		}
 		if i%2 == 0 {
 			a.I, a.O = v*900, v*700
-			k.Conns = append(k.Conns, ConnS{K: id, H: fmt.Sprintf("host%d.example%d.com", i, i%7), A: fmt.Sprintf("198.51.100.%d", i), P: 443, I: a.I, O: a.O})
+			k.Conns = append(k.Conns, model.ConnS{K: id, H: fmt.Sprintf("host%d.example%d.com", i, i%7), A: fmt.Sprintf("198.51.100.%d", i), P: 443, I: a.I, O: a.O})
 		}
 		k.Apps = append(k.Apps, a)
 	}
 }
 
-func clampf(v, lo, hi float32) float32 { return max(lo, min(hi, v)) }
-
 func (s *Sim) seedLogs(now int64) {
 	add := func(ago time.Duration, ch, prov string, id, lvl int, msg string, data map[string]string) {
-		s.h.AddEvent(&RawEvent{Chan: ch, Prov: prov, ID: id, Level: lvl, T: now - ago.Milliseconds(), Msg: msg, Data: data})
+		s.h.AddEvent(&model.RawEvent{Chan: ch, Prov: prov, ID: id, Level: lvl, T: now - ago.Milliseconds(), Msg: msg, Data: data})
 	}
 	for i := 0; i < 160; i++ {
 		add(time.Duration(i*61)*time.Minute, "System", "Microsoft-Windows-DistributedCOM", 10016, 3, "The application-specific permission settings do not grant Local Activation permission for the COM Server application.", nil)

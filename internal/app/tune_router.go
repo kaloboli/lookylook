@@ -3,6 +3,8 @@ package app
 import (
 	"fmt"
 	"strings"
+
+	"lookylook/internal/model"
 )
 
 // Routers can't be read or changed without their login, and LookyLook never asks
@@ -90,7 +92,7 @@ func (g *routerGuide) steps(r RouterInfo, l []string, down, up, pc string) []str
 	if r.IP != "" {
 		at = strings.TrimPrefix(at+" or "+r.IP, " or ")
 	}
-	out := []string{fmt.Sprintf("Open %s in your browser and sign in to the router there. LookyLook never needs that password.", firstOf(at, "your router's page"))}
+	out := []string{fmt.Sprintf("Open %s in your browser and sign in to the router there. LookyLook never needs that password.", model.FirstOf(at, "your router's page"))}
 	if len(l) == 0 {
 		return out
 	}

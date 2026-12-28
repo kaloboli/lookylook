@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-)
 
-const version = "0.6.0"
+	"lookylook/internal/model"
+)
 
 type Settings struct {
 	Ping     bool    `json:"ping"`
@@ -62,7 +62,7 @@ func (h *Hub) Launch(id, by string, began int64) {
 
 // Autos notes which programs are set to start with Windows, by file.
 func (h *Hub) Autos(where map[string]string) {
-	var out []AppInfo
+	var out []model.AppInfo
 	h.mu.Lock()
 	for _, a := range h.apps {
 		w := where[strings.ToLower(a.Path)]
@@ -84,7 +84,7 @@ type Control interface {
 	Autostart() (bool, string)
 	SetAutostart(on bool) error
 	OpenUI()
-	Icon(a *AppInfo) []byte
+	Icon(a *model.AppInfo) []byte
 	ClaudeApp() bool
 	Show(what, arg string) error
 	Apply(Settings)
@@ -98,10 +98,10 @@ type Hub struct {
 	det     *Detector
 	fl      *Flagger
 	ev      *EventLog
-	apps    map[string]*AppInfo
+	apps    map[string]*model.AppInfo
 	ring    memory
-	incs    []*Incident
-	sources map[string]*SourceState
+	incs    []*model.Incident
+	sources map[string]*model.SourceState
 	order   []string
 	set     Settings
 	pc      PCInfo
@@ -130,8 +130,8 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 		return nil, err
 	}
 	os.MkdirAll(filepath.Join(dir, "inc"), 0o755)
-	h := &Hub{store: st, det: NewDetector(), fl: NewFlagger(), ev: NewEventLog(), apps: map[string]*AppInfo{},
-		sources: map[string]*SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
+	h := &Hub{store: st, det: NewDetector(), fl: NewFlagger(), ev: NewEventLog(), apps: map[string]*model.AppInfo{},
+		sources: map[string]*model.SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
 		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Money: "€"}}
 	st.LoadJSON("settings.json", &h.set)
 	h.set.Model = modelOf(h.set.Model).ID
@@ -150,11 +150,11 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 		describe(a)
 	}
 	st.LoadJSON("incidents.json", &h.incs)
-	h.incs = slices.DeleteFunc(h.incs, func(i *Incident) bool { return i == nil })
+	h.incs = slices.DeleteFunc(h.incs, func(i *model.Incident) bool { return i == nil })
 	for _, i := range h.incs { // whatever was still going on when the PC went off is over now
 		i.Open, i.What = false, strings.TrimSuffix(i.What, " so far")
 	}
-	var fs []*Flag
+	var fs []*model.Flag
 	st.LoadJSON("flags.json", &fs)
 	for _, f := range fs {
 		h.fl.flags[f.ID] = f
@@ -167,7 +167,7 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 	if h.put.m == nil {
 		h.put.m = map[string]int64{}
 	}
-	h.fl.emit = func(f *Flag) { h.cast("flag", f) }
+	h.fl.emit = func(f *model.Flag) { h.cast("flag", f) }
 	h.fl.save = func() {
 		st.SaveJSON("flags.json", h.fl.listLocked())
 		st.SaveJSON("baseline.json", h.fl.base)
@@ -182,7 +182,7 @@ func NewHub(dir string, demo bool) (*Hub, error) {
 	return h, nil
 }
 
-func (h *Hub) App(id string) *AppInfo {
+func (h *Hub) App(id string) *model.AppInfo {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	if a := h.apps[id]; a != nil {
@@ -202,7 +202,7 @@ func (h *Hub) AppName(id string) string {
 }
 
 // PutApp adds or refreshes a program's description.
-func (h *Hub) PutApp(a AppInfo) {
+func (h *Hub) PutApp(a model.AppInfo) {
 	h.mu.Lock()
 	old := h.apps[a.ID]
 	if old != nil {
@@ -243,7 +243,7 @@ func (h *Hub) Source(key, name string, ok int, note string) {
 	h.mu.Lock()
 	s := h.sources[key]
 	if s == nil {
-		s = &SourceState{Key: key}
+		s = &model.SourceState{Key: key}
 		h.sources[key] = s
 		h.order = append(h.order, key)
 	}
@@ -283,12 +283,12 @@ func (h *Hub) cast(kind string, d any) {
 	}
 }
 
-func worthKeeping(s *AppS) bool {
+func worthKeeping(s *model.AppS) bool {
 	return s.S || s.C >= .3 || s.P >= 1.5 || s.G >= .5 || s.R+s.W >= 50e3 || s.I+s.O >= 500 || s.HF >= 20 || s.V >= 200 || s.E >= 1
 }
 
 // Push takes one finished second from the recorder.
-func (h *Hub) Push(t *Tick) {
+func (h *Hub) Push(t *model.Tick) {
 	for i := range t.Conns {
 		t.Conns[i].S = siteOf(t.Conns[i].H, t.Conns[i].A)
 	}
@@ -313,7 +313,7 @@ func (h *Hub) Push(t *Tick) {
 	h.fl.Tick(t.T)
 
 	s := *t
-	mem := make([]AppS, len(t.Apps))
+	mem := make([]model.AppS, len(t.Apps))
 	copy(mem, t.Apps)
 	sort.Slice(mem, func(i, j int) bool { return mem[i].M > mem[j].M })
 	s.Apps = nil
@@ -344,10 +344,10 @@ func (h *Hub) Flush() {
 	h.mu.Lock()
 	a, i := h.appsDirty, h.incDirty
 	h.appsDirty, h.incDirty = false, false
-	var apps map[string]*AppInfo
-	var incs []Incident
+	var apps map[string]*model.AppInfo
+	var incs []model.Incident
 	if a {
-		apps = make(map[string]*AppInfo, len(h.apps))
+		apps = make(map[string]*model.AppInfo, len(h.apps))
 		for k, v := range h.apps {
 			c := *v
 			apps[k] = &c
@@ -369,9 +369,9 @@ func (h *Hub) Flush() {
 	}
 }
 
-func (h *Hub) addIncident(in *Incident) {
+func (h *Hub) addIncident(in *model.Incident) {
 	c := *in
-	c.Causes = append([]Cause(nil), in.Causes...)
+	c.Causes = append([]model.Cause(nil), in.Causes...)
 	if len(c.FT) > 0 {
 		h.store.SaveJSON(filepath.Join("inc", c.ID+".json"), c.FT)
 	}
@@ -409,7 +409,7 @@ func (h *Hub) dropIncident(id string) {
 	h.cast("drop", id)
 }
 
-func (h *Hub) AddEvent(e *RawEvent) {
+func (h *Hub) AddEvent(e *model.RawEvent) {
 	g := h.ev.Add(e)
 	h.fl.Event(e)
 	g.Arch = h.put.covers(g.Key, g.Last)
@@ -418,7 +418,7 @@ func (h *Hub) AddEvent(e *RawEvent) {
 
 // CheckRestart works out whether the PC went down without a proper shutdown,
 // and if so what the last recorded seconds looked like.
-func (h *Hub) CheckRestart(last *Tick, boot int64) {
+func (h *Hub) CheckRestart(last *model.Tick, boot int64) {
 	if last == nil || last.T > boot || boot-last.T > 14*86400_000 {
 		return
 	}
@@ -432,7 +432,7 @@ func (h *Hub) CheckRestart(last *Tick, boot int64) {
 	if !bad {
 		return
 	}
-	id := hashID(fmt.Sprint("restart", last.T))
+	id := model.HashID(fmt.Sprint("restart", last.T))
 	h.mu.RLock()
 	for _, x := range h.incs {
 		if x.ID == id {
@@ -443,18 +443,18 @@ func (h *Hub) CheckRestart(last *Tick, boot int64) {
 	h.mu.RUnlock()
 	d := NewDetector()
 	d.name, d.info, d.events = h.AppName, h.App, h.ev.Between
-	h.store.each(last.T-110_000, last.T, func(t *Tick) {
-		c := t.full()
+	h.store.each(last.T-110_000, last.T, func(t *model.Tick) {
+		c := t.Full()
 		d.ring = append(d.ring, c)
 		d.learn(&c, false)
 	})
-	in := &Incident{ID: id, Kind: "restart", T0: last.T, T1: last.T + 999, Sev: 3, Title: "The PC went down without shutting down",
+	in := &model.Incident{ID: id, Kind: "restart", T0: last.T, T1: last.T + 999, Sev: 3, Title: "The PC went down without shutting down",
 		What: "Recording stopped at " + time.UnixMilli(last.T).Format("15:04:05") + ", Windows came back at " + time.UnixMilli(boot).Format("15:04")}
 	if k := d.window(last.T-6000, last.T); len(k) > 0 {
 		in.Causes = d.causes(in, k)
 	}
 	if len(in.Causes) == 0 || in.Causes[0].Score < .6 {
-		in.Causes = append([]Cause{{Kind: "none", Lane: "intr", Text: "Nothing stood out in the last seconds, which points at power or hardware", Score: .4,
+		in.Causes = append([]model.Cause{{Kind: "none", Lane: "intr", Text: "Nothing stood out in the last seconds, which points at power or hardware", Score: .4,
 			Ev:  []string{fmt.Sprintf("Processor %.0f%%, graphics card %.0f%%, drawing %.0f W just before", last.CPU, last.GPU, last.CpuW+last.GpuW)},
 			Fix: "Check the power supply and cables, temperatures, and undo any overclock or EXPO/XMP."}}, in.Causes...)
 	}
@@ -469,12 +469,12 @@ func (h *Hub) CheckRestart(last *Tick, boot int64) {
 }
 
 // Range returns the timeline between two moments with at most n points.
-func (h *Hub) Range(from, to int64, n int) []Tick {
+func (h *Hub) Range(from, to int64, n int) []model.Tick {
 	if to-from > 2*3600_000 {
 		return bucket(h.store.Roll(from, to), from, to, n)
 	}
-	out := make([]Tick, 0, max(0, min((to-from)/1000+1, 7300)))
-	h.each(from, to, func(t *Tick) {
+	out := make([]model.Tick, 0, max(0, min((to-from)/1000+1, 7300)))
+	h.each(from, to, func(t *model.Tick) {
 		l := *t
 		l.Apps, l.Conns, l.Cores = nil, nil, nil
 		out = append(out, l)
@@ -484,7 +484,7 @@ func (h *Hub) Range(from, to int64, n int) []Tick {
 
 // each goes over the seconds in a span, from memory if they're all still
 // there and from disk if not. t is reused for the next second.
-func (h *Hub) each(from, to int64, fn func(t *Tick)) {
+func (h *Hub) each(from, to int64, fn func(t *model.Tick)) {
 	h.mu.RLock()
 	if h.ring.covers(from) {
 		defer h.mu.RUnlock()
@@ -496,17 +496,17 @@ func (h *Hub) each(from, to int64, fn func(t *Tick)) {
 }
 
 // At returns the full picture for one second.
-func (h *Hub) At(t int64) *Tick {
-	var best *Tick
+func (h *Hub) At(t int64) *model.Tick {
+	var best *model.Tick
 	from := t - 90_000
 	h.mu.RLock()
 	if h.ring.covers(t) && !h.ring.covers(from) {
 		from = h.ring.packs[0].ticks[0].T
 	}
 	h.mu.RUnlock()
-	h.each(from, t+500, func(x *Tick) {
+	h.each(from, t+500, func(x *model.Tick) {
 		if best == nil {
-			best = &Tick{}
+			best = &model.Tick{}
 		}
 		*best, *x = *x, *best // only the newest is wanted, and trading places saves a copy
 	})
@@ -514,14 +514,14 @@ func (h *Hub) At(t int64) *Tick {
 }
 
 // longSpan averages hours or days, from the minute and hour records.
-func (h *Hub) longSpan(from, to int64) *Tick {
+func (h *Hub) longSpan(from, to int64) *model.Tick {
 	v := h.store.Roll(from, to)
 	rows := h.rows(from, to)
 	if len(v) == 0 || len(rows) == 0 {
 		return nil
 	}
 	o := mergeTicks(v)
-	m, cm := map[string]*AppS{}, map[string]*ConnS{}
+	m, cm := map[string]*model.AppS{}, map[string]*model.ConnS{}
 	secs := float32(0)
 	for i := range rows {
 		secs += float32(max(rows[i].S, 1))
@@ -531,7 +531,7 @@ func (h *Hub) longSpan(from, to int64) *Tick {
 		for _, s := range rows[i].A {
 			a := m[s.K]
 			if a == nil {
-				a = &AppS{K: s.K}
+				a = &model.AppS{K: s.K}
 				m[s.K] = a
 			}
 			a.C += s.C * w
@@ -548,7 +548,7 @@ func (h *Hub) longSpan(from, to int64) *Tick {
 			for site, b := range sites {
 				x := cm[k+"|"+site]
 				if x == nil {
-					x = &ConnS{K: k, S: site, A: site}
+					x = &model.ConnS{K: k, S: site, A: site}
 					cm[k+"|"+site] = x
 				}
 				x.I += b[0] / secs
@@ -566,7 +566,7 @@ func (h *Hub) longSpan(from, to int64) *Tick {
 }
 
 // Span adds up what every program did between two moments.
-func (h *Hub) Span(from, to int64) *Tick {
+func (h *Hub) Span(from, to int64) *model.Tick {
 	if to-from > 2*3600_000 {
 		return h.longSpan(from, to)
 	}
@@ -575,15 +575,15 @@ func (h *Hub) Span(from, to int64) *Tick {
 		p    uint16
 	}
 	var f fold
-	m := map[string]*AppS{}
-	cm := map[connID]*ConnS{}
-	h.each(from, to, func(t *Tick) {
+	m := map[string]*model.AppS{}
+	cm := map[connID]*model.ConnS{}
+	h.each(from, to, func(t *model.Tick) {
 		f.add(t)
 		for i := range t.Apps {
 			s := &t.Apps[i]
 			a := m[s.K]
 			if a == nil {
-				a = &AppS{K: s.K}
+				a = &model.AppS{K: s.K}
 				m[s.K] = a
 			}
 			a.C += s.C
@@ -650,7 +650,7 @@ func (h *Hub) Close() {
 // Vote records whether a verdict matched what the person saw.
 func (h *Hub) Vote(id string, v int) bool {
 	h.mu.Lock()
-	var c *Incident
+	var c *model.Incident
 	for _, x := range h.incs {
 		if x.ID == id {
 			y := *x

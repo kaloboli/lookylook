@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 type evXML struct {
@@ -72,7 +74,7 @@ func (r *evReader) message(prov string, ev uintptr) string {
 }
 
 // Read returns what is new in one log since the last call.
-func (r *evReader) Read(ch, filter string, days int) ([]RawEvent, error) {
+func (r *evReader) Read(ch, filter string, days int) ([]model.RawEvent, error) {
 	q := fmt.Sprintf(`*[System[%s and TimeCreated[timediff(@SystemTime) <= %d]]]`, filter, int64(days)*86400_000)
 	if l := r.last[ch]; l > 0 {
 		q = fmt.Sprintf(`*[System[%s and EventRecordID > %d]]`, filter, l)
@@ -82,7 +84,7 @@ func (r *evReader) Read(ch, filter string, days int) ([]RawEvent, error) {
 		return nil, fmt.Errorf("%s: %v", ch, e)
 	}
 	defer pEvtClose.Call(h)
-	var out []RawEvent
+	var out []model.RawEvent
 	var hs [32]uintptr
 	for len(out) < 20000 {
 		var n uint32
@@ -97,7 +99,7 @@ func (r *evReader) Read(ch, filter string, days int) ([]RawEvent, error) {
 				var x evXML
 				if xml.Unmarshal([]byte(syscall.UTF16ToString(r.buf[:min(int(used/2), len(r.buf))])), &x) == nil {
 					t, _ := time.Parse(time.RFC3339Nano, x.System.TimeCreated.At)
-					re := RawEvent{Chan: ch, Prov: x.System.Provider.Name, ID: x.System.EventID, Level: x.System.Level, T: t.UnixMilli(), Rec: x.System.Record, Data: map[string]string{}}
+					re := model.RawEvent{Chan: ch, Prov: x.System.Provider.Name, ID: x.System.EventID, Level: x.System.Level, T: t.UnixMilli(), Rec: x.System.Record, Data: map[string]string{}}
 					for i, d := range x.EventData.Data {
 						k := d.Name
 						if k == "" {

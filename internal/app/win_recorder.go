@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 type Recorder struct {
@@ -119,7 +121,7 @@ func (r *Recorder) about(path string) (co, prod, ver string) {
 	f, ok := r.facts[path]
 	r.descMu.Unlock()
 	if !ok {
-		f = [3]string{short(fileFact(path, "CompanyName"), 60), short(fileFact(path, "ProductName"), 60), short(fileFact(path, "ProductVersion", "FileVersion"), 30)}
+		f = [3]string{model.Short(fileFact(path, "CompanyName"), 60), model.Short(fileFact(path, "ProductName"), 60), model.Short(fileFact(path, "ProductVersion", "FileVersion"), 30)}
 		r.descMu.Lock()
 		if r.facts == nil {
 			r.facts = map[string][3]string{}
@@ -188,7 +190,7 @@ func (r *Recorder) guard(key, name string, fn func() error) {
 			if err == nil {
 				return
 			}
-			r.hub.Source(key, name, 2, upFirst(err.Error()))
+			r.hub.Source(key, name, 2, model.UpFirst(err.Error()))
 			wait := time.Duration(min(5+try*10, 120)) * time.Second
 			if strings.Contains(err.Error(), "administrator") || strings.Contains(err.Error(), "NVIDIA") {
 				return
@@ -388,7 +390,7 @@ func (r *Recorder) systemLoop() error {
 		if wattsFrom == "" || !aidaSeen {
 			s = append(s, "to measure what's missing, turn on Shared Memory in AIDA64 under File, Preferences, External Applications, and leave AIDA64 running")
 		}
-		r.hub.Source("sys", "Memory, disk, network totals and power", 1, upFirst(strings.Join(s, "; ")))
+		r.hub.Source("sys", "Memory, disk, network totals and power", 1, model.UpFirst(strings.Join(s, "; ")))
 	}
 	note()
 	return r.every(time.Second, func() error {
@@ -404,7 +406,7 @@ func (r *Recorder) systemLoop() error {
 				if in == "_Total" {
 					return
 				}
-				if a := clampf(float32(100-v), 0, 100); a > s.dact {
+				if a := model.Clampf(float32(100-v), 0, 100); a > s.dact {
 					s.dact, s.dnam = a, in
 				}
 			})
@@ -647,7 +649,7 @@ func (r *Recorder) started(ms int64, e procEvent) {
 		}
 		if s.Path != "" {
 			s.Signed, s.Signer = r.sign(s.Path)
-			s.App = hashID(s.Path)
+			s.App = model.HashID(s.Path)
 		}
 		r.hub.fl.Started(s)
 	})
@@ -951,7 +953,7 @@ func (r *Recorder) eventLoop(first chan struct{}) error {
 	var once sync.Once
 	return r.every(3*time.Second, func() error {
 		var bad []string
-		var all []RawEvent
+		var all []model.RawEvent
 		for i, c := range evChannels {
 			if n%10 != 0 && i > 1 {
 				continue // the busy two every time, the rest now and then

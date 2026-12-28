@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"lookylook/internal/model"
 )
 
 func TestRecordingsMoveFromTheOldName(t *testing.T) {
@@ -37,9 +39,9 @@ func TestRecordingsMoveFromTheOldName(t *testing.T) {
 }
 
 func TestTheFirstReleaseReplacesWhatCameBefore(t *testing.T) {
-	for v, want := range map[string]bool{"0": true, "1.5.3": true, "1.5.5": true, "1.5.6": true, version: false, "99.0": false} {
-		if got := newer(version, renumbered(v)); got != want {
-			t.Errorf("%s over %s: %v", version, v, got)
+	for v, want := range map[string]bool{"0": true, "1.5.3": true, "1.5.5": true, "1.5.6": true, model.Version: false, "99.0": false} {
+		if got := newer(model.Version, renumbered(v)); got != want {
+			t.Errorf("%s over %s: %v", model.Version, v, got)
 		}
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"sort"
 	"sync"
+
+	"lookylook/internal/model"
 )
 
 // Agg collects everything the collectors report, sorted into seconds, and turns
@@ -84,7 +86,7 @@ type frameKey struct {
 
 type frameTrack struct {
 	last float64 // ms
-	pts  []FramePt
+	pts  []model.FramePt
 	end  []int64
 }
 
@@ -252,31 +254,31 @@ func (a *Agg) Present(ms float64, k frameKey) {
 		return
 	}
 	if dt < 10_000 {
-		f.pts = append(f.pts, FramePt{T: int64(f.last), Ms: float32(dt)})
+		f.pts = append(f.pts, model.FramePt{T: int64(f.last), Ms: float32(dt)})
 		f.end = append(f.end, int64(ms))
 		if len(f.pts) > 20000 {
-			f.pts = append([]FramePt(nil), f.pts[len(f.pts)-14000:]...)
+			f.pts = append([]model.FramePt(nil), f.pts[len(f.pts)-14000:]...)
 			f.end = append([]int64(nil), f.end[len(f.end)-14000:]...)
 		}
 	}
 	f.last = ms
 }
 
-func (f *frameTrack) between(t0, t1 int64) []FramePt {
+func (f *frameTrack) between(t0, t1 int64) []model.FramePt {
 	i := sort.Search(len(f.end), func(i int) bool { return f.end[i] >= t0 })
 	j := sort.Search(len(f.end), func(i int) bool { return f.end[i] >= t1 })
 	return f.pts[i:j]
 }
 
 // Frames returns the game's frame times for an incident.
-func (a *Agg) Frames(app string, t0, t1 int64) []FramePt {
+func (a *Agg) Frames(app string, t0, t1 int64) []model.FramePt {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	f := a.frames[a.gameSC]
 	if f == nil || a.game == 0 || a.appOf(a.game) != app {
 		return nil
 	}
-	return append([]FramePt(nil), f.between(t0, t1)...)
+	return append([]model.FramePt(nil), f.between(t0, t1)...)
 }
 
 // pickGame follows the program in front if it draws frames continuously.
@@ -318,7 +320,7 @@ func (a *Agg) pickGame(fg uint32, s int64) {
 }
 
 // Finish closes one second and builds its Tick. It returns nil when nothing was sampled.
-func (a *Agg) Finish(s int64) *Tick {
+func (a *Agg) Finish(s int64) *model.Tick {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.floor = s + 1
@@ -331,7 +333,7 @@ func (a *Agg) Finish(s int64) *Tick {
 	if d == nil || (len(d.q) == 0 && d.stall == 0) {
 		return nil
 	}
-	t := &Tick{T: s * 1000, PG: d.pg, PN: d.pn, P2: d.p2, PH: d.ph, Stall: r0(d.stall), DpcMs: float32(int(d.dpcMax*100+.5)) / 100, DpcDrv: d.dpcDrv, DLat: r1(d.diskLat)}
+	t := &model.Tick{T: s * 1000, PG: d.pg, PN: d.pn, P2: d.p2, PH: d.ph, Stall: model.R0(d.stall), DpcMs: float32(int(d.dpcMax*100+.5)) / 100, DpcDrv: d.dpcDrv, DLat: model.R1(d.diskLat)}
 	if d.sys == nil {
 		d.sys = a.lastSys
 	}
@@ -341,18 +343,18 @@ func (a *Agg) Finish(s int64) *Tick {
 	}
 	a.lastGpu = d.gpu
 	if y := d.sys; y != nil {
-		t.Mem, t.MTot, t.Com, t.CTot = r0(y.mem), r0(y.memTot), r0(y.com), r0(y.comTot)
-		t.Clk, t.CpuT, t.DAct, t.DNam = r1(y.clk), r1(y.cpuT), r1(y.dact), y.dnam
-		t.NI, t.NO, t.Hung, t.CpuW = r0(y.ni), r0(y.no), y.hung, r1(y.cpuW)
+		t.Mem, t.MTot, t.Com, t.CTot = model.R0(y.mem), model.R0(y.memTot), model.R0(y.com), model.R0(y.comTot)
+		t.Clk, t.CpuT, t.DAct, t.DNam = model.R1(y.clk), model.R1(y.cpuT), model.R1(y.dact), y.dnam
+		t.NI, t.NO, t.Hung, t.CpuW = model.R0(y.ni), model.R0(y.no), y.hung, model.R1(y.cpuW)
 		a.lastFg = y.fg
 	}
 	t.Fg = a.appOf(a.lastFg)
 
-	apps := map[string]*AppS{}
-	get := func(id string) *AppS {
+	apps := map[string]*model.AppS{}
+	get := func(id string) *model.AppS {
 		x := apps[id]
 		if x == nil {
-			x = &AppS{K: id}
+			x = &model.AppS{K: id}
 			apps[id] = x
 		}
 		return x
@@ -405,7 +407,7 @@ func (a *Agg) Finish(s int64) *Tick {
 		}
 	}
 	for _, c := range cores {
-		t.Cores = append(t.Cores, uint8(clampf(c+.5, 0, 100)))
+		t.Cores = append(t.Cores, uint8(model.Clampf(c+.5, 0, 100)))
 	}
 	if disk {
 		for pid, x := range d.disk {
@@ -421,7 +423,7 @@ func (a *Agg) Finish(s int64) *Tick {
 			y := get(id)
 			y.R += float32(x.r)
 			y.W += float32(x.w)
-			y.L = max(y.L, r1(x.lat))
+			y.L = max(y.L, model.R1(x.lat))
 		}
 	}
 	if t.NI == 0 && t.NO == 0 { // no real network port reported, for example behind some VPNs
@@ -438,7 +440,7 @@ func (a *Agg) Finish(s int64) *Tick {
 		}
 	}
 	if g := d.gpu; g != nil {
-		t.GPU, t.GpuT, t.GpuW, t.GpuMz, t.GpuTh, t.VMem, t.VTot = r1(g.util), g.t, r0(g.w), g.mhz, g.th, r0(g.mem), r0(g.memTot)
+		t.GPU, t.GpuT, t.GpuW, t.GpuMz, t.GpuTh, t.VMem, t.VTot = model.R1(g.util), g.t, model.R0(g.w), g.mhz, g.th, model.R0(g.mem), model.R0(g.memTot)
 		for pid, v := range g.byPid {
 			if id := a.appOf(pid); id != "" {
 				y := get(id)
@@ -452,7 +454,7 @@ func (a *Agg) Finish(s int64) *Tick {
 		port            uint16
 		udp             bool
 	}
-	cs := map[cn]*ConnS{}
+	cs := map[cn]*model.ConnS{}
 	for k, x := range d.conn {
 		id := a.appOf(k.pid)
 		if id == "" {
@@ -464,7 +466,7 @@ func (a *Agg) Finish(s int64) *Tick {
 		}
 		y := cs[c]
 		if y == nil {
-			y = &ConnS{K: id, H: c.host, A: c.addr, P: k.port, U: k.udp}
+			y = &model.ConnS{K: id, H: c.host, A: c.addr, P: k.port, U: k.udp}
 			cs[c] = y
 		}
 		y.I += float32(x[0])
@@ -474,7 +476,7 @@ func (a *Agg) Finish(s int64) *Tick {
 		}
 	}
 	for _, c := range cs {
-		c.I, c.O = r0(c.I), r0(c.O)
+		c.I, c.O = model.R0(c.I), model.R0(c.O)
 		t.Conns = append(t.Conns, *c)
 	}
 	sort.Slice(t.Conns, func(i, j int) bool { return t.Conns[i].I+t.Conns[i].O > t.Conns[j].I+t.Conns[j].O })
@@ -491,29 +493,29 @@ func (a *Agg) Finish(s int64) *Tick {
 		for i := range rec {
 			ms[i] = rec[i].Ms
 		}
-		t.FMed = float32(int(median(ms)*100+.5)) / 100
+		t.FMed = float32(int(model.Median(ms)*100+.5)) / 100
 		t.FPS = float32(len(v))
 		lim := max(40, t.FMed*4)
 		for _, p := range v {
-			t.FMax = max(t.FMax, r1(p.Ms))
+			t.FMax = max(t.FMax, model.R1(p.Ms))
 			if p.Ms >= lim {
-				t.Hit = append(t.Hit, float32(p.T-t.T), r1(p.Ms))
+				t.Hit = append(t.Hit, float32(p.T-t.T), model.R1(p.Ms))
 			}
 		}
 	}
 
-	t.CPU, t.CPUp, t.Core, t.Dpc = r1(t.CPU), r1(t.CPUp), r1(t.Core), r1(t.Dpc)
-	t.DR, t.DW, t.HF = r0(t.DR), r0(t.DW), r0(t.HF)
+	t.CPU, t.CPUp, t.Core, t.Dpc = model.R1(t.CPU), model.R1(t.CPUp), model.R1(t.Core), model.R1(t.Dpc)
+	t.DR, t.DW, t.HF = model.R0(t.DR), model.R0(t.DW), model.R0(t.HF)
 	if t.CpuW <= 0 && a.cpuBand[1] > 0 && d.sys != nil {
-		t.CpuW, t.CpuE = r1(guessWatts(a.cpuBand[0], a.cpuBand[1], float64(t.CPU))), true
+		t.CpuW, t.CpuE = model.R1(guessWatts(a.cpuBand[0], a.cpuBand[1], float64(t.CPU))), true
 	}
 	if t.CpuE != a.guessed { // measured and estimated watts rest at different levels
 		a.guessed, a.idleW[0] = t.CpuE, 0
 	}
 	shareWatts(&a.idleW, t.CpuW, t.GpuW, apps)
 	for _, x := range apps {
-		x.C, x.P, x.G, x.V, x.M = r1(x.C), r1(x.P), r1(x.G), r0(x.V), r0(x.M)
-		x.R, x.W, x.I, x.O, x.HF = r0(x.R), r0(x.W), r0(x.I), r0(x.O), r0(x.HF)
+		x.C, x.P, x.G, x.V, x.M = model.R1(x.C), model.R1(x.P), model.R1(x.G), model.R0(x.V), model.R0(x.M)
+		x.R, x.W, x.I, x.O, x.HF = model.R0(x.R), model.R0(x.W), model.R0(x.I), model.R0(x.O), model.R0(x.HF)
 		t.Apps = append(t.Apps, *x)
 	}
 	sort.Slice(t.Apps, func(i, j int) bool { return t.Apps[i].K < t.Apps[j].K })
@@ -523,7 +525,7 @@ func (a *Agg) Finish(s int64) *Tick {
 // shareWatts splits the power above idle between programs by how hard each one
 // worked the processor and the graphics card. Nothing measures this directly, so
 // it is an estimate; the totals it splits are measured.
-func shareWatts(idle *[2]float32, cpuW, gpuW float32, apps map[string]*AppS) {
+func shareWatts(idle *[2]float32, cpuW, gpuW float32, apps map[string]*model.AppS) {
 	var c, g float32
 	for _, x := range apps {
 		c += x.C
@@ -549,6 +551,6 @@ func shareWatts(idle *[2]float32, cpuW, gpuW float32, apps map[string]*AppS) {
 		if gpuW > 0 && g > .5 {
 			x.E += (gpuW - idle[1]) * x.G / g
 		}
-		x.E = r1(x.E)
+		x.E = model.R1(x.E)
 	}
 }

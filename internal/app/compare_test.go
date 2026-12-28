@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/rand"
 	"testing"
+
+	"lookylook/internal/model"
 )
 
 // play invents minutes of a game whose speed depends on the place, which
@@ -21,7 +23,7 @@ func play(r *rand.Rand, t0 int64, mins int, base float64) []Minute {
 		}
 		left--
 		f := base * math.Exp(place+r.NormFloat64()*.03)
-		out = append(out, Minute{T: t, N: 60, G: "wow", GN: 60, F: float32(f), S: float32(1000 / f * 1.4), H: b2i(r.Float64() < .02), Q: float32(25 + r.NormFloat64()), QN: 55, XN: 60, RN: 60, R: 1})
+		out = append(out, Minute{T: t, N: 60, G: "wow", GN: 60, F: float32(f), S: float32(1000 / f * 1.4), H: model.B2i(r.Float64() < .02), Q: float32(25 + r.NormFloat64()), QN: 55, XN: 60, RN: 60, R: 1})
 		t += 60_000
 	}
 	return out
@@ -43,7 +45,7 @@ func TestNoChangeSaysNothing(t *testing.T) {
 				once++
 			}
 		}
-		fooled += b2i(hit)
+		fooled += model.B2i(hit)
 	}
 	t.Logf("fooled at the end %.1f%%, at any moment in five hours %.1f%%", float64(once)*100/runs, float64(fooled)*100/runs)
 	if once > runs*4/100 || fooled > runs*9/100 {
@@ -68,8 +70,8 @@ func TestRealChangeIsFound(t *testing.T) {
 			if c.gain < 1 {
 				want = "worse"
 			}
-			found += b2i(x.Say == want)
-			wrong += b2i(x.Say != want && (x.Say == "better" || x.Say == "worse"))
+			found += model.B2i(x.Say == want)
+			wrong += model.B2i(x.Say != want && (x.Say == "better" || x.Say == "worse"))
 			off = math.Max(off, math.Abs(x.Pct-(c.gain-1)*100))
 			if x.Lo > x.Pct || x.Hi < x.Pct {
 				t.Fatal("range doesn't hold its own middle", x)
@@ -85,7 +87,7 @@ func TestRealChangeIsFound(t *testing.T) {
 func TestRates(t *testing.T) {
 	mk := func(n, every int) (l []Minute) {
 		for i := 0; i < n; i++ {
-			l = append(l, Minute{T: int64(i) * 60_000, N: 60, G: "wow", GN: 60, F: 100, S: 12, H: b2i(every > 0 && i%every == 0), XN: 60})
+			l = append(l, Minute{T: int64(i) * 60_000, N: 60, G: "wow", GN: 60, F: 100, S: 12, H: model.B2i(every > 0 && i%every == 0), XN: 60})
 		}
 		return
 	}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Three stretches of the real recording of 28 December 2026, second by second,
@@ -21,7 +23,7 @@ var cet = time.FixedZone("CET", 3600)
 // seconds between them weren't exported, only their totals: no router ping
 // lost, one of 29 ms at 12:17:58, and 97 internet pings lost from 12:17:49 to
 // 12:21:41. They're filled in to match.
-func recording(p2 func(i int, lost bool) float32) (ticks []Tick, lost int) {
+func recording(p2 func(i int, lost bool) float32) (ticks []model.Tick, lost int) {
 	day := time.Date(2026, 12, 28, 0, 0, 0, 0, cet)
 	at := func(s string) int64 {
 		c, _ := time.Parse("15:04:05", s)
@@ -67,7 +69,7 @@ func recording(p2 func(i int, lost bool) float32) (ticks []Tick, lost int) {
 		}
 	}
 	for i, t := 0, at("12:12:00"); t <= at("12:24:00"); i, t = i+1, t+1000 {
-		k := Tick{T: t, PN: 41, PG: 4.3 + float32(i%7)*.4}
+		k := model.Tick{T: t, PN: 41, PG: 4.3 + float32(i%7)*.4}
 		if v, ok := pn[t]; ok {
 			k.PN = v
 		}
@@ -91,14 +93,14 @@ func recording(p2 func(i int, lost bool) float32) (ticks []Tick, lost int) {
 type netRun struct {
 	*Detector
 	ids  []string
-	last map[string]Incident
+	last map[string]model.Incident
 	sent int
 }
 
 func watch(two bool) *netRun {
-	r := &netRun{Detector: NewDetector(), last: map[string]Incident{}}
+	r := &netRun{Detector: NewDetector(), last: map[string]model.Incident{}}
 	r.asksTwo = two
-	r.emit = func(in *Incident) {
+	r.emit = func(in *model.Incident) {
 		if in.Kind != "net" {
 			return
 		}
@@ -111,19 +113,19 @@ func watch(two bool) *netRun {
 	return r
 }
 
-func (r *netRun) play(ticks []Tick) []Incident {
+func (r *netRun) play(ticks []model.Tick) []model.Incident {
 	for i := range ticks {
 		r.Push(&ticks[i])
 	}
 	r.closeNet()
-	var out []Incident
+	var out []model.Incident
 	for _, id := range r.ids {
 		out = append(out, r.last[id])
 	}
 	return out
 }
 
-func hasCause(in Incident, kind string) bool {
+func hasCause(in model.Incident, kind string) bool {
 	for _, c := range in.Causes {
 		if c.Kind == kind {
 			return true
@@ -179,10 +181,10 @@ func TestTheRealDropouts(t *testing.T) {
 }
 
 // line makes n quiet seconds and lets fn change each of them.
-func line(n int, fn func(i int, t *Tick)) []Tick {
-	out := make([]Tick, n)
+func line(n int, fn func(i int, t *model.Tick)) []model.Tick {
+	out := make([]model.Tick, n)
 	for i := range out {
-		out[i] = Tick{T: 1_800_000_000_000 + int64(i)*1000, PN: 20, PG: 1.5}
+		out[i] = model.Tick{T: 1_800_000_000_000 + int64(i)*1000, PN: 20, PG: 1.5}
 		fn(i, &out[i])
 	}
 	return out
@@ -190,7 +192,7 @@ func line(n int, fn func(i int, t *Tick)) []Tick {
 
 func TestOneSlowReplyBlamesNothing(t *testing.T) {
 	for _, ms := range []float32{27, 300, 900} {
-		got := watch(true).play(line(400, func(i int, t *Tick) {
+		got := watch(true).play(line(400, func(i int, t *model.Tick) {
 			if i >= 200 && i < 204 {
 				t.PN, t.P2 = -1, -1
 			}
@@ -203,7 +205,7 @@ func TestOneSlowReplyBlamesNothing(t *testing.T) {
 		}
 	}
 	// and a slow reply with nothing lost at all is not an event
-	if got := watch(true).play(line(400, func(i int, t *Tick) {
+	if got := watch(true).play(line(400, func(i int, t *model.Tick) {
 		if i == 200 {
 			t.PG = 400
 		}
@@ -213,7 +215,7 @@ func TestOneSlowReplyBlamesNothing(t *testing.T) {
 }
 
 func TestRouterAndInternetLostTogether(t *testing.T) {
-	got := watch(true).play(line(400, func(i int, t *Tick) {
+	got := watch(true).play(line(400, func(i int, t *model.Tick) {
 		if i >= 200 && i < 206 {
 			t.PN, t.PG, t.P2 = -1, -1, -1
 		}
@@ -223,7 +225,7 @@ func TestRouterAndInternetLostTogether(t *testing.T) {
 	}
 	// Weak Wi-Fi loses at random, so the two don't always go missing in the same second.
 	r := rand.New(rand.NewSource(4))
-	got = watch(true).play(line(700, func(i int, t *Tick) {
+	got = watch(true).play(line(700, func(i int, t *model.Tick) {
 		if i < 200 || i >= 500 {
 			return
 		}
@@ -240,7 +242,7 @@ func TestRouterAndInternetLostTogether(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	// Slow all the way through, nothing lost there: that's this link as well.
-	got = watch(true).play(line(400, func(i int, t *Tick) {
+	got = watch(true).play(line(400, func(i int, t *model.Tick) {
 		if i >= 200 && i < 220 {
 			t.PG, t.PN = 90, 200
 		}
@@ -252,7 +254,7 @@ func TestRouterAndInternetLostTogether(t *testing.T) {
 
 func TestOneSilentAddressIsNoOutage(t *testing.T) {
 	r := rand.New(rand.NewSource(5))
-	quiet := func(i int, t *Tick) {
+	quiet := func(i int, t *model.Tick) {
 		if i >= 100 {
 			t.PN, t.P2 = -1, 22
 			if r.Intn(200) == 0 {
@@ -264,7 +266,7 @@ func TestOneSilentAddressIsNoOutage(t *testing.T) {
 		t.Fatalf("%d events, first %+v", len(got), got[0])
 	}
 	// While it stays silent, a real outage still has to show.
-	got := watch(true).play(line(1500, func(i int, t *Tick) {
+	got := watch(true).play(line(1500, func(i int, t *model.Tick) {
 		quiet(i, t)
 		if i >= 900 && i < 907 {
 			t.P2 = -1
@@ -278,7 +280,7 @@ func TestOneSilentAddressIsNoOutage(t *testing.T) {
 func TestRandomLossIsStillTrouble(t *testing.T) {
 	r := rand.New(rand.NewSource(6))
 	lost := 0
-	got := watch(true).play(line(900, func(i int, t *Tick) {
+	got := watch(true).play(line(900, func(i int, t *model.Tick) {
 		if i >= 200 && i < 600 {
 			t.P2 = 30
 			if r.Float32() < .35 {
@@ -299,8 +301,8 @@ func TestRandomLossIsStillTrouble(t *testing.T) {
 }
 
 func TestJoiningAndCounting(t *testing.T) {
-	two := func(gap int) []Incident {
-		return watch(true).play(line(600, func(i int, t *Tick) {
+	two := func(gap int) []model.Incident {
+		return watch(true).play(line(600, func(i int, t *model.Tick) {
 			if i >= 100 && i < 111 || i >= 111+gap && i < 122+gap {
 				t.PN, t.P2 = -1, -1
 			}
@@ -314,7 +316,7 @@ func TestJoiningAndCounting(t *testing.T) {
 	}
 	// Longer than anything the detector remembers.
 	n := 0
-	g := watch(true).play(line(2600, func(i int, t *Tick) {
+	g := watch(true).play(line(2600, func(i int, t *model.Tick) {
 		if i >= 300 && i < 2200 && i%4 < 2 {
 			t.PN, t.P2 = -1, -1
 			n++
@@ -324,7 +326,7 @@ func TestJoiningAndCounting(t *testing.T) {
 		t.Fatalf("%d lost, %+v", n, g)
 	}
 	// A ping lost now and then is ordinary.
-	if g := watch(true).play(line(3600, func(i int, t *Tick) {
+	if g := watch(true).play(line(3600, func(i int, t *model.Tick) {
 		if i%25 == 0 {
 			t.PN, t.P2 = -1, -1
 		}
@@ -332,7 +334,7 @@ func TestJoiningAndCounting(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 	// Every other one isn't.
-	if g := watch(true).play(line(400, func(i int, t *Tick) {
+	if g := watch(true).play(line(400, func(i int, t *model.Tick) {
 		if i > 200 && i < 240 && i%2 == 0 {
 			t.PN, t.P2 = -1, -1
 		}
@@ -342,8 +344,8 @@ func TestJoiningAndCounting(t *testing.T) {
 }
 
 func TestFirstBoxPastTheRouter(t *testing.T) {
-	run := func(ph float32) Incident {
-		g := watch(true).play(line(400, func(i int, t *Tick) {
+	run := func(ph float32) model.Incident {
+		g := watch(true).play(line(400, func(i int, t *model.Tick) {
 			if i >= 200 && i < 230 {
 				t.PN, t.P2, t.PH = -1, -1, ph
 			}
@@ -364,7 +366,7 @@ func TestFirstBoxPastTheRouter(t *testing.T) {
 
 func TestShowsWhileItLasts(t *testing.T) {
 	r := watch(true)
-	k := line(300, func(i int, t *Tick) {
+	k := line(300, func(i int, t *model.Tick) {
 		if i >= 100 {
 			t.PN, t.P2 = -1, -1
 		}
@@ -395,14 +397,14 @@ func TestRejudgesThePastWeek(t *testing.T) {
 		}
 	}
 	at := func(m, s int) int64 { return time.Date(2026, 12, 28, 12, m, s, 0, cet).UnixMilli() }
-	old := func(id string, a, b int64, kind string, vote int) *Incident {
-		return &Incident{ID: id, Kind: "net", T0: a, T1: b, Title: "Internet dropped out", Sig: "net||" + kind + "|", Causes: []Cause{{Kind: kind}}, Vote: vote}
+	old := func(id string, a, b int64, kind string, vote int) *model.Incident {
+		return &model.Incident{ID: id, Kind: "net", T0: a, T1: b, Title: "Internet dropped out", Sig: "net||" + kind + "|", Causes: []model.Cause{{Kind: kind}}, Vote: vote}
 	}
-	other := &Incident{ID: "aaaaaaaaaaaa", Kind: "stutter", T0: at(16, 0), T1: at(16, 1), Sig: "x", Causes: []Cause{{Kind: "cpu"}}}
+	other := &model.Incident{ID: "aaaaaaaaaaaa", Kind: "stutter", T0: at(16, 0), T1: at(16, 1), Sig: "x", Causes: []model.Cause{{Kind: "cpu"}}}
 	long := old("bbbbbbbbbbbb", at(0, 0)-6*86400_000, at(0, 30)-6*86400_000, "lan", 0) // its seconds are gone
-	h.incs = []*Incident{long, old("000000000001", at(15, 28), at(17, 30), "lan", 0), other, old("000000000002", at(18, 2), at(18, 24), "isp", 1), old("000000000003", at(18, 49), at(20, 50), "lan", -1), old("000000000004", at(21, 22), at(22, 20), "isp", 0)}
+	h.incs = []*model.Incident{long, old("000000000001", at(15, 28), at(17, 30), "lan", 0), other, old("000000000002", at(18, 2), at(18, 24), "isp", 1), old("000000000003", at(18, 49), at(20, 50), "lan", -1), old("000000000004", at(21, 22), at(22, 20), "isp", 0)}
 	h.Rejudge(at(30, 0))
-	var nets []*Incident
+	var nets []*model.Incident
 	for _, i := range h.incs {
 		if i.Kind == "net" {
 			nets = append(nets, i)

@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 // Putting LookyLook on this PC and taking it off again.
@@ -113,7 +115,7 @@ func (a *app) settle() {
 		log.Printf("install: %v", err)
 		return
 	}
-	if regGet(syscall.HKEY_LOCAL_MACHINE, uninstallKey, "DisplayVersion") == version {
+	if regGet(syscall.HKEY_LOCAL_MACHINE, uninstallKey, "DisplayVersion") == model.Version {
 		return
 	}
 	if err := shortcut(startMenu(), dst, "Records what this PC is doing so lag can be explained later"); err != nil {
@@ -134,7 +136,7 @@ func (a *app) settle() {
 		}
 	}
 	// Last, and always text: it marks the rest as done.
-	if err := regText(uninstallKey, "DisplayVersion", version); err != nil {
+	if err := regText(uninstallKey, "DisplayVersion", model.Version); err != nil {
 		log.Printf("installed programs: %v", err)
 	}
 	log.Printf("installed %s", dst)

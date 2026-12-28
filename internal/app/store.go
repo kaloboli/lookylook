@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 const blockMs = 5 * 60 * 1000
@@ -24,7 +26,7 @@ type Store struct {
 	curB int64
 	last time.Time
 
-	minute []Tick
+	minute []model.Tick
 	minB   int64
 
 	packing sync.WaitGroup // finished blocks being compressed
@@ -60,7 +62,7 @@ func (s *Store) rollPath(t int64) string {
 
 // Add appends one second. It is flushed to the physical disk every few seconds
 // so that a hard freeze still leaves its last moments on record.
-func (s *Store) Add(t *Tick) error {
+func (s *Store) Add(t *model.Tick) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b := blockOf(t.T)
@@ -173,7 +175,7 @@ func (s *Store) CompressLeftovers(now int64) {
 
 // readTicks goes through a file one second at a time. t is reused for the next
 // second, so whoever wants to keep it has to copy it.
-func readTicks(p string, fn func(t *Tick)) {
+func readTicks(p string, fn func(t *model.Tick)) {
 	var r io.Reader
 	f, err := os.Open(p)
 	if err != nil {
@@ -193,12 +195,12 @@ func readTicks(p string, fn func(t *Tick)) {
 	}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
-	var t Tick
+	var t model.Tick
 	for sc.Scan() {
 		apps, conns := t.Apps[:cap(t.Apps)], t.Conns[:cap(t.Conns)]
 		clear(apps)
 		clear(conns)
-		t = Tick{Apps: apps[:0], Conns: conns[:0]}
+		t = model.Tick{Apps: apps[:0], Conns: conns[:0]}
 		if json.Unmarshal(sc.Bytes(), &t) == nil && t.T > 0 {
 			fn(&t)
 		}
@@ -246,14 +248,14 @@ func (s *Store) Rest() {
 }
 
 // each goes over the recorded seconds in a span, oldest first. t is reused.
-func (s *Store) each(from, to int64, fn func(t *Tick)) {
-	var t Tick
+func (s *Store) each(from, to int64, fn func(t *model.Tick)) {
+	var t model.Tick
 	for b := blockOf(from); b <= to; b += blockMs {
 		if to-from <= 2*blockMs {
 			s.block(b).each(from, to, &t, fn)
 			continue
 		}
-		readTicks(s.blockPath(b), func(t *Tick) {
+		readTicks(s.blockPath(b), func(t *model.Tick) {
 			if t.T >= from && t.T <= to {
 				fn(t)
 			}
@@ -261,11 +263,11 @@ func (s *Store) each(from, to int64, fn func(t *Tick)) {
 	}
 }
 
-func (s *Store) Roll(from, to int64) []Tick {
-	var out []Tick
+func (s *Store) Roll(from, to int64) []model.Tick {
+	var out []model.Tick
 	const day = 86400000
 	for d := from / day * day; d <= to; d += day {
-		readTicks(s.rollPath(d), func(t *Tick) {
+		readTicks(s.rollPath(d), func(t *model.Tick) {
 			if t.T >= from-60000 && t.T <= to {
 				l := *t
 				l.Apps, l.Conns = nil, nil
@@ -277,16 +279,16 @@ func (s *Store) Roll(from, to int64) []Tick {
 }
 
 // Last finds the newest recorded second.
-func (s *Store) Last() *Tick {
+func (s *Store) Last() *model.Tick {
 	files, _ := filepath.Glob(filepath.Join(s.dir, "raw", "*", "*"))
 	sort.Strings(files)
 	for i := len(files) - 1; i >= 0 && i >= len(files)-4; i-- {
 		if strings.HasSuffix(files[i], ".tmp") {
 			continue
 		}
-		var last *Tick
-		readTicks(strings.TrimSuffix(files[i], ".gz"), func(t *Tick) {
-			c := t.full()
+		var last *model.Tick
+		readTicks(strings.TrimSuffix(files[i], ".gz"), func(t *model.Tick) {
+			c := t.Full()
 			last = &c
 		})
 		if last != nil {
@@ -303,7 +305,7 @@ func (s *Store) Oldest() int64 {
 		return 0
 	}
 	var first int64
-	readTicks(files[0], func(t *Tick) {
+	readTicks(files[0], func(t *model.Tick) {
 		if first == 0 {
 			first = t.T
 		}
@@ -385,14 +387,14 @@ func (s *Store) SaveJSON(name string, v any) error {
 // fold turns several seconds into one point: averages for load, the worst
 // value for anything that shows up as lag.
 type fold struct {
-	o                  Tick
+	o                  model.Tick
 	n, fpsN, clkN, ctN float32
 }
 
-func (f *fold) add(t *Tick) {
+func (f *fold) add(t *model.Tick) {
 	o := &f.o
 	if f.n == 0 {
-		*o = Tick{T: t.T, PG: -2, PN: -2}
+		*o = model.Tick{T: t.T, PG: -2, PN: -2}
 	}
 	f.n++
 	mx := func(a *float32, b float32) {
@@ -446,7 +448,7 @@ func (f *fold) add(t *Tick) {
 		}
 	}
 	worst(&o.PG, t.PG)
-	worst(&o.PN, t.inet())
+	worst(&o.PN, t.Inet())
 	if t.Fg != "" {
 		o.Fg = t.Fg
 	}
@@ -460,9 +462,9 @@ func (f *fold) add(t *Tick) {
 	}
 }
 
-func (f *fold) done() Tick {
+func (f *fold) done() model.Tick {
 	if f.n == 0 {
-		return Tick{}
+		return model.Tick{}
 	}
 	o := f.o
 	for _, v := range []*float32{&o.CPU, &o.Dpc, &o.GPU, &o.GpuW, &o.CpuW, &o.DR, &o.DW, &o.DAct, &o.NI, &o.NO} {
@@ -481,7 +483,7 @@ func (f *fold) done() Tick {
 	return o
 }
 
-func mergeTicks(v []Tick) Tick {
+func mergeTicks(v []model.Tick) model.Tick {
 	var f fold
 	for i := range v {
 		f.add(&v[i])
@@ -490,7 +492,7 @@ func mergeTicks(v []Tick) Tick {
 }
 
 // bucket reduces a list to at most n points.
-func bucket(v []Tick, from, to int64, n int) []Tick {
+func bucket(v []model.Tick, from, to int64, n int) []model.Tick {
 	if len(v) <= n || n <= 0 {
 		for i := range v {
 			v[i].Apps, v[i].Conns, v[i].Cores = nil, nil, nil
@@ -501,7 +503,7 @@ func bucket(v []Tick, from, to int64, n int) []Tick {
 	if w < 1000 {
 		w = 1000
 	}
-	var out []Tick
+	var out []model.Tick
 	for i := 0; i < len(v); {
 		b := (v[i].T - from) / w
 		j := i

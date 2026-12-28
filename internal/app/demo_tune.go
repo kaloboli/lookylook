@@ -3,6 +3,8 @@ package app
 import (
 	"errors"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // demoTune pretends to be the settings of a PC that could do with some tuning.
@@ -22,13 +24,13 @@ func (d *demoTune) Switch(id string) (Prev, error) {
 		return Prev{}, errors.New("LookyLook can't change this one for you")
 	}
 	was := *p
-	*p = b2i(id != "replay" && id != "saver" && id != "ssdawake" && id != "wsave")
+	*p = model.B2i(id != "replay" && id != "saver" && id != "ssdawake" && id != "wsave")
 	return Prev{true, string(rune('0' + max(was, 0)))}, nil
 }
 
 func (d *demoTune) Restore(id string, was Prev) error {
 	if p := d.spot(id); p != nil {
-		*p = b2i(was.V == "1")
+		*p = model.B2i(was.V == "1")
 	}
 	return nil
 }

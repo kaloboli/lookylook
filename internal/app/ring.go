@@ -3,6 +3,8 @@ package app
 import (
 	"encoding/binary"
 	"math"
+
+	"lookylook/internal/model"
 )
 
 // The last quarter of an hour stays in memory, every program and connection
@@ -15,7 +17,7 @@ const packSecs = 60
 // pack is a run of seconds. The readings of the PC as a whole stay as they
 // are; what each program and connection did is written into data.
 type pack struct {
-	ticks []Tick
+	ticks []model.Tick
 	at    []uint32 // where each second begins in data
 	data  []byte
 	names []string
@@ -70,11 +72,11 @@ func (p *pack) name(s string) uint64 {
 	return i
 }
 
-func (a *AppS) fields() [12]*float32 {
+func fieldsOf(a *model.AppS) [12]*float32 {
 	return [12]*float32{&a.C, &a.P, &a.G, &a.V, &a.M, &a.R, &a.W, &a.L, &a.I, &a.O, &a.HF, &a.E}
 }
 
-func (p *pack) add(t *Tick) {
+func (p *pack) add(t *model.Tick) {
 	if p.ix == nil {
 		p.ix = map[string]uint64{}
 	}
@@ -84,7 +86,7 @@ func (p *pack) add(t *Tick) {
 	for i := range t.Apps {
 		a := &t.Apps[i]
 		var has uint64
-		f := a.fields()
+		f := fieldsOf(a)
 		for j, v := range f {
 			if *v != 0 {
 				has |= 1 << j
@@ -131,23 +133,23 @@ func (p *pack) close() {
 	p.ix = nil
 	p.data = append(make([]byte, 0, len(p.data)), p.data...)
 	p.names = append(make([]string, 0, len(p.names)), p.names...)
-	p.ticks = append(make([]Tick, 0, len(p.ticks)), p.ticks...)
+	p.ticks = append(make([]model.Tick, 0, len(p.ticks)), p.ticks...)
 	p.at = append(make([]uint32, 0, len(p.at)), p.at...)
 }
 
 // get writes second i into t, reusing whatever room t already has.
-func (p *pack) get(i int, t *Tick) {
+func (p *pack) get(i int, t *model.Tick) {
 	apps, conns := t.Apps[:0], t.Conns[:0]
 	*t = p.ticks[i]
 	u := unpacker{p.data[p.at[i]:]}
 	for n := u.uint(); n > 0 && len(u.b) > 0; n-- {
-		a := AppS{K: p.names[u.uint()]}
+		a := model.AppS{K: p.names[u.uint()]}
 		has := u.uint()
 		if has>>13&1 == 1 {
 			a.N = int(u.uint())
 		}
 		a.S = has>>12&1 == 1
-		for j, v := range a.fields() {
+		for j, v := range fieldsOf(&a) {
 			if has>>j&1 == 1 {
 				*v = u.num()
 			}
@@ -155,7 +157,7 @@ func (p *pack) get(i int, t *Tick) {
 		apps = append(apps, a)
 	}
 	for n := u.uint(); n > 0 && len(u.b) > 0; n-- {
-		c := ConnS{K: p.names[u.uint()], H: p.names[u.uint()], A: p.names[u.uint()], S: p.names[u.uint()]}
+		c := model.ConnS{K: p.names[u.uint()], H: p.names[u.uint()], A: p.names[u.uint()], S: p.names[u.uint()]}
 		v := u.uint()
 		c.P, c.U = uint16(v>>1), v&1 == 1
 		c.I, c.O, c.RT = u.num(), u.num(), u.num()
@@ -174,12 +176,12 @@ func (p *pack) size() int { return len(p.data) + len(p.ticks)*360 + len(p.names)
 // memory is the last fifteen to sixteen minutes.
 type memory struct {
 	packs []*pack
-	last  Tick // the newest second, in full
+	last  model.Tick // the newest second, in full
 }
 
 const keepPacks = 16
 
-func (m *memory) push(t *Tick) {
+func (m *memory) push(t *model.Tick) {
 	n := len(m.packs)
 	if n == 0 || len(m.packs[n-1].ticks) >= packSecs {
 		if n > 0 {
@@ -204,7 +206,7 @@ func (m *memory) covers(from int64) bool {
 }
 
 // base goes over the readings of the PC as a whole, oldest first. t must not be kept.
-func (m *memory) base(fn func(t *Tick)) {
+func (m *memory) base(fn func(t *model.Tick)) {
 	for _, p := range m.packs {
 		for i := range p.ticks {
 			fn(&p.ticks[i])
@@ -214,14 +216,14 @@ func (m *memory) base(fn func(t *Tick)) {
 
 // each goes over the seconds in a span with everything in them. t is reused
 // for the next second, so whoever wants to keep it has to copy it.
-func (m *memory) each(from, to int64, fn func(t *Tick)) {
-	var t Tick
+func (m *memory) each(from, to int64, fn func(t *model.Tick)) {
+	var t model.Tick
 	for _, p := range m.packs {
 		p.each(from, to, &t, fn)
 	}
 }
 
-func (p *pack) each(from, to int64, t *Tick, fn func(t *Tick)) {
+func (p *pack) each(from, to int64, t *model.Tick, fn func(t *model.Tick)) {
 	if len(p.ticks) == 0 || p.ticks[0].T > to || p.ticks[len(p.ticks)-1].T < from {
 		return
 	}
@@ -231,11 +233,4 @@ func (p *pack) each(from, to int64, t *Tick, fn func(t *Tick)) {
 			fn(t)
 		}
 	}
-}
-
-// full makes a copy that can be kept.
-func (t *Tick) full() Tick {
-	c := *t
-	c.Apps, c.Conns = append([]AppS(nil), t.Apps...), append([]ConnS(nil), t.Conns...)
-	return c
 }

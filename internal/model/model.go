@@ -1,4 +1,4 @@
-package app
+package model
 
 // Tick is one recorded second of the whole PC. Field names are short because
 // one is written to disk every second.
@@ -207,4 +207,59 @@ type SourceState struct {
 	Name string `json:"name"`
 	OK   int    `json:"ok"` // 0 off, 1 working, 2 failed
 	Note string `json:"note"`
+}
+
+// ---- the six things a program can use ----
+
+const (
+	ResC = iota
+	ResG
+	ResM
+	ResD
+	ResN
+	ResP
+	NRes
+)
+
+var ResKeys = [NRes]string{"c", "g", "m", "d", "n", "p"}
+
+func ResIndex(k string) int {
+	for i, r := range ResKeys {
+		if r == k {
+			return i
+		}
+	}
+	return ResC
+}
+
+func (s *AppS) Res(i int) float64 {
+	switch i {
+	case ResC:
+		return float64(s.C)
+	case ResG:
+		return float64(s.G)
+	case ResM:
+		return float64(s.M)
+	case ResD:
+		return float64(s.R + s.W)
+	case ResP:
+		return float64(s.E)
+	}
+	return float64(s.I + s.O)
+}
+
+// Full makes a copy that can be kept.
+func (t *Tick) Full() Tick {
+	c := *t
+	c.Apps, c.Conns = append([]AppS(nil), t.Apps...), append([]ConnS(nil), t.Conns...)
+	return c
+}
+
+// Inet is the ping to the internet once both addresses have had their say:
+// if the second one answers, the internet is there and the first is just quiet.
+func (t *Tick) Inet() float32 {
+	if t.PN == -1 && t.P2 > 0 {
+		return t.P2
+	}
+	return t.PN
 }

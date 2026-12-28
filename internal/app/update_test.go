@@ -13,6 +13,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"lookylook/internal/model"
 )
 
 func TestNewer(t *testing.T) {
@@ -153,7 +155,7 @@ func TestUpdateRefusesWhatIsNotRight(t *testing.T) {
 }
 
 func TestOlderOrSameVersionIsNotOffered(t *testing.T) {
-	for _, v := range []string{version, "0.5.5"} {
+	for _, v := range []string{model.Version, "0.5.5"} {
 		u := newShop(v).open(t)
 		if err := u.Check(); err != nil || u.State().Version != "" || u.Install() == nil {
 			t.Errorf("%s: %v %+v", v, err, u.State())

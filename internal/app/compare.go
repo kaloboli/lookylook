@@ -3,6 +3,8 @@ package app
 import (
 	"math"
 	"slices"
+
+	"lookylook/internal/model"
 )
 
 // Before and after. The hard part isn't the average, it's knowing when a
@@ -34,14 +36,14 @@ var allMetrics = []*Metric{
 		return float64(r.L), float64(r.LN)
 	}},
 	{Key: "quiet", Name: "Ping while the line is quiet", Unit: "ms", Net: true, need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.Q), float64(r.QN) }},
-	{Key: "loss", Name: "Minutes with a lost ping, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) { return b2i(r.X > 0), float64(r.XN) }},
+	{Key: "loss", Name: "Minutes with a lost ping, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) { return model.B2i(r.X > 0), float64(r.XN) }},
 	{Key: "router", Name: "Ping to your router", Unit: "ms", Net: true, need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.R), float64(r.RN - r.RX) }},
-	{Key: "rloss", Name: "Minutes with a lost ping to the router, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) { return b2i(r.RX > 0), float64(r.RN) }},
+	{Key: "rloss", Name: "Minutes with a lost ping to the router, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) { return model.B2i(r.RX > 0), float64(r.RN) }},
 	{Key: "rspike", Name: "Minutes your router took over 20 ms, an hour", Unit: "h", Net: true, need: 120, rate: func(r *Minute) (int, float64) {
 		if r.RW == 0 { // recorded before this was kept
 			return 0, 0
 		}
-		return b2i(r.RW >= spikeMs), float64(r.RN)
+		return model.B2i(r.RW >= spikeMs), float64(r.RN)
 	}},
 	{Key: "disk", Name: "Slowest disk request each second", Unit: "ms", need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.D), float64(r.N) }},
 	{Key: "driver", Name: "Longest driver hold-up each minute", Unit: "ms", need: 60, mean: func(r *Minute) (float64, float64) { return float64(r.V), float64(r.N) }},

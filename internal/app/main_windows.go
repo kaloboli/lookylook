@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"lookylook"
+	"lookylook/internal/model"
 	"net/http"
 	"os"
 	"os/exec"
@@ -184,7 +185,7 @@ func Main() {
 	}
 	old := ""
 	if !*demo {
-		if old = running(); old != "" && !newer(version, old) {
+		if old = running(); old != "" && !newer(model.Version, old) {
 			if !*noui {
 				wake()
 			}
@@ -236,7 +237,7 @@ func Main() {
 		log.SetOutput(f)
 		debug.SetCrashOutput(f, debug.CrashOptions{})
 	}
-	log.Printf("LookyLook %s starting, admin %v, args %v", version, isAdmin(), os.Args[1:])
+	log.Printf("LookyLook %s starting, admin %v, args %v", model.Version, isAdmin(), os.Args[1:])
 	debug.SetGCPercent(50)
 	debug.SetMemoryLimit(300 << 20)
 
@@ -299,7 +300,7 @@ func (a *app) Apply(s Settings) {
 	}
 }
 
-func (a *app) Icon(i *AppInfo) []byte {
+func (a *app) Icon(i *model.AppInfo) []byte {
 	if i.Path == "" || a.r == nil {
 		return nil
 	}
@@ -537,7 +538,7 @@ func (a *app) tray() {
 				go func() {
 					on, _ := a.Autostart()
 					if err := a.SetAutostart(!on); err != nil {
-						say(upFirst(err.Error()))
+						say(model.UpFirst(err.Error()))
 					}
 				}()
 			case 3:

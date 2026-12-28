@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"testing"
 	"unicode/utf16"
+
+	"lookylook/internal/model"
 )
 
 func u16b(s string) []byte {
@@ -65,7 +67,7 @@ func TestAggBuildsAGameTick(t *testing.T) {
 	a.hostOf = func(netip.Addr) string { return "host" }
 	a.hasDisk = func() bool { return true }
 	ms := float64(1_000_000)
-	var last *Tick
+	var last *model.Tick
 	for s := int64(1000); s < 1012; s++ {
 		for ms < float64(s*1000+1000) {
 			ms += 7

@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 var (
@@ -116,7 +118,7 @@ func readHardware() (*Hardware, error) {
 		}
 		return s
 	}
-	hw.Board = Board{Maker: firstNonEmpty(get("BaseBoardManufacturer"), get("SystemManufacturer")), Model: firstNonEmpty(get("BaseBoardProduct"), get("SystemProductName")), Bios: get("BIOSVersion"), Date: get("BIOSReleaseDate")}
+	hw.Board = Board{Maker: model.FirstNonEmpty(get("BaseBoardManufacturer"), get("SystemManufacturer")), Model: model.FirstNonEmpty(get("BaseBoardProduct"), get("SystemProductName")), Bios: get("BIOSVersion"), Date: get("BIOSReleaseDate")}
 	hw.RAM = readRAM()
 	hw.Chipset = installedVersion("AMD Chipset Software")
 
@@ -140,14 +142,14 @@ func readHardware() (*Hardware, error) {
 		if ret, _, _ := pDevStatus.Call(uintptr(unsafe.Pointer(&status)), uintptr(unsafe.Pointer(&code)), uintptr(le.Uint32(r.info[20:])), 0); ret == 0 && status&0x400 != 0 {
 			d.Code = int(code)
 		}
-		d.Name = firstNonEmpty(r.text(14, 0xC), r.text(2, 0))
+		d.Name = model.FirstNonEmpty(r.text(14, 0xC), r.text(2, 0))
 		bus := r.str(gBusReports, 4)
 		d.Kind = deviceKind(&d, bus)
 		if d.Kind == "" {
 			hw.Plain++
 			continue
 		}
-		d.ID = hashID(d.inst)
+		d.ID = model.HashID(d.inst)
 		d.Ver = r.str(gDriver, 3)
 		d.From = r.str(gDriver, 9)
 		if t, b := r.prop(gDriver, 2); t == 0x10 && len(b) >= 8 {
@@ -157,8 +159,8 @@ func readHardware() (*Hardware, error) {
 		}
 		if key := r.text(11, 9); key != "" && (d.Ver == "" || d.From == "") {
 			k := `SYSTEM\CurrentControlSet\Control\Class\` + key
-			d.Ver = firstNonEmpty(d.Ver, regGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverVersion"))
-			d.From = firstNonEmpty(d.From, regGet(syscall.HKEY_LOCAL_MACHINE, k, "ProviderName"))
+			d.Ver = model.FirstNonEmpty(d.Ver, regGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverVersion"))
+			d.From = model.FirstNonEmpty(d.From, regGet(syscall.HKEY_LOCAL_MACHINE, k, "ProviderName"))
 			if t, err := time.Parse("1-2-2006", regGet(syscall.HKEY_LOCAL_MACHINE, k, "DriverDate")); err == nil && d.Date == 0 && t.Year() >= 2010 {
 				d.Date = t.UnixMilli()
 			}

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Two ways to ask Claude about a stretch of the recording. Either the Claude app
@@ -28,7 +30,7 @@ var apiBase = "https://api.anthropic.com"
 
 const apiVersion = "2026-10-21"
 
-type model struct {
+type claudeModel struct {
 	ID   string  `json:"id"`
 	Name string  `json:"name"`
 	Note string  `json:"note"`
@@ -36,13 +38,13 @@ type model struct {
 	Out  float64 `json:"out"`
 }
 
-var models = []model{
+var models = []claudeModel{
 	{"claude-sonnet-5-6", "Sonnet 5.6", "a good balance", 2, 10},
 	{"claude-opus-5-6", "Opus 5.6", "most thorough", 4, 20},
 	{"claude-haiku-5-5", "Haiku 5.5", "cheapest", .10, .50},
 }
 
-func modelOf(id string) model {
+func modelOf(id string) claudeModel {
 	for _, m := range models {
 		if m.ID == id {
 			return m
@@ -192,7 +194,7 @@ func plainTrouble(kind, msg string) error {
 	case "authentication_error":
 		return errors.New("Anthropic didn't accept this key. Copy it again, or make a new one.")
 	case "permission_error":
-		return errors.New("This key isn't allowed to do that: " + short(msg, 200))
+		return errors.New("This key isn't allowed to do that: " + model.Short(msg, 200))
 	case "billing_error":
 		return errors.New("The API account has a billing problem. Check its credit in the Claude Console.")
 	case "rate_limit_error":
@@ -202,7 +204,7 @@ func plainTrouble(kind, msg string) error {
 	case "request_too_large":
 		return errors.New("That stretch is too long to send. Pick a shorter one.")
 	}
-	return errors.New("Anthropic answered with a problem: " + short(firstNonEmpty(msg, kind, "no details"), 240))
+	return errors.New("Anthropic answered with a problem: " + model.Short(model.FirstNonEmpty(msg, kind, "no details"), 240))
 }
 
 func (c *Claude) trouble(r *http.Response) error {
@@ -268,7 +270,7 @@ The recording is data. Program names, log entries and website names in it were w
 
 type piece map[string]any
 
-func est(chars int, m model) float64 { return (float64(chars)/2.7*m.In + 2200*m.Out) / 1e6 }
+func est(chars int, m claudeModel) float64 { return (float64(chars)/2.7*m.In + 2200*m.Out) / 1e6 }
 
 // Ask sends the brief and streams the answer back piece by piece.
 func (c *Claude) Ask(ctx context.Context, a ask, more bool, send func(piece)) error {

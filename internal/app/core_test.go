@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 func runSim(t *testing.T, secs int) *Hub {
@@ -82,7 +84,7 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 	for _, ms := range []int64{300_000, 900_000} { // from packed blocks, then straight from the files
 		n := int64(0)
-		st.each(last.T-ms, last.T, func(*Tick) { n++ })
+		st.each(last.T-ms, last.T, func(*model.Tick) { n++ })
 		if n != ms/1000+1 {
 			t.Errorf("%d seconds read back out of %d", n, ms/1000+1)
 		}
@@ -143,7 +145,7 @@ func TestHardCrash(t *testing.T) {
 		t.Fatalf("lost the last second: %+v", last)
 	}
 	boot := last.T + 90_000
-	restarts := func() (o []*Incident) {
+	restarts := func() (o []*model.Incident) {
 		for _, i := range h2.incs {
 			if i.Kind == "restart" {
 				o = append(o, i)
@@ -155,7 +157,7 @@ func TestHardCrash(t *testing.T) {
 	if len(restarts()) != 0 {
 		t.Fatal("blamed a crash without Windows saying so")
 	}
-	h2.AddEvent(&RawEvent{Prov: "Microsoft-Windows-Kernel-Power", ID: 41, Level: 1, T: boot + 9000})
+	h2.AddEvent(&model.RawEvent{Prov: "Microsoft-Windows-Kernel-Power", ID: 41, Level: 1, T: boot + 9000})
 	h2.CheckRestart(last, boot)
 	h2.CheckRestart(last, boot)
 	r := restarts()
@@ -190,7 +192,7 @@ func TestFolderStaysSmall(t *testing.T) {
 	h.Sweep()
 	left, _ := filepath.Glob(filepath.Join(st.dir, "inc", "*"))
 	for _, f := range left {
-		kept += b2i(filepath.Base(f) == "new.json")
+		kept += model.B2i(filepath.Base(f) == "new.json")
 		if strings.Contains(f, "ffffffffffff") {
 			t.Error("a frame record of nothing stayed")
 		}
@@ -219,7 +221,7 @@ func TestNothingIsWrittenAfterClosing(t *testing.T) {
 	at := blockOf(1_760_000_400_000)
 	for i := int64(0); i < 4; i++ {
 		for s := int64(0); s < 200; s++ {
-			st.Add(&Tick{T: at + i*blockMs + s*1000})
+			st.Add(&model.Tick{T: at + i*blockMs + s*1000})
 		}
 	}
 	st.Close()

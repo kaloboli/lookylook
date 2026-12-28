@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"lookylook"
+	"lookylook/internal/model"
 	"net/netip"
 	"runtime"
 	"slices"
@@ -303,7 +304,7 @@ func (n *HomeNet) readLink(now int64) {
 		}
 		was.RMACs = append(was.RMACs, l.RMAC)
 		n.home, n.dirty = was, true
-		n.flag(Flag{T: now, Sev: 2, Rule: "home-router", Title: "A different device is answering as your router",
+		n.flag(model.Flag{T: now, Sev: 2, Rule: "home-router", Title: "A different device is answering as your router",
 			Why:    "While you were connected, the hardware address behind " + l.Router.String() + " changed from " + pretty(old.RMAC) + " to " + pretty(l.RMAC) + ". Something that pretends to be the router can read traffic that isn't encrypted.",
 			Benign: "You swapped or restarted the router, or you have a mesh system whose units take over from each other.",
 			Next:   "If you changed nothing, restart the router and see whether the old address comes back. If it doesn't, disconnect devices you don't recognise.",
@@ -318,7 +319,7 @@ func (n *HomeNet) readLink(now int64) {
 	if n.home == nil {
 		return
 	}
-	id := hashID("dev|" + l.RMAC)
+	id := model.HashID("dev|" + l.RMAC)
 	if d := n.home.Devs[id]; d == nil {
 		n.home.Devs[id] = &NetDev{ID: id, MAC: l.RMAC, IP: l.Router.String(), First: now, Seen: now, Since: now, Up: true, Known: true}
 	} else {
@@ -414,7 +415,7 @@ func (n *HomeNet) cutOff() bool {
 	defer n.h.mu.RUnlock()
 	end := n.h.ring.last.T
 	lost, ok, ever := 0, 0, false
-	n.h.ring.base(func(t *Tick) {
+	n.h.ring.base(func(t *model.Tick) {
 		ever = ever || t.PG >= 0 // a router that never answers pings proves nothing
 		if t.T <= end-10_000 {
 			return
@@ -537,7 +538,7 @@ func (n *HomeNet) saw(now int64, ip netip.Addr, mac string) *NetDev {
 	if len(h.Devs) >= 500 {
 		return nil
 	}
-	d := &NetDev{ID: hashID("dev|" + mac), MAC: mac, IP: ip.String(), First: now, Seen: now, Since: now, Up: true}
+	d := &NetDev{ID: model.HashID("dev|" + mac), MAC: mac, IP: ip.String(), First: now, Seen: now, Since: now, Up: true}
 	if h.Learned == 0 {
 		d.Known = true // what's there on the first look is the starting point
 	}
@@ -547,7 +548,7 @@ func (n *HomeNet) saw(now int64, ip netip.Addr, mac string) *NetDev {
 }
 
 func (h *NetHome) byMAC(mac string) *NetDev {
-	if d := h.Devs[hashID("dev|"+mac)]; d != nil && d.MAC == mac {
+	if d := h.Devs[model.HashID("dev|"+mac)]; d != nil && d.MAC == mac {
 		return d
 	}
 	for _, d := range h.Devs {
@@ -822,7 +823,7 @@ func (h *NetHome) prune(now int64) {
 
 // ---------- things worth a warning ----------
 
-func (n *HomeNet) flag(f Flag) string { return n.h.fl.Home(f) }
+func (n *HomeNet) flag(f model.Flag) string { return n.h.fl.Home(f) }
 
 func (n *HomeNet) newcomer(d *NetDev) {
 	sev, k := 2, d.kind(n.link)
@@ -837,7 +838,7 @@ func (n *HomeNet) newcomer(d *NetDev) {
 	if k != "" {
 		what = " It looks like " + article(kindWord[k]) + "."
 	}
-	d.Flag = n.flag(Flag{T: d.First, Sev: sev, Rule: "home-new", Title: "New on your network: " + d.title(n.link),
+	d.Flag = n.flag(model.Flag{T: d.First, Sev: sev, Rule: "home-new", Title: "New on your network: " + d.title(n.link),
 		Why: "It answered at " + d.IP + " for the first time." + what + " " + cap1(d.makerNote()), Benign: benign,
 		Next:   "If it's yours, mark it as known. If nobody in the house recognises it, change the Wi-Fi password, which disconnects everything until it has the new one.",
 		Detail: d.IP + ", " + pretty(d.MAC)})
@@ -900,7 +901,7 @@ func (n *HomeNet) readGate() {
 			if d := doorPorts[p.In]; d != "" {
 				sev, why = 3, "That port is for "+d+", so anyone on the internet can now try to get in."
 			}
-			n.flag(Flag{T: now, Sev: sev, Rule: "home-port", Title: who + " opened a port to the internet",
+			n.flag(model.Flag{T: now, Sev: sev, Rule: "home-port", Title: who + " opened a port to the internet",
 				Why:    fmt.Sprintf("Port %d (%s) now leads from the internet to %s, port %d%s. %s", p.Out, p.Proto, p.To, p.In, quoted(p.What), why),
 				Benign: "Games, voice calls, consoles and torrent programs do this by themselves so that others can reach them.",
 				Next:   "If you don't recognise the reason, switch off UPnP in the router. Games then may report a stricter connection.",

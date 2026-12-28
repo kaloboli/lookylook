@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 var (
@@ -407,15 +409,15 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 	ci := [8]byte{8}
 	var n uint32
 	if r, _, _ := pNtQuery.Call(103, uintptr(unsafe.Pointer(&ci[0])), 8, uintptr(unsafe.Pointer(&n))); r == 0 {
-		f.Guard = b2i(le.Uint32(ci[4:])&0x400 != 0)
+		f.Guard = model.B2i(le.Uint32(ci[4:])&0x400 != 0)
 	}
 	if regGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\BitlockerStatus`, "BootStatus") == "1" {
 		f.Locked = 1
 	}
-	f.GameMode = b2i(tuneSpots["mode"].read() != "0")
+	f.GameMode = model.B2i(tuneSpots["mode"].read() != "0")
 	cap := tuneSpots["replay"]
 	cap.name = "AppCaptureEnabled"
-	f.Replay = b2i(tuneSpots["replay"].read() == "1" && cap.read() != "0")
+	f.Replay = model.B2i(tuneSpots["replay"].read() == "1" && cap.read() != "0")
 	if f.Eleven = windowsBuild() >= 22000; f.Eleven {
 		switch getPref(tuneSpots["windowed"].read(), windowedKey) {
 		case "1":
@@ -424,9 +426,9 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 			f.Windowed = 0
 		}
 	}
-	f.Trim = b2i(tuneSpots["trim"].read() != "1")
+	f.Trim = model.B2i(tuneSpots["trim"].read() != "1")
 	if p := activePlan(); p != "" {
-		f.Saver, f.Plan = b2i(strings.EqualFold(p, planSaver)), planName(p)
+		f.Saver, f.Plan = model.B2i(strings.EqualFold(p, planSaver)), planName(p)
 		f.Aspm, f.NvTol, f.WifiSave = spotAspm.read(p), spotNvme.read(p), spotWifi.read(p)
 	}
 	f.Disks = readDrives()

@@ -2,6 +2,7 @@ package app
 
 import (
 	"lookylook"
+	"lookylook/internal/model"
 	"strings"
 )
 
@@ -41,7 +42,7 @@ var knownApps = func() map[string]knownApp {
 }()
 
 // describe fills in what a program is, what kind it is and whether it is needed.
-func describe(a *AppInfo) {
+func describe(a *model.AppInfo) {
 	exe, path := strings.ToLower(a.Exe), strings.ToLower(a.Path)
 	if a.Svc != "" {
 		list := strings.Split(strings.ToLower(a.Svc), ", ")
@@ -60,7 +61,7 @@ func describe(a *AppInfo) {
 		case len(what) > 0:
 			a.What = what[0]
 			if len(list) > 1 {
-				a.What += ". Shares its process with " + plural(len(list)-1, "other service", "other services")
+				a.What += ". Shares its process with " + model.Plural(len(list)-1, "other service", "other services")
 			}
 		default:
 			a.What, a.Tag, a.Need = "A Windows service", "windows", "k"
@@ -82,7 +83,7 @@ func describe(a *AppInfo) {
 		}
 		return false
 	}
-	of := firstNonEmpty(a.Prod, a.Co)
+	of := model.FirstNonEmpty(a.Prod, a.Co)
 	if of == "" || strings.EqualFold(of, a.Name) {
 		of = a.Co
 	}

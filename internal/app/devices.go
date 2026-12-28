@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // The hardware in this PC and the state of its drivers, tied to what the
@@ -326,7 +328,7 @@ func (c *Devices) links(d *Device, hw *Hardware) []devLink {
 		l = append(l, devLink{"Find firmware and health tools", search("", d.Name+" firmware update tool")})
 	case d.Kind == "usb" || d.Kind == "screen" || d.Kind == "bt" || d.Kind == "other":
 		if d.Name != "" && !strings.Contains(strings.ToLower(d.Name), "unknown") {
-			l = append(l, devLink{"Find its driver page", search("", strings.TrimSpace(firstNonEmpty(d.Maker, "")+" "+d.Name)+" driver download")})
+			l = append(l, devLink{"Find its driver page", search("", strings.TrimSpace(model.FirstNonEmpty(d.Maker, "")+" "+d.Name)+" driver download")})
 		}
 	}
 	if d.Kind != "board" && d.Kind != "chipset" && d.Kind != "mem" {
@@ -408,14 +410,14 @@ func (c *Devices) List() (map[string]any, error) {
 	list := append([]Device{}, hw.Devices...)
 	if hw.Board.Model != "" {
 		mk, _ := boardMaker(hw.Board.Maker)
-		b := Device{ID: hashID("board"), Kind: "board", Name: hw.Board.Model, Maker: mk, Ver: hw.Board.Bios, From: "BIOS"}
+		b := Device{ID: model.HashID("board"), Kind: "board", Name: hw.Board.Model, Maker: mk, Ver: hw.Board.Bios, From: "BIOS"}
 		if t, err := time.Parse("01/02/2006", hw.Board.Date); err == nil {
 			b.Date = t.UnixMilli()
 		}
 		list = append(list, b)
 	}
 	if chip, _ := chipsetPage(hw.Board.Model); chip != "" {
-		d := Device{ID: hashID("chipset"), Kind: "chipset", Name: "AMD " + chip + " chipset", Maker: "AMD", Ver: hw.Chipset, From: "AMD"}
+		d := Device{ID: model.HashID("chipset"), Kind: "chipset", Name: "AMD " + chip + " chipset", Maker: "AMD", Ver: hw.Chipset, From: "AMD"}
 		list = append(list, d)
 	}
 	if n := len(hw.RAM.Sticks); n > 0 {
@@ -424,7 +426,7 @@ func (c *Devices) List() (map[string]any, error) {
 		for _, x := range hw.RAM.Sticks {
 			tot += x.GB
 		}
-		d := Device{ID: hashID("mem"), Kind: "mem", Maker: s.Maker, Name: fmt.Sprintf("%.0f GB %s, %d × %.0f GB", tot, hw.RAM.Type, n, s.GB), Note: strings.TrimSpace(s.Maker + " " + s.Part)}
+		d := Device{ID: model.HashID("mem"), Kind: "mem", Maker: s.Maker, Name: fmt.Sprintf("%.0f GB %s, %d × %.0f GB", tot, hw.RAM.Type, n, s.GB), Note: strings.TrimSpace(s.Maker + " " + s.Part)}
 		if s.Speed > 0 {
 			d.Ver = fmt.Sprintf("%d MT/s", s.Speed)
 		}
@@ -604,7 +606,7 @@ func (c *Devices) Check() error {
 		run(func() {
 			o, err := c.offers(ctx)
 			if err != nil {
-				note("Windows Update couldn't be asked: " + short(err.Error(), 160))
+				note("Windows Update couldn't be asked: " + model.Short(err.Error(), 160))
 				return
 			}
 			mu.Lock()
@@ -627,7 +629,7 @@ func (c *Devices) fetch(ctx context.Context, u string, most int64) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	r.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LookyLook/"+version)
+	r.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LookyLook/"+model.Version)
 	r.Header.Set("Accept", "text/html,application/json,application/xml;q=0.9,*/*;q=0.8")
 	r.Header.Set("Accept-Language", "en")
 	a, err := c.hc.Do(r)
@@ -785,7 +787,7 @@ func smbiosRAM(b []byte) RAM {
 			}
 			if mb > 0 && mb != 0xFFFF {
 				t := map[byte]string{0x18: "DDR3", 0x1A: "DDR4", 0x1E: "LPDDR4", 0x22: "DDR5", 0x23: "LPDDR5"}[s[0x12]]
-				r.Type = firstNonEmpty(t, r.Type, "memory")
+				r.Type = model.FirstNonEmpty(t, r.Type, "memory")
 				r.Sticks = append(r.Sticks, Stick{GB: float64(mb) / 1024, Rated: u16(0x15, s), Speed: u16(0x20, s), Maker: str(0x17), Part: str(0x1A)})
 			}
 		}
@@ -896,10 +898,10 @@ func (c *Devices) Text(id string) string {
 			l = append(l, "Driver file "+d.Sys)
 		}
 		if d.Lag != nil {
-			l = append(l, fmt.Sprintf("Its driver, or the part of Windows it works through, held the PC up for as long as %s this week, in %s with a hold-up of 1 ms or more", fmtMs(float64(d.Lag.Max)), plural(d.Lag.Mins, "minute", "minutes")))
+			l = append(l, fmt.Sprintf("Its driver, or the part of Windows it works through, held the PC up for as long as %s this week, in %s with a hold-up of 1 ms or more", model.FmtMs(float64(d.Lag.Max)), model.Plural(d.Lag.Mins, "minute", "minutes")))
 		}
 		if d.Errs > 0 {
-			l = append(l, plural(d.Errs, "error", "errors")+" from it in the Windows log this week")
+			l = append(l, model.Plural(d.Errs, "error", "errors")+" from it in the Windows log this week")
 		}
 		if d.Code != 0 {
 			l = append(l, fmt.Sprintf("Device Manager problem number %d", d.Code))

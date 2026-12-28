@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+
+	"lookylook/internal/model"
 )
 
 // The Windows log is thousands of lines a week and almost all of it is routine.
@@ -147,7 +149,7 @@ var evIndex = func() map[string]*evWord {
 	return m
 }()
 
-func explain(e *RawEvent) evWord {
+func explain(e *model.RawEvent) evWord {
 	p := strings.ToLower(e.Prov)
 	if w := evIndex[fmt.Sprintf("%s|%d", p, e.ID)]; w != nil {
 		return *w
@@ -173,14 +175,14 @@ var reExe = regexp.MustCompile(`(?i)([\w .+\-]+\.(exe|dll))`)
 
 type EventLog struct {
 	mu     sync.Mutex
-	groups map[string]*EventGroup
-	recent []RawEvent
+	groups map[string]*model.EventGroup
+	recent []model.RawEvent
 	total  int
 }
 
-func NewEventLog() *EventLog { return &EventLog{groups: map[string]*EventGroup{}} }
+func NewEventLog() *EventLog { return &EventLog{groups: map[string]*model.EventGroup{}} }
 
-func (l *EventLog) Add(e *RawEvent) *EventGroup {
+func (l *EventLog) Add(e *model.RawEvent) *model.EventGroup {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	w := explain(e)
@@ -189,7 +191,7 @@ func (l *EventLog) Add(e *RawEvent) *EventGroup {
 	low := strings.ToLower(e.Prov)
 	// Crashes are only useful per program, so split those.
 	if low == "application error" || low == "application hang" || low == ".net runtime" {
-		who := firstNonEmpty(e.Data["AppName"], e.Data["param1"], e.Data["#0"])
+		who := model.FirstNonEmpty(e.Data["AppName"], e.Data["param1"], e.Data["#0"])
 		if who == "" {
 			if m := reExe.FindString(e.Msg); m != "" {
 				who = m
@@ -204,21 +206,21 @@ func (l *EventLog) Add(e *RawEvent) *EventGroup {
 		}
 	}
 	if low == "service control manager" && e.ID != 7036 && e.ID != 7040 {
-		if s := firstNonEmpty(e.Data["ServiceName"], e.Data["param1"]); s != "" && len(s) < 80 && !strings.HasPrefix(s, "%") && (e.ID == 7031 || e.ID == 7034 || e.ID == 7045 || e.ID == 7000 || e.ID == 7023) {
+		if s := model.FirstNonEmpty(e.Data["ServiceName"], e.Data["param1"]); s != "" && len(s) < 80 && !strings.HasPrefix(s, "%") && (e.ID == 7031 || e.ID == 7034 || e.ID == 7045 || e.ID == 7000 || e.ID == 7023) {
 			key += ":" + strings.ToLower(s)
 			title += ": " + s
 		}
 	}
 	g := l.groups[key]
 	if g == nil {
-		g = &EventGroup{Key: key, Prov: e.Prov, EID: e.ID, Chan: e.Chan, Title: title, Plain: w.plain, Cat: w.cat, Rank: w.rank, First: e.T, Last: e.T, Level: e.Level}
+		g = &model.EventGroup{Key: key, Prov: e.Prov, EID: e.ID, Chan: e.Chan, Title: title, Plain: w.plain, Cat: w.cat, Rank: w.rank, First: e.T, Last: e.T, Level: e.Level}
 		l.groups[key] = g
 	}
 	g.Count++
 	l.total++
 	if e.T >= g.Last {
 		g.Last = e.T
-		g.Sample = short(e.Msg, 700)
+		g.Sample = model.Short(e.Msg, 700)
 	}
 	if e.T < g.First {
 		g.First = e.T
@@ -235,19 +237,10 @@ func (l *EventLog) Add(e *RawEvent) *EventGroup {
 	return &c
 }
 
-func firstNonEmpty(v ...string) string {
-	for _, s := range v {
-		if strings.TrimSpace(s) != "" {
-			return s
-		}
-	}
-	return ""
-}
-
-func (l *EventLog) Between(t0, t1 int64) []RawEvent {
+func (l *EventLog) Between(t0, t1 int64) []model.RawEvent {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	var out []RawEvent
+	var out []model.RawEvent
 	for i := len(l.recent) - 1; i >= 0; i-- {
 		if e := l.recent[i]; e.T >= t0 && e.T <= t1 {
 			out = append(out, e)
@@ -256,10 +249,10 @@ func (l *EventLog) Between(t0, t1 int64) []RawEvent {
 	return out
 }
 
-func (l *EventLog) Groups() ([]*EventGroup, int) {
+func (l *EventLog) Groups() ([]*model.EventGroup, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	out := make([]*EventGroup, 0, len(l.groups))
+	out := make([]*model.EventGroup, 0, len(l.groups))
 	for _, g := range l.groups {
 		c := *g
 		c.Times = append([]int64(nil), g.Times...)

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"lookylook/internal/model"
 )
 
 // ---- the suggestions ----
@@ -68,12 +70,12 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 
 	// the screen
 	for _, s := range f.Screens {
-		id := "hz-" + hashID(s.Name)[:6]
-		name := firstOf(s.Name, "Your screen")
+		id := "hz-" + model.HashID(s.Name)[:6]
+		name := model.FirstOf(s.Name, "Your screen")
 		if s.Max > s.Hz+3 && s.Hz > 0 {
 			add(Item{ID: id, Area: "play", Icon: "screen", Title: "Run " + name + " at its full speed", Now: fmt.Sprintf("%d Hz", s.Hz), To: fmt.Sprintf("%d Hz", s.Max), Metric: "fps", Risk: 1, Open: "screen", Sight: true,
 				Why:    []string{fmt.Sprintf("Windows is sending it %d pictures a second, and it says it can show %d at %d × %d.", s.Hz, s.Max, s.W, s.H)},
-				Gain:   Gain{Text: fmt.Sprintf("A new picture every %s instead of %s", fmtMs(1000/float64(s.Max)), fmtMs(1000/float64(s.Hz))), Kind: "sure", Lo: float64(s.Max)/float64(s.Hz)*100 - 100, Hi: float64(s.Max)/float64(s.Hz)*100 - 100},
+				Gain:   Gain{Text: fmt.Sprintf("A new picture every %s instead of %s", model.FmtMs(1000/float64(s.Max)), model.FmtMs(1000/float64(s.Hz))), Kind: "sure", Lo: float64(s.Max)/float64(s.Hz)*100 - 100, Hi: float64(s.Max)/float64(s.Hz)*100 - 100},
 				Danger: "None to the hardware. With a long or old cable the picture can flicker or go black, and Windows then goes back by itself after 15 seconds.", Undo: "Choose the old speed on the same page.",
 				Steps: []string{"Open Settings, System, Display, Advanced display.", fmt.Sprintf("Pick %s at the top, then choose %d Hz.", name, s.Max), "Press Keep changes if the picture looks right.", "If a game has its own refresh rate setting, set it there too."}})
 		} else if s.Hz > 0 {
@@ -170,11 +172,11 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 	}
 	switch f.Saver {
 	case 1:
-		add(Item{ID: "saver", Area: "all", Icon: "power", Title: "Leave the Power saver plan", Now: firstOf(f.Plan, "Power saver"), To: "Balanced", Metric: "slow", Risk: 1, Can: true, Open: "plans", Sight: true,
+		add(Item{ID: "saver", Area: "all", Icon: "power", Title: "Leave the Power saver plan", Now: model.FirstOf(f.Plan, "Power saver"), To: "Balanced", Metric: "slow", Risk: 1, Can: true, Open: "plans", Sight: true,
 			Why:  []string{"This plan holds the processor's speed down all the time. Balanced still slows it down when there's nothing to do."},
 			Gain: Gain{Text: "Depends on the processor. Measure it", Kind: "none"}, Danger: "None. It uses a little more power when the PC is busy.", Undo: "Choose Power saver again on the same page.", Steps: []string{"Open Control Panel, Power Options.", "Choose Balanced."}})
 	case 0:
-		ok("saver", "Power plan", "%s, which doesn't hold the processor back", firstOf(f.Plan, "Balanced"))
+		ok("saver", "Power plan", "%s, which doesn't hold the processor back", model.FirstOf(f.Plan, "Balanced"))
 	}
 	if f.Trim == 0 {
 		add(Item{ID: "trim", Area: "disk", Icon: "disk", Title: "Let Windows tell your SSD what's empty", Now: "Off", To: "On", Metric: "disk", Risk: 1, Can: true, Restart: true, Sight: true,
@@ -190,7 +192,7 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 		if w.busy > w.quiet+25 && w.busy > w.quiet*1.8 {
 			down, up := mbit(w.top*.9), "90% of your upload speed"
 			best, src := (1-w.quiet/w.busy)*100, slices.Clone(g.src)
-			why := []string{fmt.Sprintf("When something fills your line, ping goes from %s to %s, measured over %s this week. Packets are waiting in a queue.", fmtMs(w.quiet), fmtMs(w.busy), plural(w.busyMins, "busy minute", "busy minutes"))}
+			why := []string{fmt.Sprintf("When something fills your line, ping goes from %s to %s, measured over %s this week. Packets are waiting in a queue.", model.FmtMs(w.quiet), model.FmtMs(w.busy), model.Plural(w.busyMins, "busy minute", "busy minutes"))}
 			if g.limit != "" {
 				why = append(why, g.limit)
 			}
@@ -203,7 +205,7 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 				Danger: "Low, but it lowers the top speed a little, on purpose. On a fast line some routers can't keep up with it on: if a speed test drops a lot, turn it off.", Undo: "Turn it off on the same page.",
 				Steps: append(g.steps(r, g.queue, down, up, pcName), "Come back here and press It's done. LookyLook compares the next downloads with the ones before."), Src: src})
 		} else {
-			ok("queue", "Ping while the line is busy", "%s, against %s when it's quiet. No queue worth fixing", fmtMs(w.busy), fmtMs(w.quiet))
+			ok("queue", "Ping while the line is busy", "%s, against %s when it's quiet. No queue worth fixing", model.FmtMs(w.busy), model.FmtMs(w.quiet))
 		}
 	}
 	// a protection that costs speed. It's named, and left to the person.
@@ -227,7 +229,7 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 		if a.Risk != b.Risk {
 			return a.Risk - b.Risk
 		}
-		return b2i(b.Gain.Hi > a.Gain.Hi) - b2i(b.Gain.Hi < a.Gain.Hi)
+		return model.B2i(b.Gain.Hi > a.Gain.Hi) - model.B2i(b.Gain.Hi < a.Gain.Hi)
 	})
 	for i := range l {
 		if tr := t.trialFor(l[i].ID); tr != nil {

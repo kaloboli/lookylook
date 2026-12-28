@@ -5,6 +5,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"lookylook/internal/model"
 )
 
 // The settings of each part, and the program or page they're in.
@@ -252,14 +254,14 @@ func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r RouterInfo, g *routerGuide
 		return
 	}
 	spiky := w.spikes >= 5
-	spikes := fmt.Sprintf("Your router took over %d ms to answer in %s this week. Normally it takes %s.", spikeMs, plural(w.spikes, "minute", "minutes"), fmtMs(w.routerMid))
-	card := firstOf(f.Adapter, "your network card")
+	spikes := fmt.Sprintf("Your router took over %d ms to answer in %s this week. Normally it takes %s.", spikeMs, model.Plural(w.spikes, "minute", "minutes"), model.FmtMs(w.routerMid))
+	card := model.FirstOf(f.Adapter, "your network card")
 	driver := func(name, to string) []string {
 		return []string{"Open Device Manager, Network adapters, and double-click " + card + ".", "On the Advanced tab, choose " + name + " and set it to " + to + ".", "Press OK. The connection drops for a second."}
 	}
 	if !f.Wifi {
 		if d := f.nic("*speedduplex"); d != nil && d.Raw != "" && d.Raw != "0" {
-			add(Item{ID: "duplex", Area: "net", Icon: "jack", Title: "Let the network card choose its own speed", Now: firstOf(d.Now, fmtLink(f.Link)), To: "Auto Negotiation", Metric: "busy", Risk: 1, Open: "devmgr", Sight: true,
+			add(Item{ID: "duplex", Area: "net", Icon: "jack", Title: "Let the network card choose its own speed", Now: model.FirstOf(d.Now, fmtLink(f.Link)), To: "Auto Negotiation", Metric: "busy", Risk: 1, Open: "devmgr", Sight: true,
 				Why:  []string{"The speed of the cable connection is fixed by hand. If the router's side doesn't match exactly, the link gets slow or loses packets."},
 				Gain: Gain{Text: measureIt, Kind: "none"}, Danger: "None.", Undo: "Choose the old value again.", Steps: driver(d.Name, "Auto Negotiation")})
 		} else if d != nil && d.Raw == "0" {
@@ -271,7 +273,7 @@ func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r RouterInfo, g *routerGuide
 		case f.Doze > 0 && (w.routerLoss >= 5 || spiky):
 			why := spikes
 			if w.routerLoss >= 5 {
-				why = fmt.Sprintf("Pings to your own router got lost in %s this week, over a cable. That shouldn't happen.", plural(w.routerLoss, "minute", "minutes"))
+				why = fmt.Sprintf("Pings to your own router got lost in %s this week, over a cable. That shouldn't happen.", model.Plural(w.routerLoss, "minute", "minutes"))
 			}
 			add(Item{ID: "eee", Area: "net", Icon: "jack", Title: "Stop the network card from dozing off", Now: "Energy Efficient Ethernet on", To: "Off", Metric: map[bool]string{true: "rloss", false: "rspike"}[w.routerLoss >= 5], Risk: 1, Open: "devmgr", Sight: true,
 				Why:  []string{why, "One known cause is Energy Efficient Ethernet, which lets the card sleep between packets."},
@@ -292,7 +294,7 @@ func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r RouterInfo, g *routerGuide
 	if d := f.nic("scan", "block"); d != nil && d.Raw == "0" && spiky {
 		add(Item{ID: "wscan", Area: "net", Icon: "wifi", Title: "Stop the Wi-Fi card from looking for other networks", Now: d.Now, To: "Always (or On Good RSSI)", Metric: "rspike", Risk: 1, Open: "devmgr", Sight: true,
 			Why:  []string{spikes, "While connected, the card leaves the channel now and then to look for other networks, and everything waits until it's back. This setting blocks that."},
-			Gain: Gain{Text: "Fewer spikes for one owner, no figure", Kind: "none"}, Danger: "Low. With several access points at home, the PC changes to a nearer one later.", Undo: "Set it back to " + firstOf(d.Now, "Never") + ".", Steps: driver(d.Name, "Always"),
+			Gain: Gain{Text: "Fewer spikes for one owner, no figure", Kind: "none"}, Danger: "Low. With several access points at home, the PC changes to a nearer one later.", Undo: "Set it back to " + model.FirstOf(d.Now, "Never") + ".", Steps: driver(d.Name, "Always"),
 			Src: []Source{{"An Intel AX201 owner's tests", "https://community.intel.com/t5/Wireless/AX201-ping-spikes/m-p/1573530"}, {"Intel: what each setting does", "https://www.intel.com/content/www/us/en/support/articles/000005585/network-and-i-o/wireless-networking.html"}}})
 	} else if d != nil && d.Raw != "" && d.Raw != "0" {
 		ok("wscan", "Looking for other networks", "Held back while connected")
@@ -305,7 +307,7 @@ func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r RouterInfo, g *routerGuide
 	}
 
 	// the router's side
-	open := slices.Clip(append(g.steps(r, nil, "", "", ""), "Go to "+firstOf(g.wifi, "the Wi-Fi settings")+"."))
+	open := slices.Clip(append(g.steps(r, nil, "", "", ""), "Go to "+model.FirstOf(g.wifi, "the Wi-Fi settings")+"."))
 	split := "If both bands share one name (Smart Connect), turn that off first. Channel and width can't be chosen with it on."
 	back := "Choose the old value again on the same page. Write it down before you change it."
 	air := f.Air
@@ -326,7 +328,7 @@ func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r RouterInfo, g *routerGuide
 		best, bl := air.quietest(mine)
 		n := air.heard(mine.Mid, mine.Width)
 		five := mine.Freq > 5000
-		heard := fmt.Sprintf("Your Wi-Fi covers %s, and %s there too, as heard from this PC.", chans(mine.Mid, mine.Width), plural(n, "other network is", "other networks are"))
+		heard := fmt.Sprintf("Your Wi-Fi covers %s, and %s there too, as heard from this PC.", chans(mine.Mid, mine.Width), model.Plural(n, "other network is", "other networks are"))
 		src := []Source{{"TP-Link: channels, widths and radar", "https://www.tp-link.com/us/support/faq/4309"}}
 		switch {
 		case load >= 1 && best != 0 && bl <= load/2:
@@ -414,7 +416,7 @@ func someNets(n int) string {
 	if n == 0 {
 		return "none"
 	}
-	return plural(n, "network", "networks")
+	return model.Plural(n, "network", "networks")
 }
 
 func (n *Net5) over(mid, width int) bool {
@@ -500,7 +502,7 @@ func (t *Tuner) parts() []Part {
 	put(&gpu, f.Lanes > 0, "%d lanes", f.Lanes)
 	cpu, _, _ := strings.Cut(strings.TrimPrefix(f.CPU, "AMD "), " Processor")
 	put(&board, cpu != "", "%s", cpu)
-	put(&board, f.RAMNow > 0, "%s memory at %d MT/s", firstOf(f.RAMType, "the"), f.RAMNow)
+	put(&board, f.RAMNow > 0, "%s memory at %d MT/s", model.FirstOf(f.RAMType, "the"), f.RAMNow)
 	put(&board, f.Bar > 0, "Resizable BAR %s", map[bool]string{true: "on", false: "off"}[f.Bar > 256])
 	for _, d := range f.SSDs {
 		put(&disk, d.Gen > 0, "%s on %s", d.Name, pcie(d.Gen, d.Lanes))
@@ -514,7 +516,7 @@ func (t *Tuner) parts() []Part {
 	put(&nic, f.Adapter != "", "%s", f.Adapter)
 	put(&win, f.Plan != "", "%s power plan", f.Plan)
 	for i, s := range f.Screens {
-		put(&win, i < 2 && s.Hz > 0, "%s at %d Hz", firstOf(s.Name, "screen"), s.Hz)
+		put(&win, i < 2 && s.Hz > 0, "%s at %d Hz", model.FirstOf(s.Name, "screen"), s.Hz)
 	}
 	router := []string{t.routerInfo().name()}
 	air := ""
@@ -525,7 +527,7 @@ func (t *Tuner) parts() []Part {
 		case f.Air != nil && f.Air.Denied:
 			air = "denied"
 		case f.Air != nil && f.Air.Mine != nil:
-			router = append(router, chans(f.Air.Mine.Mid, f.Air.Mine.Width), fmt.Sprintf("%d MHz wide", f.Air.Mine.Width), plural(len(f.Air.Others), "other network", "other networks")+" in reach")
+			router = append(router, chans(f.Air.Mine.Mid, f.Air.Mine.Width), fmt.Sprintf("%d MHz wide", f.Air.Mine.Width), model.Plural(len(f.Air.Others), "other network", "other networks")+" in reach")
 		}
 	}
 	say := func(l []string) string { return strings.Join(l, ", ") }

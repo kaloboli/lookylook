@@ -5,6 +5,8 @@ import (
 	"math/rand"
 	"reflect"
 	"testing"
+
+	"lookylook/internal/model"
 )
 
 func TestPackKeepsEverything(t *testing.T) {
@@ -16,7 +18,7 @@ func TestPackKeepsEverything(t *testing.T) {
 		case 1:
 			return float32(r.Intn(100000))
 		case 2:
-			return r1(r.Float32() * 100)
+			return model.R1(r.Float32() * 100)
 		case 3:
 			return r.Float32() * 1e9
 		case 4:
@@ -26,27 +28,27 @@ func TestPackKeepsEverything(t *testing.T) {
 	}
 	ids := make([]string, 300)
 	for i := range ids {
-		ids[i] = hashID(string(rune(i)))
+		ids[i] = model.HashID(string(rune(i)))
 	}
 	var m memory
-	var want []Tick
+	var want []model.Tick
 	for s := 0; s < 1100; s++ {
-		k := Tick{T: int64(s) * 1000, CPU: val(), Cores: []uint8{1, 2}, PG: -1}
+		k := model.Tick{T: int64(s) * 1000, CPU: val(), Cores: []uint8{1, 2}, PG: -1}
 		for i := r.Intn(120); i > 0; i-- {
-			a := AppS{K: ids[r.Intn(300)], N: r.Intn(40), S: r.Intn(9) == 0}
-			for _, f := range a.fields() {
+			a := model.AppS{K: ids[r.Intn(300)], N: r.Intn(40), S: r.Intn(9) == 0}
+			for _, f := range fieldsOf(&a) {
 				*f = val()
 			}
 			k.Apps = append(k.Apps, a)
 		}
 		for i := r.Intn(80); i > 0; i-- {
-			k.Conns = append(k.Conns, ConnS{K: ids[r.Intn(300)], H: ids[r.Intn(9)], A: ids[r.Intn(300)], P: uint16(r.Intn(65536)), U: r.Intn(2) == 0, I: val(), O: val(), RT: val(), S: ids[r.Intn(5)]})
+			k.Conns = append(k.Conns, model.ConnS{K: ids[r.Intn(300)], H: ids[r.Intn(9)], A: ids[r.Intn(300)], P: uint16(r.Intn(65536)), U: r.Intn(2) == 0, I: val(), O: val(), RT: val(), S: ids[r.Intn(5)]})
 		}
 		m.push(&k)
 		want = append(want, k)
 	}
-	var got []Tick
-	m.each(0, 1<<60, func(t *Tick) { got = append(got, t.full()) })
+	var got []model.Tick
+	m.each(0, 1<<60, func(t *model.Tick) { got = append(got, t.Full()) })
 	if len(got) < 900 || len(got) > 960 {
 		t.Fatalf("%d seconds kept", len(got))
 	}
@@ -60,7 +62,7 @@ func TestPackKeepsEverything(t *testing.T) {
 		t.Fatal("lost track of what it holds")
 	}
 	n := 0
-	m.each(want[70].T, want[200].T, func(t *Tick) { n++ })
+	m.each(want[70].T, want[200].T, func(t *model.Tick) { n++ })
 	if n != 131 {
 		t.Fatalf("%d seconds in a span of 131", n)
 	}

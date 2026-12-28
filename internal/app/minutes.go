@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Minute is one minute of how things ran: the numbers a change to the PC or the
@@ -82,7 +84,7 @@ func mid32(v []float32) float32 {
 	return v[len(v)/2]
 }
 
-func (m *Minutes) Add(t *Tick) {
+func (m *Minutes) Add(t *model.Tick) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r := m.take(t); r != nil {
@@ -91,7 +93,7 @@ func (m *Minutes) Add(t *Tick) {
 }
 
 // take adds a second, and returns the minute before it once that is over.
-func (m *Minutes) take(t *Tick) (done *Minute) {
+func (m *Minutes) take(t *model.Tick) (done *Minute) {
 	at := t.T / 60000 * 60000
 	if m.acc != nil && m.acc.t != at {
 		done = m.acc.row()
@@ -113,7 +115,7 @@ func (m *Minutes) take(t *Tick) (done *Minute) {
 			a.gb++
 		}
 	}
-	if p := t.inet(); p != -2 && p != 0 {
+	if p := t.Inet(); p != -2 && p != 0 {
 		a.xn++
 		switch {
 		case p == -1:
@@ -249,7 +251,7 @@ func (m *Minutes) LookBack(st *Store, before int64) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	st.each(max(from, before-minuteDays*86400_000), before-1, func(t *Tick) { rest(); old.top = math.Max(old.top, float64(t.NI+t.NO)) })
+	st.each(max(from, before-minuteDays*86400_000), before-1, func(t *model.Tick) { rest(); old.top = math.Max(old.top, float64(t.NI+t.NO)) })
 	days := map[string][]Minute{} // in one go for each day, ahead of what was written since the start
 	add := func(r *Minute) {
 		if r != nil {
@@ -259,7 +261,7 @@ func (m *Minutes) LookBack(st *Store, before int64) {
 	}
 	total := max(before-from, 1)
 	for a := from; a < before; a += 6 * 3600_000 {
-		st.each(a, min(a+6*3600_000, before)-1, func(t *Tick) { rest(); add(old.take(t)) })
+		st.each(a, min(a+6*3600_000, before)-1, func(t *model.Tick) { rest(); add(old.take(t)) })
 		m.mu.Lock()
 		m.fill = fmt.Sprintf("Reading earlier recordings, %d%%", (a-from)*100/total)
 		m.mu.Unlock()
@@ -294,7 +296,7 @@ func (m *Minutes) Router(st *Store, before int64) {
 	}
 	worst := map[int64]float32{}
 	n := 0
-	st.each(max(st.Oldest(), before-minuteDays*86400_000), before-1, func(t *Tick) {
+	st.each(max(st.Oldest(), before-minuteDays*86400_000), before-1, func(t *model.Tick) {
 		if n++; n%200 == 0 {
 			time.Sleep(10 * time.Millisecond)
 		}

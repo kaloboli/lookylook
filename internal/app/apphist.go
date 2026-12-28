@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Program history. Seconds are too heavy to search across days, so every
@@ -22,7 +24,7 @@ import (
 
 type AppRow struct {
 	T int64                            `json:"t"`
-	A []AppS                           `json:"a"`
+	A []model.AppS                     `json:"a"`
 	N map[string]map[string][2]float32 `json:"n,omitempty"` // program -> service -> bytes in, out
 	S int                              `json:"s,omitempty"` // seconds covered
 	P [2]float32                       `json:"p"`           // watts: processor, graphics card
@@ -31,17 +33,17 @@ type AppRow struct {
 type rowAcc struct {
 	t     int64
 	secs  int
-	apps  map[string]*AppS
+	apps  map[string]*model.AppS
 	sites map[string]map[string][2]float32
 	watts [2]float32
 }
 
 func newAcc(t int64) *rowAcc {
-	return &rowAcc{t: t, apps: map[string]*AppS{}, sites: map[string]map[string][2]float32{}}
+	return &rowAcc{t: t, apps: map[string]*model.AppS{}, sites: map[string]map[string][2]float32{}}
 }
 
 // add folds one row in, weighted by how many seconds it stands for.
-func (r *rowAcc) add(apps []AppS, sites map[string]map[string][2]float32, watts [2]float32, secs int) {
+func (r *rowAcc) add(apps []model.AppS, sites map[string]map[string][2]float32, watts [2]float32, secs int) {
 	r.secs += secs
 	w := float32(secs)
 	r.watts[0] += watts[0] * w
@@ -50,7 +52,7 @@ func (r *rowAcc) add(apps []AppS, sites map[string]map[string][2]float32, watts 
 		s := &apps[i]
 		a := r.apps[s.K]
 		if a == nil {
-			a = &AppS{K: s.K}
+			a = &model.AppS{K: s.K}
 			r.apps[s.K] = a
 		}
 		a.C += s.C * w
@@ -77,8 +79,8 @@ func (r *rowAcc) add(apps []AppS, sites map[string]map[string][2]float32, watts 
 	}
 }
 
-// sites adds up what each program moved, by service.
-func (t *Tick) sites() map[string]map[string][2]float32 {
+// sitesOf adds up what each program moved, by service.
+func sitesOf(t *model.Tick) map[string]map[string][2]float32 {
 	var sites map[string]map[string][2]float32
 	if len(t.Conns) > 0 {
 		sites = map[string]map[string][2]float32{}
@@ -99,17 +101,17 @@ func (t *Tick) sites() map[string]map[string][2]float32 {
 	return sites
 }
 
-func (r *rowAcc) addTick(t *Tick) {
-	r.add(t.Apps, t.sites(), [2]float32{t.CpuW, t.GpuW}, 1)
+func (r *rowAcc) addTick(t *model.Tick) {
+	r.add(t.Apps, sitesOf(t), [2]float32{t.CpuW, t.GpuW}, 1)
 }
 
 func (r *rowAcc) row() AppRow {
 	w := float32(max(r.secs, 1))
-	o := AppRow{T: r.t, S: r.secs, P: [2]float32{r1(r.watts[0] / w), r1(r.watts[1] / w)}}
+	o := AppRow{T: r.t, S: r.secs, P: [2]float32{model.R1(r.watts[0] / w), model.R1(r.watts[1] / w)}}
 	for _, a := range r.apps {
 		x := *a
-		x.C, x.G, x.HF, x.E = r2(x.C/w), r2(x.G/w), r1(x.HF/w), r2(x.E/w)
-		x.R, x.W, x.I, x.O = r0(x.R/w), r0(x.W/w), r0(x.I/w), r0(x.O/w)
+		x.C, x.G, x.HF, x.E = r2(x.C/w), r2(x.G/w), model.R1(x.HF/w), r2(x.E/w)
+		x.R, x.W, x.I, x.O = model.R0(x.R/w), model.R0(x.W/w), model.R0(x.I/w), model.R0(x.O/w)
 		o.A = append(o.A, x)
 	}
 	sort.Slice(o.A, func(i, j int) bool { return o.A[i].K < o.A[j].K })
@@ -119,7 +121,7 @@ func (r *rowAcc) row() AppRow {
 			n := map[string][2]float32{}
 			for s, v := range m {
 				if v[0]+v[1] >= 1 {
-					n[s] = [2]float32{r0(v[0]), r0(v[1])}
+					n[s] = [2]float32{model.R0(v[0]), model.R0(v[1])}
 				}
 			}
 			if len(n) > 0 {
@@ -132,58 +134,19 @@ func (r *rowAcc) row() AppRow {
 
 func r2(v float32) float32 { return float32(math.Round(float64(v)*100) / 100) }
 
-// ---- the six things a program can use ----
-
-const (
-	resC = iota
-	resG
-	resM
-	resD
-	resN
-	resP
-	nRes
-)
-
-var resKeys = [nRes]string{"c", "g", "m", "d", "n", "p"}
-
-func resIndex(k string) int {
-	for i, r := range resKeys {
-		if r == k {
-			return i
-		}
-	}
-	return resC
-}
-
-func (s *AppS) res(i int) float64 {
-	switch i {
-	case resC:
-		return float64(s.C)
-	case resG:
-		return float64(s.G)
-	case resM:
-		return float64(s.M)
-	case resD:
-		return float64(s.R + s.W)
-	case resP:
-		return float64(s.E)
-	}
-	return float64(s.I + s.O)
-}
-
 // ---- usual range ----
 
 const nBin = 96
 
 // idleAt is where "doing something" starts; from there bins grow by a fixed share of
 // a doubling, fine enough to tell 165 W from 180 W.
-var idleAt = [nRes]float64{.05, .2, 1, 2e3, 100, .3}
-var binStep = [nRes]float64{8, 8, 5, 4, 4, 8}
+var idleAt = [model.NRes]float64{.05, .2, 1, 2e3, 100, .3}
+var binStep = [model.NRes]float64{8, 8, 5, 4, 4, 8}
 
 type Habit struct {
-	H     [nRes][nBin]float32 `json:"h"`
-	Mins  float32             `json:"m"` // minutes seen running
-	Since int64               `json:"s"`
+	H     [model.NRes][nBin]float32 `json:"h"`
+	Mins  float32                   `json:"m"` // minutes seen running
+	Since int64                     `json:"s"`
 }
 
 func bin(r int, v float64) int {
@@ -200,9 +163,9 @@ func unbin(r, b int) float64 {
 	return idleAt[r] * math.Exp2((float64(b)-.5)/binStep[r])
 }
 
-func (h *Habit) see(s *AppS, w float32) {
-	for r := 0; r < nRes; r++ {
-		h.H[r][bin(r, s.res(r))] += w
+func (h *Habit) see(s *model.AppS, w float32) {
+	for r := 0; r < model.NRes; r++ {
+		h.H[r][bin(r, s.Res(r))] += w
 	}
 	h.Mins += w
 	if h.Mins > 30*1440 { // forget slowly, so habits can change
@@ -239,7 +202,7 @@ func (h *Habit) pct(r int, q float32) float64 {
 // moment ago. When jumps in two places keep landing within seconds of each
 // other, far more often than chance would allow, they belong together.
 
-var jumpAt = [nRes]float64{4, 8, 80, 4e6, 4e5, 15} // smallest rise that counts
+var jumpAt = [model.NRes]float64{4, 8, 80, 4e6, 4e5, 15} // smallest rise that counts
 
 type jumpState struct {
 	mean, dev float64
@@ -280,27 +243,27 @@ func newLinker() *linker {
 	return &linker{Links: Links{N: map[string]float32{}, P: map[string]map[string]*pairStat{}}, st: map[string]*jumpState{}}
 }
 
-func (l *linker) see(t int64, apps []AppS) {
+func (l *linker) see(t int64, apps []model.AppS) {
 	l.Secs++
 	var now []jump
 	for i := range apps {
 		s := &apps[i]
-		for r := 0; r < nRes; r++ {
-			v := s.res(r)
-			k := s.K + resKeys[r]
+		for r := 0; r < model.NRes; r++ {
+			v := s.Res(r)
+			k := s.K + model.ResKeys[r]
 			st := l.st[k]
 			if st == nil {
-				if v < jumpAt[r]/4 && r != resM {
+				if v < jumpAt[r]/4 && r != model.ResM {
 					continue
 				}
 				st = &jumpState{mean: v, last: t - 60_000}
-				if l.Secs > 30 && r != resM { // it was idle until now, so this is a rise from nothing
+				if l.Secs > 30 && r != model.ResM { // it was idle until now, so this is a rise from nothing
 					st.mean, st.n = 0, 5
 				}
 				l.st[k] = st
 			}
 			up := false
-			if r == resM {
+			if r == model.ResM {
 				old := st.mem[st.n%10]
 				st.mem[st.n%10] = v
 				up = st.n >= 10 && v-old > math.Max(jumpAt[r], old*.05)
@@ -425,7 +388,7 @@ type Link struct {
 
 // of lists what reliably jumps when this program's resource does.
 func (l *Links) of(id string, r int) []Link {
-	a := id + resKeys[r]
+	a := id + model.ResKeys[r]
 	n := l.N[a]
 	out := []Link{}
 	if n < 3 {
@@ -439,7 +402,7 @@ func (l *Links) of(id string, r int) []Link {
 		if hits < 3 || ratio < .6 || byChance(int(hits), int(n), luck) > 1e-4 {
 			continue
 		}
-		out = append(out, Link{K: b[:len(b)-1], Res: b[len(b)-1:], Hits: int(hits), Of: int(n), Lag: r1(p.Lag / p.Hits)})
+		out = append(out, Link{K: b[:len(b)-1], Res: b[len(b)-1:], Hits: int(hits), Of: int(n), Lag: model.R1(p.Lag / p.Hits)})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		x, y := float64(out[i].Hits)/float64(out[i].Of), float64(out[j].Hits)/float64(out[j].Of)
@@ -463,11 +426,11 @@ type History struct {
 	hour   *rowAcc
 	habits map[string]*Habit
 	link   *linker
-	info   func(string) *AppInfo
+	info   func(string) *model.AppInfo
 	fill   string // progress of the one-time look back
 }
 
-func NewHistory(st *Store, info func(string) *AppInfo) *History {
+func NewHistory(st *Store, info func(string) *model.AppInfo) *History {
 	h := &History{dir: st.dir, habits: map[string]*Habit{}, link: newLinker(), info: info}
 	os.MkdirAll(filepath.Join(st.dir, "min"), 0o755)
 	os.MkdirAll(filepath.Join(st.dir, "hour"), 0o755)
@@ -512,7 +475,7 @@ func (h *History) slim(r AppRow) AppRow {
 }
 
 // Add takes one live second.
-func (h *History) Add(t *Tick) {
+func (h *History) Add(t *model.Tick) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.link.see(t.T, t.Apps)
@@ -677,7 +640,7 @@ func (h *History) LookBack(st *Store, before int64) {
 			continue
 		}
 		seen[f] = true
-		readTicks(f, func(t *Tick) {
+		readTicks(f, func(t *model.Tick) {
 			if t.T < before {
 				old.Add(t)
 			}

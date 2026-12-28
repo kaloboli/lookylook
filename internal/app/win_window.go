@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 // LookyLook's own window: no title bar of its own, the page runs up to the top
@@ -310,7 +312,7 @@ func (w *window) proc(h, msg, wp, lp uintptr) uintptr {
 			comCall(w.view, 33, up(u16(s)))
 		}
 		if w.ctl != 0 {
-			comCall(w.ctl, 4, uintptr(b2i(wp != 1))) // a minimised page rests
+			comCall(w.ctl, 4, uintptr(model.B2i(wp != 1))) // a minimised page rests
 		}
 		return 0
 	case 3: // moved
@@ -430,7 +432,7 @@ func (w *window) order(s string) {
 	case "minimise":
 		pShowWin.Call(w.hwnd, 6)
 	case "maximise":
-		pShowWin.Call(w.hwnd, uintptr(3+6*b2i(z != 0)))
+		pShowWin.Call(w.hwnd, uintptr(3+6*model.B2i(z != 0)))
 	case "close":
 		pPostMsg.Call(w.hwnd, 0x10, 0, 0)
 	case "stretch": // the top edge, which the page covers
@@ -471,7 +473,7 @@ func (w *window) paint() {
 	if old != 0 {
 		pDelete.Call(old)
 	}
-	dark := uint32(b2i(!w.light))
+	dark := uint32(model.B2i(!w.light))
 	pDwmSet.Call(w.hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
 	pDwmSet.Call(w.hwnd, 34, uintptr(unsafe.Pointer(&w.tone)), 4) // the thin line around it, on Windows 11
 	pRedraw.Call(w.hwnd, 0, 1)

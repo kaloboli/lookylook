@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode/utf16"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 func TestSealOnWindows(t *testing.T) {
@@ -42,7 +44,7 @@ func TestDevicesOnWindows(t *testing.T) {
 		if r.text(9, 7) != "" {
 			named++
 		}
-		t.Logf("%q class %q hw %q svc %q driver %q %q", firstNonEmpty(r.text(14, 0xC), r.text(2, 0)), r.text(9, 7), r.list(gDevice, 3), r.text(6, 4), r.str(gDriver, 3), r.text(11, 9))
+		t.Logf("%q class %q hw %q svc %q driver %q %q", model.FirstNonEmpty(r.text(14, 0xC), r.text(2, 0)), r.text(9, 7), r.list(gDevice, 3), r.text(6, 4), r.str(gDriver, 3), r.text(11, 9))
 		if i == 0 {
 			ok, _, e := pDevProp.Call(set, addr(r.info), addr(r.key), addr(r.buf[8000:]), addr(r.buf), 4000, addr(r.buf[8100:]), 0)
 			t.Logf("newer call: %d %v", ok, e)

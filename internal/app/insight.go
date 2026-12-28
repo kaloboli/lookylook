@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Insights are the things about a program worth saying out loud: what stands
@@ -79,18 +81,18 @@ func (h *Hub) week(now int64) map[string]*weekUse {
 func ago(ms int64) string {
 	switch m := ms / 60_000; {
 	case m < 60:
-		return plural(int(max(m, 1)), "minute", "minutes")
+		return model.Plural(int(max(m, 1)), "minute", "minutes")
 	case m < 48*60:
 		if m%60 >= 5 && m < 10*60 {
 			return fmt.Sprintf("%d h %d min", m/60, m%60)
 		}
-		return plural(int(m/60), "hour", "hours")
+		return model.Plural(int(m/60), "hour", "hours")
 	default:
-		return plural(int(m/1440), "day", "days")
+		return model.Plural(int(m/1440), "day", "days")
 	}
 }
 
-var busyFrom = [nRes]float64{3, 6, 0, 5e6, 5e5, 8} // below this, being above usual doesn't matter
+var busyFrom = [model.NRes]float64{3, 6, 0, 5e6, 5e5, 8} // below this, being above usual doesn't matter
 
 func (h *Hub) Insights() []Insight {
 	c := &h.ins
@@ -101,7 +103,7 @@ func (h *Hub) Insights() []Insight {
 		return c.list
 	}
 	type live struct {
-		sum, sum10 [nRes]float64
+		sum, sum10 [model.NRes]float64
 		n, n10     float64
 		starts     int
 		front      bool
@@ -112,7 +114,7 @@ func (h *Hub) Insights() []Insight {
 	secs, secs10 := 0.0, 0.0
 	if !h.ring.empty() {
 		end := h.ring.last.T
-		h.ring.each(end-600_000+1, end, func(t *Tick) {
+		h.ring.each(end-600_000+1, end, func(t *model.Tick) {
 			secs10++
 			last := t.T > end-60_000
 			if last {
@@ -132,8 +134,8 @@ func (h *Hub) Insights() []Insight {
 				if a.K == t.Fg {
 					l.front = true
 				}
-				for r := 0; r < nRes; r++ {
-					v := a.res(r)
+				for r := 0; r < model.NRes; r++ {
+					v := a.Res(r)
 					l.sum10[r] += v
 					if last {
 						l.sum[r] += v
@@ -146,7 +148,7 @@ func (h *Hub) Insights() []Insight {
 			}
 		})
 	}
-	apps := make(map[string]AppInfo, len(h.apps))
+	apps := make(map[string]model.AppInfo, len(h.apps))
 	for k, a := range h.apps {
 		apps[k] = *a
 	}
@@ -191,7 +193,7 @@ func (h *Hub) Insights() []Insight {
 		}
 		sys := a.Kind != "app"
 		h.hist.mu.Lock()
-		var hi [nRes]float64
+		var hi [model.NRes]float64
 		hb := h.hist.habits[k]
 		known := hb != nil && hb.Mins >= 60
 		if known {
@@ -202,9 +204,9 @@ func (h *Hub) Insights() []Insight {
 		h.hist.mu.Unlock()
 		if known {
 			best, br := 0.0, -1
-			for r := 0; r < nRes; r++ {
+			for r := 0; r < model.NRes; r++ {
 				v := l.sum[r] / secs
-				if r == resM || v < busyFrom[r] {
+				if r == model.ResM || v < busyFrom[r] {
 					continue
 				}
 				if x := v / max(hi[r], resFloor[r]); x >= 2 && x > best {
@@ -217,24 +219,24 @@ func (h *Hub) Insights() []Insight {
 				if best > 20 {
 					q = "far more " + resNames[br] + " than usual"
 				}
-				add(k, "busy", 2, 60+min(best, 20)+v/busyFrom[br], resKeys[br], q,
-					fmt.Sprintf("%s over the last minute. It normally stays under %s.", upFirst(resFmt(br, v)), resFmt(br, max(hi[br], resFloor[br]))))
+				add(k, "busy", 2, 60+min(best, 20)+v/busyFrom[br], model.ResKeys[br], q,
+					fmt.Sprintf("%s over the last minute. It normally stays under %s.", model.UpFirst(resFmt(br, v)), resFmt(br, max(hi[br], resFloor[br]))))
 			}
 		}
 		if m := mem[k]; len(m) >= 40 && from > 0 {
 			d := len(m) / 3
-			a1, a2, a3 := float64(median(m[:d])), float64(median(m[d:2*d])), float64(median(m[2*d:]))
-			end := float64(median(m[len(m)-min(5, len(m)):]))
-			start := float64(median(m[:min(8, len(m))]))
+			a1, a2, a3 := float64(model.Median(m[:d])), float64(model.Median(m[d:2*d])), float64(model.Median(m[2*d:]))
+			end := float64(model.Median(m[len(m)-min(5, len(m)):]))
+			start := float64(model.Median(m[:min(8, len(m))]))
 			if a1 < a2 && a2 < a3 && end-start > 400 && end > start*1.35 {
-				add(k, "leak", 2, 55+min((end-start)/200, 25), "m", "memory keeps growing", fmt.Sprintf("From %s to %s in %s, without coming back down. Restarting it frees the memory.", fmtMB(float32(start)), fmtMB(float32(end)), ago(int64(len(m))*60_000)))
+				add(k, "leak", 2, 55+min((end-start)/200, 25), "m", "memory keeps growing", fmt.Sprintf("From %s to %s in %s, without coming back down. Restarting it frees the memory.", model.FmtMB(float32(start)), model.FmtMB(float32(end)), ago(int64(len(m))*60_000)))
 			}
 		}
 		if n := blame[k]; n > 0 {
-			add(k, "blame", min(n, 2), 45+float64(min(n, 20)), "", "blamed for "+plural(n, "lag moment", "lag moments")+" this week", fmt.Sprintf("The longest held things up for %s.", fmtMs(float64(worst[k]))))
+			add(k, "blame", min(n, 2), 45+float64(min(n, 20)), "", "blamed for "+model.Plural(n, "lag moment", "lag moments")+" this week", fmt.Sprintf("The longest held things up for %s.", model.FmtMs(float64(worst[k]))))
 		}
 		if n := hangs[k]; n > 0 {
-			add(k, "hang", 1, 34, "", "stopped responding "+plural(n, "time", "times")+" this week", "Windows marked its window as not responding.")
+			add(k, "hang", 1, 34, "", "stopped responding "+model.Plural(n, "time", "times")+" this week", "Windows marked its window as not responding.")
 		}
 		if l.starts >= 5 {
 			add(k, "respawn", 2, 48, "c", fmt.Sprintf("started %d times in 10 minutes", l.starts), "A program that keeps starting and stopping is often failing, or being called by something else.")
@@ -251,18 +253,18 @@ func (h *Hub) Insights() []Insight {
 		if !sys && a.Tag != "security" && a.Tag != "hardware" && l.mem >= 700 {
 			switch {
 			case a.Front > 0 && now-a.Front > 45*60_000:
-				add(k, "idle", 1, 36+min(l.mem/500, 14), "m", fmt.Sprintf("holding %s, unused for %s", fmtMB(float32(l.mem)), ago(now-a.Front)), "It hasn't been the window in front since then. Closing it gives the memory back.")
+				add(k, "idle", 1, 36+min(l.mem/500, 14), "m", fmt.Sprintf("holding %s, unused for %s", model.FmtMB(float32(l.mem)), ago(now-a.Front)), "It hasn't been the window in front since then. Closing it gives the memory back.")
 			}
 		}
-		if v := l.sum10[resC] / max(secs10, 1); !sys && !l.front && v >= 2.5 && secs10 >= 300 && a.Tag != "security" && a.Tag != "game" {
+		if v := l.sum10[model.ResC] / max(secs10, 1); !sys && !l.front && v >= 2.5 && secs10 >= 300 && a.Tag != "security" && a.Tag != "game" {
 			add(k, "back", 1, 38+min(v, 20), "c", "busy in the background", fmt.Sprintf("%s of the processor on average for %s, without being in front.", pctS(v), ago(int64(secs10)*1000)))
 		}
 		if w := week[k]; w != nil {
 			if w.day[0] >= 3e9 {
-				add(k, "net", 1, 28+min(w.day[0]/1e9, 15), "n", "moved "+fmtBytes(w.day[0])+" in 24 h", "Received and sent together.")
+				add(k, "net", 1, 28+min(w.day[0]/1e9, 15), "n", "moved "+model.FmtBytes(w.day[0])+" in 24 h", "Received and sent together.")
 			}
 			if w.day[1] >= 25e9 {
-				add(k, "ssd", 1, 32, "d", "wrote "+fmtBytes(w.day[1])+" in 24 h", "Heavy writing wears an SSD slowly. Fine for downloads and recordings, odd for anything else.")
+				add(k, "ssd", 1, 32, "d", "wrote "+model.FmtBytes(w.day[1])+" in 24 h", "Heavy writing wears an SSD slowly. Fine for downloads and recordings, odd for anything else.")
 			}
 			if kwh := w.J / 3.6e6; kwh >= .5 {
 				add(k, "power", 1, 20+min(kwh, 10), "p", fmt.Sprintf("used %.1f kWh this week", kwh), "Its share of the measured watts, added up.")
@@ -312,7 +314,7 @@ func (h *Hub) About(id string) any {
 	h.hist.mu.Lock()
 	if hb := h.hist.habits[id]; hb != nil {
 		mins = float64(hb.Mins)
-		for r, k := range resKeys {
+		for r, k := range model.ResKeys {
 			usual[k] = [3]float64{hb.pct(r, .1), hb.pct(r, .5), hb.pct(r, .9)}
 		}
 	}

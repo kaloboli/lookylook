@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // What routers and media devices tell anyone on the network through UPnP.
@@ -80,7 +82,7 @@ func fetch(c context.Context, u *url.URL, action, body string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	rq.Header.Set("User-Agent", "LookyLook/"+version+" UPnP/1.1")
+	rq.Header.Set("User-Agent", "LookyLook/"+model.Version+" UPnP/1.1")
 	if action != "" {
 		rq.Header.Set("Content-Type", `text/xml; charset="utf-8"`)
 		rq.Header.Set("SOAPAction", `"`+action+`"`)

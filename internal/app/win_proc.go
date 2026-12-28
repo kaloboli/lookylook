@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 type proc struct {
@@ -129,14 +131,14 @@ func (t *procTable) Sample(nowMs int64) error {
 				quart.cores = append(quart.cores, 0)
 				continue
 			}
-			quart.cores = append(quart.cores, clampf(float32((tot-id)/tot*100), 0, 100))
+			quart.cores = append(quart.cores, model.Clampf(float32((tot-id)/tot*100), 0, 100))
 			idle += id
 			total += tot
 			drv += float64(c.dpc - p.dpc + c.intr - p.intr)
 		}
 		if total > 0 {
-			quart.cpu = clampf(float32((total-idle)/total*100), 0, 100)
-			quart.dpc = clampf(float32(drv/total*100), 0, 100)
+			quart.cpu = model.Clampf(float32((total-idle)/total*100), 0, 100)
+			quart.dpc = model.Clampf(float32(drv/total*100), 0, 100)
 		}
 	}
 	t.cores = cores
@@ -310,7 +312,7 @@ func (t *procTable) identify(p *proc) {
 		exe = "Unknown"
 	}
 	low := strings.ToLower(exe)
-	inf := AppInfo{Exe: exe, Path: path, First: time.Now().UnixMilli(), Kind: "app"}
+	inf := model.AppInfo{Exe: exe, Path: path, First: time.Now().UnixMilli(), Kind: "app"}
 	key := path
 	if key == "" {
 		key = low
@@ -343,7 +345,7 @@ func (t *procTable) identify(p *proc) {
 			inf.Kind = "windows"
 		}
 	}
-	inf.ID = hashID(key)
+	inf.ID = model.HashID(key)
 	inf.Icon = path != ""
 	if low != "svchost.exe" {
 		inf.Co, inf.Prod, inf.Ver = t.rec.about(path)

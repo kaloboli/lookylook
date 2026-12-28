@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Tuning: which settings of this PC and its router hold it back, what changing
@@ -297,7 +299,7 @@ func (t *Tuner) look(now int64) {
 			if d.boot {
 				at = f.Boot
 			}
-			t.st.Trials = append(t.st.Trials, &Trial{ID: randHex(6), Item: id, Title: d.title, Area: d.area, Icon: d.icon, Metric: d.metric, Made: now, At: at, From: t.since(d.area, at), By: "seen"})
+			t.st.Trials = append(t.st.Trials, &Trial{ID: model.RandHex(6), Item: id, Title: d.title, Area: d.area, Icon: d.icon, Metric: d.metric, Made: now, At: at, From: t.since(d.area, at), By: "seen"})
 		}
 		delete(t.st.Seen, id)
 		changed = true
@@ -524,9 +526,9 @@ func (t *Tuner) View(now int64) *TuneView {
 	}
 	slices.SortStableFunc(v.Trials, func(a, b *Trial) int { // running first, newest first
 		if (a.End == 0) != (b.End == 0) {
-			return b2i(b.End == 0) - b2i(a.End == 0)
+			return model.B2i(b.End == 0) - model.B2i(a.End == 0)
 		}
-		return b2i(b.Made > a.Made) - b2i(b.Made < a.Made)
+		return model.B2i(b.Made > a.Made) - model.B2i(b.Made < a.Made)
 	})
 	return v
 }
@@ -598,7 +600,7 @@ func (t *Tuner) results(tr *Trial, now int64) ([]Result, string) {
 		out = append(out, t.lagRate(tr, a, b, end))
 	}
 	order := slices.Clone(allMetrics)
-	slices.SortStableFunc(order, func(x, y *Metric) int { return b2i(y.Key == tr.Metric) - b2i(x.Key == tr.Metric) })
+	slices.SortStableFunc(order, func(x, y *Metric) int { return model.B2i(y.Key == tr.Metric) - model.B2i(x.Key == tr.Metric) })
 	for _, m := range order {
 		fits := tr.Area == "all" || m.Game && (tr.Area == "play" || tr.Area == "disk" && m.Key == "hitch") || m.Net && tr.Area == "net" || !m.Game && !m.Net && (tr.Area == "disk" || tr.Area == "play" && m.Key == "stall")
 		if m.Key != tr.Metric && !fits {
@@ -660,7 +662,7 @@ func (t *Tuner) Do(what, id, text string, n int64, now int64) error {
 		return nil, errors.New("That comparison isn't there any more")
 	}
 	start := func(it *Item, by string) *Trial {
-		tr := &Trial{ID: randHex(6), Item: it.ID, Title: it.Title, Area: it.Area, Icon: it.Icon, Metric: it.Metric, Sig: it.sig, Made: now, At: now, From: t.since(it.Area, now), By: by}
+		tr := &Trial{ID: model.RandHex(6), Item: it.ID, Title: it.Title, Area: it.Area, Icon: it.Icon, Metric: it.Metric, Sig: it.sig, Made: now, At: now, From: t.since(it.Area, now), By: by}
 		t.st.Trials = append(t.st.Trials, tr)
 		delete(t.st.Seen, it.ID)
 		return tr
@@ -704,7 +706,7 @@ func (t *Tuner) Do(what, id, text string, n int64, now int64) error {
 			tr.At, tr.Wait = 0, "do"
 		}
 	case "own": // any other change, now or in the past
-		text = short(strings.TrimSpace(text), 80)
+		text = model.Short(strings.TrimSpace(text), 80)
 		if text == "" {
 			return errors.New("Say what you changed first")
 		}
@@ -721,7 +723,7 @@ func (t *Tuner) Do(what, id, text string, n int64, now int64) error {
 		} else if m.Net {
 			area, icon = "net", "router"
 		}
-		t.st.Trials = append(t.st.Trials, &Trial{ID: randHex(6), Title: text, Area: area, Icon: icon, Metric: m.Key, Made: now, At: n, From: t.since(area, n), By: "you"})
+		t.st.Trials = append(t.st.Trials, &Trial{ID: model.RandHex(6), Title: text, Area: area, Icon: icon, Metric: m.Key, Made: now, At: n, From: t.since(area, n), By: "you"})
 	case "done": // a waiting one, and the person says it's in place
 		tr, err := trial()
 		if err != nil {
@@ -758,9 +760,9 @@ func (t *Tuner) Do(what, id, text string, n int64, now int64) error {
 		delete(t.st.Hide, id)
 	case "router":
 		p := strings.SplitN(text, "|", 2)
-		t.st.Router = RouterInfo{Maker: short(strings.TrimSpace(p[0]), 40)}
+		t.st.Router = RouterInfo{Maker: model.Short(strings.TrimSpace(p[0]), 40)}
 		if len(p) == 2 {
-			t.st.Router.Model = short(strings.TrimSpace(p[1]), 60)
+			t.st.Router.Model = model.Short(strings.TrimSpace(p[1]), 60)
 		}
 		t.st.Router.Told = t.st.Router.Maker+t.st.Router.Model != ""
 	case "air": // look at the Wi-Fi networks around this PC from now on

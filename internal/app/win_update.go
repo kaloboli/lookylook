@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Switching to a new version. A copy of the running program stays behind as a
@@ -83,7 +85,7 @@ func guardUpdate(v string) string {
 			log.Printf("going back: %v", err)
 		}
 	}
-	os.WriteFile(filepath.Join(dataDir(), "update-failed.txt"), []byte(fmt.Sprintf("%s didn't start properly (%s), so LookyLook went back to %s", v, why, version)), 0o644)
+	os.WriteFile(filepath.Join(dataDir(), "update-failed.txt"), []byte(fmt.Sprintf("%s didn't start properly (%s), so LookyLook went back to %s", v, why, model.Version)), 0o644)
 	if running() == "" && was != "" {
 		exec.Command(installedExe(), "-elevated", "-noui").Start()
 	}
@@ -118,5 +120,5 @@ func updateFailed(dir string) string {
 		return ""
 	}
 	os.Remove(p)
-	return short(strings.TrimSpace(string(b)), 200)
+	return model.Short(strings.TrimSpace(string(b)), 200)
 }

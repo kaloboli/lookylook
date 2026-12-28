@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"lookylook/internal/model"
 )
 
 // ---- Windows performance counters ----
@@ -355,7 +357,7 @@ func echo(h uintptr, to netip.Addr, wait uint32, ttl uint8) (ms float32, status 
 	if r == 0 && status == 0 {
 		status = 11010 // nothing came back in time
 	}
-	return max(r1(el), .1), status, from
+	return max(model.R1(el), .1), status, from
 }
 
 const ttlExpired = 11013

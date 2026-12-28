@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"lookylook/internal/model"
 )
 
 func simStart() int64 {
@@ -110,7 +112,7 @@ func TestProgramHistory(t *testing.T) {
 		Joules [2]float64
 		Secs   float64
 	}
-	grab(t, h.Who(resP, st, end, 300), &w)
+	grab(t, h.Who(model.ResP, st, end, 300), &w)
 	if w.Secs != 7200 || w.Apps[0].K != wow || w.Joules[1]/w.Secs < 150 {
 		t.Errorf("power: secs %v top %v watts %v", w.Secs, w.Apps[0].K == wow, w.Joules[1]/w.Secs)
 	}
@@ -156,12 +158,12 @@ func TestProgramHistory(t *testing.T) {
 
 func TestShareWatts(t *testing.T) {
 	idle := [2]float32{20, 15}
-	a := map[string]*AppS{"game": {C: 10, G: 90}, "idle": {}, "chat": {C: 10}}
+	a := map[string]*model.AppS{"game": {C: 10, G: 90}, "idle": {}, "chat": {C: 10}}
 	shareWatts(&idle, 60, 215, a)
 	if a["game"].E != 220 || a["chat"].E != 20 || a["idle"].E != 0 {
 		t.Errorf("%v %v %v", a["game"].E, a["chat"].E, a["idle"].E)
 	}
-	b := map[string]*AppS{"x": {G: 50}}
+	b := map[string]*model.AppS{"x": {G: 50}}
 	shareWatts(&idle, 0, 115, b) // no processor reading
 	if b["x"].E < 99 || b["x"].E > 101 {
 		t.Errorf("%v", b["x"].E)

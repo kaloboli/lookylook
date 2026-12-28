@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 type fakeDev struct {
@@ -153,7 +155,7 @@ func (r *netRig) say(mac string) Verdict {
 	defer r.mu.Unlock()
 	return d.judge(r.t, r.live[d.ID], r.routerLoss(), r.link)
 }
-func (r *netRig) flags(rule string) (out []*Flag) {
+func (r *netRig) flags(rule string) (out []*model.Flag) {
 	for _, f := range r.h.fl.List() {
 		if f.Rule == rule {
 			out = append(out, f)
@@ -329,10 +331,10 @@ func TestOwnOutageBlamesNobody(t *testing.T) {
 	r.Do("on", "", "", 0)
 	r.run(5 * time.Minute)
 	for i := 0; i < 60; i++ {
-		r.h.ring.push(&Tick{T: r.t - int64(80-i)*1000, PG: 1})
+		r.h.ring.push(&model.Tick{T: r.t - int64(80-i)*1000, PG: 1})
 	}
 	for i := 0; i < 20; i++ {
-		r.h.ring.push(&Tick{T: r.t - int64(20-i)*1000, PG: -1})
+		r.h.ring.push(&model.Tick{T: r.t - int64(20-i)*1000, PG: -1})
 	}
 	r.f.set("192.168.1.10", nil)
 	r.run(5 * time.Minute)
@@ -727,11 +729,11 @@ func TestSlowComparedToItself(t *testing.T) {
 
 func TestDoesNotAccuseItself(t *testing.T) {
 	f := NewFlagger()
-	f.Online(1, &AppInfo{ID: "a", Name: "LookyLook", Path: ownPath, Signed: 2}, "")
+	f.Online(1, &model.AppInfo{ID: "a", Name: "LookyLook", Path: ownPath, Signed: 2}, "")
 	if len(f.List()) != 0 {
 		t.Fatal("LookyLook warned about its own look around")
 	}
-	f.Online(1, &AppInfo{ID: "b", Name: "LookyLook", Path: `C:\Users\me\Downloads\LookyLook.exe`, Signed: 2}, "")
+	f.Online(1, &model.AppInfo{ID: "b", Name: "LookyLook", Path: `C:\Users\me\Downloads\LookyLook.exe`, Signed: 2}, "")
 	if len(f.List()) != 1 {
 		t.Fatal("a stranger using its name got a free pass")
 	}

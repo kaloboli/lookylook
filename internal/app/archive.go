@@ -10,6 +10,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // Archiving takes something off the lists without taking it off the record.
@@ -109,7 +111,7 @@ const (
 // retire writes moments to a packed file of their own, named by the first one's
 // time, so that doing it twice after a crash gives the same file. A thousand
 // take about 100 KB, so years of lag stay small.
-func retire(dir string, list []*Incident) error {
+func retire(dir string, list []*model.Incident) error {
 	var b bytes.Buffer
 	z := gzip.NewWriter(&b)
 	enc := json.NewEncoder(z)
@@ -130,7 +132,7 @@ func retire(dir string, list []*Incident) error {
 }
 
 // retired reads the newest of them back. One damaged file costs only itself.
-func retired(dir string, most int) (out []*Incident) {
+func retired(dir string, most int) (out []*model.Incident) {
 	files, _ := filepath.Glob(filepath.Join(dir, oldDir, "*.gz"))
 	sort.Strings(files)
 	for n := len(files) - 1; n >= 0 && len(out) < most; n-- {
@@ -142,9 +144,9 @@ func retired(dir string, most int) (out []*Incident) {
 		if err != nil {
 			continue
 		}
-		var l []*Incident
+		var l []*model.Incident
 		for dec := json.NewDecoder(z); ; {
-			i := &Incident{}
+			i := &model.Incident{}
 			if dec.Decode(i) != nil {
 				break
 			}
@@ -157,7 +159,7 @@ func retired(dir string, most int) (out []*Incident) {
 }
 
 // Lags is everything on record, for the Lag page.
-func (h *Hub) Lags() []*Incident {
+func (h *Hub) Lags() []*model.Incident {
 	old := retired(h.store.dir, 5000)
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -165,7 +167,7 @@ func (h *Hub) Lags() []*Incident {
 	for _, i := range h.incs {
 		have[i.ID] = true
 	}
-	out := make([]*Incident, 0, len(old)+len(h.incs))
+	out := make([]*model.Incident, 0, len(old)+len(h.incs))
 	for _, i := range old {
 		if !have[i.ID] {
 			out = append(out, i)
@@ -187,5 +189,5 @@ func (h *Hub) trim() {
 	for _, o := range h.incs[:incsMove] {
 		os.Remove(filepath.Join(h.store.dir, "inc", o.ID+".json"))
 	}
-	h.incs = append([]*Incident(nil), h.incs[incsMove:]...)
+	h.incs = append([]*model.Incident(nil), h.incs[incsMove:]...)
 }

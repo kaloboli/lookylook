@@ -3,20 +3,18 @@ package app
 import (
 	"compress/gzip"
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"lookylook"
+	"lookylook/internal/model"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -43,12 +41,6 @@ type Server struct {
 	before   bool // recordings from an earlier start were here already
 	looksMu  sync.Mutex
 	carrying sync.Mutex
-}
-
-func randHex(n int) string {
-	b := make([]byte, n)
-	rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 func NewServer(h *Hub) (*Server, net.Listener, error) {
@@ -82,7 +74,7 @@ func NewServer(h *Hub) (*Server, net.Listener, error) {
 	if b, err := os.ReadFile(p); err == nil && len(b) == 64 {
 		s.secret, s.before = string(b), true
 	} else {
-		s.secret = randHex(32)
+		s.secret = model.RandHex(32)
 		os.WriteFile(p, []byte(s.secret), 0o600)
 	}
 	var ln net.Listener
@@ -102,7 +94,7 @@ func NewServer(h *Hub) (*Server, net.Listener, error) {
 
 // Link makes a single-use address for a new window.
 func (s *Server) Link() string {
-	k := randHex(16)
+	k := model.RandHex(16)
 	s.mu.Lock()
 	for o, t := range s.keys {
 		if time.Since(t) > 2*time.Minute {
@@ -144,7 +136,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/version" {
-		w.Write([]byte(version))
+		w.Write([]byte(model.Version))
 		return
 	}
 	if r.Method == "POST" && r.Header.Get("X-LookyLook") != "1" {
@@ -248,8 +240,6 @@ func span(w http.ResponseWriter, num func(string) int64) (int64, int64, bool) {
 	return from, to, true
 }
 
-var hexID = regexp.MustCompile(`^[0-9a-f]{12}$`)
-
 func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	h := s.h
 	q := r.URL.Query()
@@ -267,7 +257,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		}
 		size, oldest := h.store.Size(), h.store.Oldest()
 		h.mu.RLock()
-		var src []SourceState
+		var src []model.SourceState
 		for _, k := range h.order {
 			src = append(src, *h.sources[k])
 		}
@@ -275,17 +265,17 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		if len(incs) > 800 {
 			incs = incs[len(incs)-800:]
 		}
-		apps := make(map[string]AppInfo, len(h.apps))
+		apps := make(map[string]model.AppInfo, len(h.apps))
 		for k, v := range h.apps {
 			apps[k] = *v
 		}
-		var last *Tick
+		var last *model.Tick
 		if !h.ring.empty() {
 			c := h.ring.last
 			last = &c
 		}
-		out := map[string]any{"version": version, "demo": h.demo, "now": time.Now().UnixMilli(), "started": h.started, "pc": h.pc, "settings": h.set,
-			"autostart": auto, "autostartNote": autoNote, "sources": src, "incidents": append([]*Incident{}, incs...), "apps": apps, "last": last,
+		out := map[string]any{"version": model.Version, "demo": h.demo, "now": time.Now().UnixMilli(), "started": h.started, "pc": h.pc, "settings": h.set,
+			"autostart": auto, "autostartNote": autoNote, "sources": src, "incidents": append([]*model.Incident{}, incs...), "apps": apps, "last": last,
 			"events": groups, "eventTotal": total, "size": size, "oldest": oldest}
 		h.mu.RUnlock()
 		out["flags"] = h.fl.List()
@@ -309,7 +299,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		}
 		v := h.Range(from, to, n)
 		if v == nil {
-			v = []Tick{}
+			v = []model.Tick{}
 		}
 		s.json(w, r, v)
 	case "/api/at":
@@ -319,7 +309,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	case "/api/who":
 		from, to, ok := span(w, num)
 		if ok {
-			s.json(w, r, h.Who(resIndex(q.Get("res")), from, to, int(max(20, min(num("n"), 600)))))
+			s.json(w, r, h.Who(model.ResIndex(q.Get("res")), from, to, int(max(20, min(num("n"), 600)))))
 		}
 	case "/api/score":
 		from, to, ok := span(w, num)
@@ -328,7 +318,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/api/program":
 		id := q.Get("id")
-		if !hexID.MatchString(id) {
+		if !model.HexID.MatchString(id) {
 			http.Error(w, "bad id", 400)
 			return
 		}
@@ -338,18 +328,18 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/api/hours":
 		id := q.Get("id")
-		if !hexID.MatchString(id) {
+		if !model.HexID.MatchString(id) {
 			http.Error(w, "bad id", 400)
 			return
 		}
 		s.json(w, r, h.Hours(id, time.Now().UnixMilli()))
 	case "/api/incident":
 		id := q.Get("id")
-		if !hexID.MatchString(id) {
+		if !model.HexID.MatchString(id) {
 			http.Error(w, "bad id", 400)
 			return
 		}
-		ft := []FramePt{}
+		ft := []model.FramePt{}
 		h.store.LoadJSON(filepath.Join("inc", id+".json"), &ft)
 		s.json(w, r, map[string]any{"ft": ft})
 	case "/api/lags":
@@ -371,7 +361,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		s.json(w, r, h.Insights())
 	case "/api/about":
 		id := q.Get("id")
-		if !hexID.MatchString(id) {
+		if !model.HexID.MatchString(id) {
 			http.Error(w, "bad id", 400)
 			return
 		}
@@ -537,7 +527,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		n.Keep = max(1, min(n.Keep, 60))
 		n.Cap = max(200, min(n.Cap, 20000))
 		n.Price = max(0, min(n.Price, 100))
-		n.Money = short(n.Money, 4)
+		n.Money = model.Short(n.Money, 4)
 		n.Model = modelOf(n.Model).ID
 		if n.Updates != "on" && n.Updates != "off" {
 			n.Updates = ""
@@ -617,7 +607,7 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, a ask, more bool
 
 func (s *Server) icon(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/icon/"), ".png")
-	if !hexID.MatchString(id) {
+	if !model.HexID.MatchString(id) {
 		http.NotFound(w, r)
 		return
 	}
@@ -685,7 +675,7 @@ func (h *Hub) Report() string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	var b strings.Builder
-	fmt.Fprintf(&b, "LookyLook %s\n%s, %s, %d threads, %s, %d GB\nAdministrator: %v\nRunning since %s\n\nSources\n", version, h.pc.OS, h.pc.CPU, h.pc.Cores, h.pc.GPU, h.pc.RAM, h.pc.Admin, time.UnixMilli(h.started).Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "LookyLook %s\n%s, %s, %d threads, %s, %d GB\nAdministrator: %v\nRunning since %s\n\nSources\n", model.Version, h.pc.OS, h.pc.CPU, h.pc.Cores, h.pc.GPU, h.pc.RAM, h.pc.Admin, time.UnixMilli(h.started).Format("2006-01-02 15:04:05"))
 	for _, k := range h.order {
 		s := h.sources[k]
 		st := []string{"off", "ok", "FAILED"}[s.OK]

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"lookylook/internal/model"
 )
 
 // What a device is, and how it's doing, in words.
@@ -284,7 +286,7 @@ func (n *HomeNet) routerLoss() float64 {
 	defer n.h.mu.RUnlock()
 	lost, all := 0, 0
 	from := n.h.ring.last.T - 600_000
-	n.h.ring.base(func(t *Tick) {
+	n.h.ring.base(func(t *model.Tick) {
 		if t.T <= from || t.PG == -2 {
 			return
 		}
@@ -462,7 +464,7 @@ func (n *HomeNet) way() (w Way) {
 	defer n.h.mu.RUnlock()
 	var r, i tally
 	from := n.h.ring.last.T - 300_000
-	n.h.ring.base(func(t *Tick) {
+	n.h.ring.base(func(t *model.Tick) {
 		if t.T <= from {
 			return
 		}
@@ -470,7 +472,7 @@ func (n *HomeNet) way() (w Way) {
 			r.add(t.PG)
 		}
 		if t.PN != -2 {
-			i.add(t.inet())
+			i.add(t.Inet())
 		}
 	})
 	w.Router = WayPart{linkStat: r.stat()}

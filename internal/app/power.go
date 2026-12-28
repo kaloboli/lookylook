@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"lookylook/internal/model"
 )
 
 // Windows doesn't hand out processor power on every PC. When neither Windows nor
@@ -77,5 +79,5 @@ func cpuRange(name string) (idle, most float64) {
 // guessWatts follows the usual shape: the first busy cores cost the most, because
 // they run fastest.
 func guessWatts(idle, most, load float64) float32 {
-	return float32(idle + (most-idle)*math.Pow(clamp(load, 0, 100)/100, .65))
+	return float32(idle + (most-idle)*math.Pow(model.Clamp(load, 0, 100)/100, .65))
 }

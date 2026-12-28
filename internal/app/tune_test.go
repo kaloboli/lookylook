@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"lookylook/internal/model"
 )
 
 type fakeTune struct {
@@ -77,7 +79,7 @@ func TestOnlyWhatFits(t *testing.T) {
 		id  string
 		set func(f *TuneFacts)
 	}{
-		{"hz-" + hashID("LG")[:6], func(f *TuneFacts) { f.Screens[0].Hz = 60 }},
+		{"hz-" + model.HashID("LG")[:6], func(f *TuneFacts) { f.Screens[0].Hz = 60 }},
 		{"expo", func(f *TuneFacts) { f.RAMNow = 4800 }},
 		{"rebar", func(f *TuneFacts) { f.Bar = 256 }},
 		{"lanes", func(f *TuneFacts) { f.Lanes = 8 }},
@@ -193,7 +195,7 @@ func TestChangesNobodyAnnounced(t *testing.T) {
 	}
 	// told beforehand, it waits until it can be seen
 	x.f.Screens = []ScreenFact{{"LG", 3840, 2160, 120, 240}}
-	hz := "hz-" + hashID("LG")[:6]
+	hz := "hz-" + model.HashID("LG")[:6]
 	n.View(t0 + 600_000)
 	if err := n.Do("begin", hz, "", 0, t0+600_000); err != nil {
 		t.Fatal(err)
@@ -453,7 +455,7 @@ func TestMinutesLookBack(t *testing.T) {
 		if a.T != b.T || a.N != b.N || a.G != b.G || a.F != b.F || a.S != b.S || a.H != b.H || a.X != b.X || a.R != b.R || a.D != b.D {
 			t.Fatalf("minute %d:\n%+v\n%+v", i, a, b)
 		}
-		busy += b2i(b.LN > 0)
+		busy += model.B2i(b.LN > 0)
 	}
 	if busy == 0 {
 		t.Error("the download never counted as a busy line")

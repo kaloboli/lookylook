@@ -3,6 +3,8 @@ package app
 import (
 	"sort"
 	"time"
+
+	"lookylook/internal/model"
 )
 
 // grain picks the finest record that still covers a span: seconds, minutes or hours.
@@ -22,8 +24,8 @@ func (h *Hub) eachRow(from, to int64, fn func(r *AppRow)) {
 	kind, step := grain(to - from)
 	if kind == "" {
 		var r AppRow
-		h.each(from, to, func(t *Tick) {
-			r = AppRow{T: t.T, A: t.Apps, N: t.sites(), S: 1, P: [2]float32{t.CpuW, t.GpuW}}
+		h.each(from, to, func(t *model.Tick) {
+			r = AppRow{T: t.T, A: t.Apps, N: sitesOf(t), S: 1, P: [2]float32{t.CpuW, t.GpuW}}
 			fn(&r)
 		})
 		return
@@ -53,7 +55,7 @@ func (h *Hub) rows(from, to int64) []AppRow {
 	h.eachRow(from, to, func(r *AppRow) {
 		c := *r
 		if step == 1000 {
-			c.A = append(make([]AppS, 0, len(r.A)), r.A...)
+			c.A = append(make([]model.AppS, 0, len(r.A)), r.A...)
 		}
 		out = append(out, c)
 	})
@@ -160,7 +162,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 		watts[b] += r.P[0] + r.P[1]
 		for j := range r.A {
 			a := &r.A[j]
-			v := a.res(res)
+			v := a.Res(res)
 			w := apps[a.K]
 			if w == nil {
 				w = &whoApp{K: a.K, S: make([]float32, g.N)}
@@ -173,7 +175,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 			w.O += float64(a.O) * sc
 			secs[a.K] += sc
 		}
-		if res == resN {
+		if res == model.ResN {
 			collectSites(sites, r.N)
 		}
 	})
@@ -182,7 +184,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 	for k, w := range apps {
 		w.Tot = w.Avg
 		w.Avg /= max(secs[k], 1)
-		if res != resN {
+		if res != model.ResN {
 			w.I, w.O = 0, 0
 		}
 		for b := range w.S {
@@ -215,7 +217,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 		for b := range w.S {
 			w.S[b] = r2(w.S[b])
 		}
-		if res == resN {
+		if res == model.ResN {
 			w.Sites = siteList(sites[w.K])
 		}
 	}
@@ -236,12 +238,12 @@ func (h *Hub) Score(from, to int64, slots, most int) any {
 		K    string               `json:"k"`
 		S    map[string][]float32 `json:"s"`
 		Peak map[string]float32   `json:"peak"`
-		all  [nRes][]float32
-		sum  [nRes]float64
+		all  [model.NRes][]float32
+		sum  [model.NRes]float64
 		rank float64
 	}
 	ps := map[string]*part{}
-	var whole [nRes]float64
+	var whole [model.NRes]float64
 	h.eachRow(from, to, func(r *AppRow) {
 		b := g.slot(r.T)
 		if b < 0 {
@@ -255,8 +257,8 @@ func (h *Hub) Score(from, to int64, slots, most int) any {
 				p = &part{K: a.K}
 				ps[a.K] = p
 			}
-			for r := 0; r < nRes; r++ {
-				v := a.res(r)
+			for r := 0; r < model.NRes; r++ {
+				v := a.Res(r)
 				if v == 0 {
 					continue
 				}
@@ -275,7 +277,7 @@ func (h *Hub) Score(from, to int64, slots, most int) any {
 		for r := range p.sum {
 			if whole[r] > 0 {
 				w := 1.0
-				if r == resM {
+				if r == model.ResM {
 					w = .4 // sitting in memory is not the same as doing something
 				}
 				p.rank = max(p.rank, w*p.sum[r]/whole[r])
@@ -294,7 +296,7 @@ func (h *Hub) Score(from, to int64, slots, most int) any {
 	}
 	for _, p := range list {
 		p.S, p.Peak = map[string][]float32{}, map[string]float32{}
-		for r, k := range resKeys {
+		for r, k := range model.ResKeys {
 			if p.all[r] == nil {
 				continue
 			}
@@ -312,14 +314,14 @@ func (h *Hub) Score(from, to int64, slots, most int) any {
 func (h *Hub) Program(id string, from, to int64, slots int) any {
 	_, step := grain(to - from)
 	g := newGrid(from, to, step, slots)
-	var use, all [nRes][]float32
+	var use, all [model.NRes][]float32
 	for r := range use {
 		use[r], all[r] = make([]float32, g.N), make([]float32, g.N)
 	}
 	in, out := make([]float32, g.N), make([]float32, g.N)
 	run := make([]int, g.N)
-	var tot, sum [nRes]float64
-	var peak [nRes]float64
+	var tot, sum [model.NRes]float64
+	var peak [model.NRes]float64
 	ran := 0.0
 	sites := map[string]map[string][2]float64{}
 	h.eachRow(from, to, func(r *AppRow) {
@@ -331,8 +333,8 @@ func (h *Hub) Program(id string, from, to int64, slots int) any {
 		sc := float64(max(r.S, 1))
 		for j := range r.A {
 			a := &r.A[j]
-			for r := 0; r < nRes; r++ {
-				v := a.res(r)
+			for r := 0; r < model.NRes; r++ {
+				v := a.Res(r)
 				sum[r] += v * sc
 				all[r][b] += float32(v)
 				if a.K == id {
@@ -371,7 +373,7 @@ func (h *Hub) Program(id string, from, to int64, slots int) any {
 	if hb != nil {
 		mins = float64(hb.Mins)
 	}
-	for r, k := range resKeys {
+	for r, k := range model.ResKeys {
 		series[k], whole[k] = use[r], all[r]
 		if hb != nil {
 			usual[k] = [3]float64{hb.pct(r, .1), hb.pct(r, .5), hb.pct(r, .9)}
@@ -389,7 +391,7 @@ func (h *Hub) Program(id string, from, to int64, slots int) any {
 	h.hist.mu.Unlock()
 	series["i"], series["o"] = in, out
 	return map[string]any{"id": id, "grid": g, "s": series, "all": whole, "run": run, "ran": ran, "usual": usual, "mins": mins, "share": share, "avg": avg, "peak": pk,
-		"tot": map[string]float64{"d": tot[resD], "n": tot[resN]}, "links": links, "sites": siteList(sites[id]), "fill": fill}
+		"tot": map[string]float64{"d": tot[model.ResD], "n": tot[model.ResN]}, "links": links, "sites": siteList(sites[id]), "fill": fill}
 }
 
 // Hours is a week of habits: for each weekday and hour, how much the program used on average.
@@ -402,7 +404,7 @@ func (h *Hub) Hours(id string, now int64) any {
 	h.hist.mu.Unlock()
 	on := make([]float32, 168)
 	out := map[string][]float32{}
-	for _, k := range resKeys {
+	for _, k := range model.ResKeys {
 		out[k] = make([]float32, 168)
 	}
 	for i := range rows {
@@ -411,15 +413,15 @@ func (h *Hub) Hours(id string, now int64) any {
 		on[c]++
 		for j := range rows[i].A {
 			if a := &rows[i].A[j]; a.K == id {
-				for r, k := range resKeys {
-					out[k][c] += float32(a.res(r))
+				for r, k := range model.ResKeys {
+					out[k][c] += float32(a.Res(r))
 				}
 			}
 		}
 	}
 	for c, n := range on {
 		if n > 1 {
-			for _, k := range resKeys {
+			for _, k := range model.ResKeys {
 				out[k][c] /= n
 			}
 		}

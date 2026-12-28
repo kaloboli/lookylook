@@ -19,7 +19,7 @@ jobs:
           cache: false
       - name: Read the version
         run: |
-          v="$(sed -n 's/^const version = "\(.*\)"/\1/p' internal/app/hub.go)"
+          v="$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/model/version.go)"
           test -n "$v"
           echo "TAG=v$v" >> "$GITHUB_ENV"
       - run: go vet ./... && go test ./...

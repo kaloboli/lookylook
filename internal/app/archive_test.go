@@ -6,10 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"lookylook/internal/model"
 )
 
-func lag(n int) *Incident {
-	return &Incident{ID: fmt.Sprintf("%012x", n), Kind: "stutter", T0: int64(n) * 1000, T1: int64(n)*1000 + 500, Title: "A stutter", What: "one hitch of 50 ms", Causes: []Cause{{Kind: "none", Text: "Nothing stood out", Score: .4}}}
+func lag(n int) *model.Incident {
+	return &model.Incident{ID: fmt.Sprintf("%012x", n), Kind: "stutter", T0: int64(n) * 1000, T1: int64(n)*1000 + 500, Title: "A stutter", What: "one hitch of 50 ms", Causes: []model.Cause{{Kind: "none", Text: "Nothing stood out", Score: .4}}}
 }
 
 func TestArchiveKeepsEverything(t *testing.T) {
@@ -36,8 +38,8 @@ func TestArchiveKeepsEverything(t *testing.T) {
 func TestArchivedFlagReturnsWhenItHappensAgain(t *testing.T) {
 	f := NewFlagger()
 	raised := 0
-	f.emit = func(*Flag) { raised++ }
-	one := Flag{T: 1000, Sev: 2, Rule: "loose", Title: "x.exe ran", Detail: "x"}
+	f.emit = func(*model.Flag) { raised++ }
+	one := model.Flag{T: 1000, Sev: 2, Rule: "loose", Title: "x.exe ran", Detail: "x"}
 	f.add(one)
 	id := f.List()[0].ID
 	f.archive([]string{id}, true, 5000)
@@ -62,8 +64,8 @@ func TestArchivedLogEntry(t *testing.T) {
 	dir := t.TempDir()
 	h, _ := NewHub(dir, true)
 	now := time.Now().UnixMilli()
-	ev := func(ago int64) *RawEvent {
-		return &RawEvent{Chan: "System", Prov: "stornvme", ID: 129, Level: 3, T: now - ago}
+	ev := func(ago int64) *model.RawEvent {
+		return &model.RawEvent{Chan: "System", Prov: "stornvme", ID: 129, Level: 3, T: now - ago}
 	}
 	h.AddEvent(ev(9000))
 	h.Archive("event", []string{"stornvme:129"}, true, now)
@@ -105,10 +107,10 @@ func TestOldLagIsNeverLost(t *testing.T) {
 
 func TestOldLagSurvivesADamagedFile(t *testing.T) {
 	dir := t.TempDir()
-	retire(dir, []*Incident{lag(1), lag(2)})
-	retire(dir, []*Incident{lag(3), lag(4)})
-	retire(dir, []*Incident{lag(5), lag(6)})
-	retire(dir, []*Incident{lag(5), lag(6)}) // twice, as after a crash
+	retire(dir, []*model.Incident{lag(1), lag(2)})
+	retire(dir, []*model.Incident{lag(3), lag(4)})
+	retire(dir, []*model.Incident{lag(5), lag(6)})
+	retire(dir, []*model.Incident{lag(5), lag(6)}) // twice, as after a crash
 	l, _ := filepath.Glob(filepath.Join(dir, oldDir, "*.gz"))
 	if len(l) != 3 {
 		t.Fatal(l)

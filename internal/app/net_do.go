@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"lookylook/internal/model"
 )
 
 // Do carries out what the page asks. All of it changes LookyLook's own notes;
@@ -19,7 +21,7 @@ func (n *HomeNet) Do(what, id, text string, v int) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.link == nil {
-		return errors.New(firstNonEmpty(n.why, "This PC isn't connected to a router right now."))
+		return errors.New(model.FirstNonEmpty(n.why, "This PC isn't connected to a router right now."))
 	}
 	switch what {
 	case "on":
@@ -29,7 +31,7 @@ func (n *HomeNet) Do(what, id, text string, v int) error {
 		if n.home == nil {
 			now := n.now()
 			n.home = &NetHome{RMACs: []string{n.link.RMAC}, Devs: map[string]*NetDev{}}
-			d := &NetDev{ID: hashID("dev|" + n.link.RMAC), MAC: n.link.RMAC, IP: n.link.Router.String(), First: now, Seen: now, Since: now, Up: true, Known: true}
+			d := &NetDev{ID: model.HashID("dev|" + n.link.RMAC), MAC: n.link.RMAC, IP: n.link.Router.String(), First: now, Seen: now, Since: now, Up: true, Known: true}
 			n.home.Devs[d.ID] = d
 			n.homes = append(n.homes, n.home)
 		}
@@ -146,11 +148,11 @@ func speedText(v int64) string {
 // label describes a device to someone outside without its name, which may well
 // be a person's.
 func (d *NetDev) label(l *NetLink) string {
-	k := cap1(firstNonEmpty(kindWord[d.kind(l)], "unidentified device"))
+	k := cap1(model.FirstNonEmpty(kindWord[d.kind(l)], "unidentified device"))
 	if d.personal() {
 		return k
 	}
-	if m := firstNonEmpty(chipMaker(d.MAC), d.Clue.Maker); m != "" {
+	if m := model.FirstNonEmpty(chipMaker(d.MAC), d.Clue.Maker); m != "" {
 		k += " by " + m
 	}
 	return k
@@ -211,11 +213,11 @@ func (n *HomeNet) Text(id string) string {
 	if n.link.Wifi {
 		how = "Wi-Fi"
 	}
-	out := []string{"This PC is connected by " + how + " at " + firstNonEmpty(speedText(n.link.Speed), "an unknown speed")}
+	out := []string{"This PC is connected by " + how + " at " + model.FirstNonEmpty(speedText(n.link.Speed), "an unknown speed")}
 	if g := n.gate; g != nil {
-		s := "The router shares its status. Internet connected: " + firstNonEmpty(g.Online, "not said")
+		s := "The router shares its status. Internet connected: " + model.FirstNonEmpty(g.Online, "not said")
 		if g.MaxDown > 0 {
-			s += ", line speed " + speedText(g.MaxDown) + " down and " + firstNonEmpty(speedText(g.MaxUp), "unknown") + " up"
+			s += ", line speed " + speedText(g.MaxDown) + " down and " + model.FirstNonEmpty(speedText(g.MaxUp), "unknown") + " up"
 		}
 		if g.Behind {
 			s += ", and it sits behind another router or shares its internet address"
@@ -251,7 +253,7 @@ func (n *HomeNet) Text(id string) string {
 			s += ", usually " + msText(u)
 		}
 		if h.drops > 0 {
-			s += ", dropped off " + plural(h.drops, "time", "times") + " in the last day"
+			s += ", dropped off " + model.Plural(h.drops, "time", "times") + " in the last day"
 		}
 		if d.always() {
 			s += ", normally always on"
@@ -274,7 +276,7 @@ func (n *HomeNet) Text(id string) string {
 		}
 	}
 	if people > 0 {
-		out = append(out, plural(people, "phone, laptop or similar is", "phones, laptops or similar are")+" connected")
+		out = append(out, model.Plural(people, "phone, laptop or similar is", "phones, laptops or similar are")+" connected")
 	}
 	return strings.Join(out, "\n")
 }
