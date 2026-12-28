@@ -1,6 +1,6 @@
 //go:build windows && standin
 
-package app
+package tune
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 // Against structures from Microsoft's own headers, see standin/standin.c.
 func TestReadsSettings(t *testing.T) {
 	os.Remove(`C:\standin\nolocation`)
-	f := &TuneFacts{}
+	f := &Facts{}
 	(&winTune{}).card(f)
 	if f.WattNow != 220 || f.WattStd != 220 || f.WattMax != 242 || f.Offset != -45 || !f.OffsetOK {
 		t.Errorf("%+v", f)

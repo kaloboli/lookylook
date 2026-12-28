@@ -1,4 +1,4 @@
-package app
+package tune
 
 import (
 	"errors"
@@ -16,15 +16,15 @@ import (
 )
 
 type fakeTune struct {
-	f    TuneFacts
+	f    Facts
 	err  error
 	did  []string
 	fail bool
 	on   bool
 }
 
-func (x *fakeTune) Facts() (*TuneFacts, error) { f := x.f; return &f, x.err }
-func (x *fakeTune) Listen(on bool)             { x.on = on }
+func (x *fakeTune) Facts() (*Facts, error) { f := x.f; return &f, x.err }
+func (x *fakeTune) Listen(on bool)         { x.on = on }
 func (x *fakeTune) Switch(id string) (Prev, error) {
 	if x.fail {
 		return Prev{}, errors.New("no")
@@ -46,8 +46,8 @@ func (x *fakeTune) Restore(id string, p Prev) error {
 	return nil
 }
 
-func perfect() TuneFacts {
-	return TuneFacts{Boot: 1000, Eleven: true, Screens: []ScreenFact{{"LG", 3840, 2160, 240, 240}}, GPU: "NVIDIA GeForce RTX 4070", WattNow: 160, WattStd: 200, WattMax: 220, Offset: 90, OffsetOK: true, SSDs: []SSDFact{{"KINGSTON SKC3000S1024G", 4, 4, 4, 4}}, VRAM: 12282, Bar: 16384, Lanes: 16, LanesMax: 16, RAMType: "DDR5", RAMNow: 6000, RAMRated: 6000,
+func perfect() Facts {
+	return Facts{Boot: 1000, Eleven: true, Screens: []ScreenFact{{"LG", 3840, 2160, 240, 240}}, GPU: "NVIDIA GeForce RTX 4070", WattNow: 160, WattStd: 200, WattMax: 220, Offset: 90, OffsetOK: true, SSDs: []SSDFact{{"KINGSTON SKC3000S1024G", 4, 4, 4, 4}}, VRAM: 12282, Bar: 16384, Lanes: 16, LanesMax: 16, RAMType: "DDR5", RAMNow: 6000, RAMRated: 6000,
 		Sched: 1, Guard: 0, GameMode: 1, Replay: 0, Windowed: 1, Saver: 0, Plan: "Balanced", Trim: 1, Doze: 0, Link: 1e9, LinkMax: 25e8, Disks: []DiskFact{{"C:", 5e11, 1e12, true}}}
 }
 
@@ -62,7 +62,7 @@ func tuner(t *testing.T, x *fakeTune, minutes []store.Minute) *Tuner {
 	for _, m := range minutes {
 		h.Minutes().Write(m)
 	}
-	return NewTuner(h, x)
+	return New(h, x)
 }
 
 func ids(l []Item) string {
@@ -81,35 +81,35 @@ func TestOnlyWhatFits(t *testing.T) {
 	}
 	for _, c := range []struct {
 		id  string
-		set func(f *TuneFacts)
+		set func(f *Facts)
 	}{
-		{"hz-" + model.HashID("LG")[:6], func(f *TuneFacts) { f.Screens[0].Hz = 60 }},
-		{"expo", func(f *TuneFacts) { f.RAMNow = 4800 }},
-		{"rebar", func(f *TuneFacts) { f.Bar = 256 }},
-		{"lanes", func(f *TuneFacts) { f.Lanes = 8 }},
-		{"sched", func(f *TuneFacts) { f.Sched = 0 }},
-		{"replay", func(f *TuneFacts) { f.Replay = 1 }},
-		{"windowed", func(f *TuneFacts) { f.Windowed = 0 }},
-		{"mode", func(f *TuneFacts) { f.GameMode = 0 }},
-		{"saver", func(f *TuneFacts) { f.Saver = 1 }},
-		{"trim", func(f *TuneFacts) { f.Trim = 0 }},
-		{"gpuauto", func(f *TuneFacts) { f.Offset = 0 }},
-		{"gpupower", func(f *TuneFacts) { f.WattNow = 200 }},
-		{"gpuvolt", func(f *TuneFacts) { f.GPU += " SUPER" }},
-		{"gpuauto", func(f *TuneFacts) { f.GPU = "AMD Radeon RX 7800 XT" }},
-		{"pbo", func(f *TuneFacts) { f.CPU = "AMD Ryzen 5 7600 6-Core Processor" }},
-		{"", func(f *TuneFacts) { f.CPU = "AMD Ryzen 7 5800X3D 8-Core Processor" }},
-		{"", func(f *TuneFacts) { f.CPU = "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics" }},
-		{"ssdlink", func(f *TuneFacts) { f.SSDs[0].Gen = 3 }},
-		{"ssdawake", func(f *TuneFacts) { f.Aspm = 1 }},
-		{"ssdawake", func(f *TuneFacts) { f.NvTol = 15 }},
-		{"ssdmode", func(f *TuneFacts) { f.SSDs[0].Name = "Samsung SSD 990 PRO 2TB" }},
-		{"duplex", func(f *TuneFacts) { f.Nic = []NicSet{{"*SpeedDuplex", "Speed & Duplex", "100 Mbps Full Duplex", "4"}} }},
-		{"wsave", func(f *TuneFacts) { f.Wifi, f.Band, f.WifiSave = true, "5", 2 }},
-		{"", func(f *TuneFacts) { f.Link = 1e8 }},           // nothing to set
-		{"", func(f *TuneFacts) { f.Disks[0].Free = 3e10 }}, // tidying up isn't a setting
-		{"guard", func(f *TuneFacts) { f.Guard = 1 }},
-		{"band", func(f *TuneFacts) { f.Wifi, f.Band = true, "2.4" }},
+		{"hz-" + model.HashID("LG")[:6], func(f *Facts) { f.Screens[0].Hz = 60 }},
+		{"expo", func(f *Facts) { f.RAMNow = 4800 }},
+		{"rebar", func(f *Facts) { f.Bar = 256 }},
+		{"lanes", func(f *Facts) { f.Lanes = 8 }},
+		{"sched", func(f *Facts) { f.Sched = 0 }},
+		{"replay", func(f *Facts) { f.Replay = 1 }},
+		{"windowed", func(f *Facts) { f.Windowed = 0 }},
+		{"mode", func(f *Facts) { f.GameMode = 0 }},
+		{"saver", func(f *Facts) { f.Saver = 1 }},
+		{"trim", func(f *Facts) { f.Trim = 0 }},
+		{"gpuauto", func(f *Facts) { f.Offset = 0 }},
+		{"gpupower", func(f *Facts) { f.WattNow = 200 }},
+		{"gpuvolt", func(f *Facts) { f.GPU += " SUPER" }},
+		{"gpuauto", func(f *Facts) { f.GPU = "AMD Radeon RX 7800 XT" }},
+		{"pbo", func(f *Facts) { f.CPU = "AMD Ryzen 5 7600 6-Core Processor" }},
+		{"", func(f *Facts) { f.CPU = "AMD Ryzen 7 5800X3D 8-Core Processor" }},
+		{"", func(f *Facts) { f.CPU = "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics" }},
+		{"ssdlink", func(f *Facts) { f.SSDs[0].Gen = 3 }},
+		{"ssdawake", func(f *Facts) { f.Aspm = 1 }},
+		{"ssdawake", func(f *Facts) { f.NvTol = 15 }},
+		{"ssdmode", func(f *Facts) { f.SSDs[0].Name = "Samsung SSD 990 PRO 2TB" }},
+		{"duplex", func(f *Facts) { f.Nic = []NicSet{{"*SpeedDuplex", "Speed & Duplex", "100 Mbps Full Duplex", "4"}} }},
+		{"wsave", func(f *Facts) { f.Wifi, f.Band, f.WifiSave = true, "5", 2 }},
+		{"", func(f *Facts) { f.Link = 1e8 }},           // nothing to set
+		{"", func(f *Facts) { f.Disks[0].Free = 3e10 }}, // tidying up isn't a setting
+		{"guard", func(f *Facts) { f.Guard = 1 }},
+		{"band", func(f *Facts) { f.Wifi, f.Band = true, "2.4" }},
 	} {
 		x.f = perfect()
 		c.set(&x.f)
@@ -125,7 +125,7 @@ func TestOnlyWhatFits(t *testing.T) {
 		}
 	}
 	// a setting that can't be read is neither wrong nor fine
-	x.f = TuneFacts{Sched: -1, Guard: -1, GameMode: -1, Replay: -1, Windowed: -1, Saver: -1, Trim: -1, Doze: -1, Aspm: -1, NvTol: -1, WifiSave: -1}
+	x.f = Facts{Sched: -1, Guard: -1, GameMode: -1, Replay: -1, Windowed: -1, Saver: -1, Trim: -1, Doze: -1, Aspm: -1, NvTol: -1, WifiSave: -1}
 	n.read, n.week = 0, nil
 	if v := n.View(t0); len(v.Items)+len(v.Fine) != 0 {
 		t.Errorf("made things up: %q %v", ids(v.Items), v.Fine)
@@ -174,7 +174,7 @@ func TestSwitchWaitsForRestart(t *testing.T) {
 		}
 	}
 	// it's all there after a restart of LookyLook
-	if m := NewTuner(n.h, x); len(m.st.Trials) != 2 || !m.st.Trials[1].Undone {
+	if m := New(n.h, x); len(m.st.Trials) != 2 || !m.st.Trials[1].Undone {
 		t.Error("forgotten")
 	}
 }
@@ -266,8 +266,8 @@ func TestRouterSteps(t *testing.T) {
 	x := &fakeTune{f: perfect()}
 	x.f.Doze = 1
 	n := tuner(t, x, l)
-	n.pc = func() string { return "GEORGE" }
-	n.router = func() home.RouterInfo {
+	n.PCName = func() string { return "GEORGE" }
+	n.RouterOf = func() home.RouterInfo {
 		return home.RouterInfo{Maker: "TP-Link", Model: "Archer AX12", IP: "192.168.0.1"}
 	}
 	v := n.View(l[len(l)-1].T + 60_000)
@@ -284,7 +284,7 @@ func TestRouterSteps(t *testing.T) {
 		t.Errorf("%+v", q)
 	}
 	// an unknown one still gets help, and the person can say which it is
-	n.router = func() home.RouterInfo { return home.RouterInfo{Maker: "Nobody", IP: "10.0.0.1"} }
+	n.RouterOf = func() home.RouterInfo { return home.RouterInfo{Maker: "Nobody", IP: "10.0.0.1"} }
 	if s := strings.Join(n.View(t0).Items[0].Steps, "\n"); !strings.Contains(s, "Open 10.0.0.1") || !strings.Contains(s, "SQM") || strings.Contains(s, "{") {
 		t.Error(s)
 	}
@@ -319,7 +319,7 @@ func TestWifiAdvice(t *testing.T) {
 	x.f.Wifi, x.f.Band = true, "5"
 	x.f.Nic = []NicSet{{"BgScanGlobalBlocking", "Global BG Scan blocking", "Never", "0"}, {"RoamAggressiveness", "Roaming Aggressiveness", "3. Medium", "2"}}
 	n := tuner(t, x, l)
-	n.router = func() home.RouterInfo {
+	n.RouterOf = func() home.RouterInfo {
 		return home.RouterInfo{Maker: "TP-Link", Model: "Archer AX12", IP: "192.168.0.1"}
 	}
 	now := l[len(l)-1].T + 60_000
@@ -369,7 +369,7 @@ func TestWifiAdvice(t *testing.T) {
 	if n.View(now).Parts[3].Air != "denied" || !x.on {
 		t.Error("doesn't say that Windows hides it")
 	}
-	if x.f.Air = nil; !NewTuner(n.h, x).st.Air {
+	if x.f.Air = nil; !New(n.h, x).st.Air {
 		t.Error("asks again after a restart")
 	}
 }

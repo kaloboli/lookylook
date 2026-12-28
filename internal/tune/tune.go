@@ -1,4 +1,4 @@
-package app
+package tune
 
 import (
 	"errors"
@@ -36,8 +36,8 @@ type DiskFact struct {
 	Windows   bool
 }
 
-// TuneFacts is what the PC says about its own settings. -1 means it can't be read.
-type TuneFacts struct {
+// Facts is what the PC says about its own settings. -1 means it can't be read.
+type Facts struct {
 	Boot     int64
 	Eleven   bool // Windows 11
 	Screens  []ScreenFact
@@ -116,8 +116,8 @@ type Prev struct {
 }
 
 // Tuning is what the setting needs from Windows.
-type TuneIO interface {
-	Facts() (*TuneFacts, error)
+type IO interface {
+	Facts() (*Facts, error)
 	// Switch turns a setting to the suggested value and says how it was.
 	Switch(id string) (Prev, error)
 	Restore(id string, p Prev) error
@@ -202,14 +202,14 @@ type tuneState struct {
 }
 
 type Tuner struct {
-	h      *hub.Hub
-	io     TuneIO
-	router func() home.RouterInfo // from the home network
-	pc     func() string
+	h        *hub.Hub
+	io       IO
+	RouterOf func() home.RouterInfo // from the home network
+	PCName   func() string
 
 	mu    sync.Mutex
 	st    tuneState
-	facts *TuneFacts
+	facts *Facts
 	err   error
 	read  int64
 	week  *weekStat
@@ -223,8 +223,8 @@ type cachedRes struct {
 	game string
 }
 
-func NewTuner(h *hub.Hub, io TuneIO) *Tuner {
-	t := &Tuner{h: h, io: io, res: map[string]cachedRes{}, router: func() home.RouterInfo { return home.RouterInfo{} }, pc: func() string { return "" }}
+func New(h *hub.Hub, io IO) *Tuner {
+	t := &Tuner{h: h, io: io, res: map[string]cachedRes{}, RouterOf: func() home.RouterInfo { return home.RouterInfo{} }, PCName: func() string { return "" }}
 	h.Store().LoadJSON("tune.json", &t.st)
 	for _, tr := range t.st.Trials {
 		if tr.By == "blackbox" { // the name until 1.5.3
@@ -466,7 +466,7 @@ func barCards(name string) bool {
 }
 
 func (t *Tuner) routerInfo() home.RouterInfo {
-	r := t.router()
+	r := t.RouterOf()
 	if t.st.Router.Told {
 		r.Maker, r.Model, r.Told = t.st.Router.Maker, t.st.Router.Model, true
 	}

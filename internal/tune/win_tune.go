@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package tune
 
 import (
 	"encoding/hex"
@@ -56,7 +56,7 @@ type winTune struct {
 
 func (w *winTune) Listen(on bool) { w.air.Store(on) }
 
-func tuneIO(hw func() (*devices.Hardware, error)) TuneIO {
+func System(hw func() (*devices.Hardware, error)) IO {
 	return &winTune{hw: hw, link: (&home.WinNet{}).Link}
 }
 
@@ -268,8 +268,8 @@ func planName(s string) string {
 	return syscall.UTF16ToString(b)
 }
 
-func (w *winTune) Facts() (*TuneFacts, error) {
-	f := &TuneFacts{Boot: bootedAt(), Sched: -1, Guard: -1, GameMode: -1, Replay: -1, Windowed: -1, Saver: -1, Trim: -1, Doze: -1, Aspm: -1, NvTol: -1, WifiSave: -1}
+func (w *winTune) Facts() (*Facts, error) {
+	f := &Facts{Boot: bootedAt(), Sched: -1, Guard: -1, GameMode: -1, Replay: -1, Windowed: -1, Saver: -1, Trim: -1, Doze: -1, Aspm: -1, NvTol: -1, WifiSave: -1}
 	f.CPU = strings.TrimSpace(win.RegGet(syscall.HKEY_LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, "ProcessorNameString"))
 	if hw, err := w.hw(); err == nil && hw != nil {
 		f.Board, f.RAMType = hw.Board.Maker, hw.RAM.Type
@@ -355,7 +355,7 @@ func windowsBuild() int {
 }
 
 // card asks NVIDIA's driver how the card is connected.
-func (w *winTune) card(f *TuneFacts) {
+func (w *winTune) card(f *Facts) {
 	n, name, err := win.OpenNvml()
 	if err != nil {
 		return

@@ -1,4 +1,4 @@
-package app
+package tune
 
 import (
 	"fmt"
@@ -186,7 +186,7 @@ func (t *Tuner) items(now int64) (l []Item, fine []Fine, right map[string]bool) 
 		ok("trim", "SSD clean-up (TRIM)", "On")
 	}
 	// the network
-	pcName := t.pc()
+	pcName := t.PCName()
 	t.nicItems(f, w, r, g, add, ok)
 	if w.busyMins >= 5 && w.quiet > 0 {
 		if w.busy > w.quiet+25 && w.busy > w.quiet*1.8 {

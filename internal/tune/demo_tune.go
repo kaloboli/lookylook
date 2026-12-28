@@ -1,4 +1,4 @@
-package app
+package tune
 
 import (
 	"errors"
@@ -11,9 +11,9 @@ import (
 )
 
 // demoTune pretends to be the settings of a PC that could do with some tuning.
-type demoTune struct{ f TuneFacts }
+type demoTune struct{ f Facts }
 
-func (d *demoTune) Facts() (*TuneFacts, error) { f := d.f; return &f, nil }
+func (d *demoTune) Facts() (*Facts, error) { f := d.f; return &f, nil }
 
 func (d *demoTune) Listen(bool) {}
 
@@ -38,13 +38,13 @@ func (d *demoTune) Restore(id string, was Prev) error {
 	return nil
 }
 
-func demoTuner(h *hub.Hub) *Tuner {
+func Demo(h *hub.Hub) *Tuner {
 	now := time.Now().UnixMilli()
-	io := &demoTune{TuneFacts{Boot: now - 5*3600_000, Eleven: true, Screens: []ScreenFact{{"DEMO4K", 3840, 2160, 120, 240}, {"DEMO1440", 2560, 1440, 144, 144}}, GPU: "Demo RTX 4070 SUPER", VRAM: 12282, Bar: 256, Lanes: 16, LanesMax: 16,
+	io := &demoTune{Facts{Boot: now - 5*3600_000, Eleven: true, Screens: []ScreenFact{{"DEMO4K", 3840, 2160, 120, 240}, {"DEMO1440", 2560, 1440, 144, 144}}, GPU: "Demo RTX 4070 SUPER", VRAM: 12282, Bar: 256, Lanes: 16, LanesMax: 16,
 		RAMType: "DDR5", RAMNow: 6000, RAMRated: 6000, Board: "Demo", Sched: 1, Guard: 1, GameMode: 1, Replay: 1, Windowed: 0, Saver: 0, Plan: "Balanced", Trim: 1, Doze: 1,
 		Link: 25e8, LinkMax: 25e8, Adapter: "Realtek Gaming 2.5GbE Family Controller", MyIP: "192.168.1.5", Disks: []DiskFact{{"C:", 312e9, 2e12, true}, {"D:", 71e9, 1e12, false}},
 		CPU: "Demo Ryzen 5 7600", WattNow: 220, WattStd: 220, WattMax: 242, OffsetOK: true, Aspm: 1, WifiSave: -1, SSDs: []SSDFact{{"Demo NVMe SSD 2TB", 4, 4, 4, 4}}}}
-	t := NewTuner(h, io)
+	t := New(h, io)
 	if !t.st.Router.Told {
 		t.st.Router = home.RouterInfo{Maker: "TP-Link", Model: "Demo AX1500", Told: true}
 	}

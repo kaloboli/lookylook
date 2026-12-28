@@ -1,4 +1,4 @@
-package app
+package tune
 
 import (
 	"fmt"
@@ -60,7 +60,7 @@ type sayFine = func(id, title, say string, args ...any)
 
 // ---- graphics card, through its maker's app ----
 
-func (t *Tuner) cardItems(f *TuneFacts, w *weekStat, add addItem, ok sayFine) {
+func (t *Tuner) cardItems(f *Facts, w *weekStat, add addItem, ok sayFine) {
 	if f.Laptop { // the maker of the laptop sets these
 		return
 	}
@@ -128,7 +128,7 @@ func (t *Tuner) cardItems(f *TuneFacts, w *weekStat, add addItem, ok sayFine) {
 
 // ---- processor ----
 
-func (t *Tuner) cpuItems(f *TuneFacts, w *weekStat, add addItem) {
+func (t *Tuner) cpuItems(f *Facts, w *weekStat, add addItem) {
 	// the desktop ones that have both settings: Ryzen 5000, 7000 and 9000
 	n := ""
 	if _, s, ok := strings.Cut(f.CPU, "Ryzen "); ok && !f.Laptop {
@@ -181,7 +181,7 @@ func ssdApp(l []SSDFact) (string, *ssdTool) {
 	return "", nil
 }
 
-func (t *Tuner) driveItems(f *TuneFacts, add addItem, ok sayFine) {
+func (t *Tuner) driveItems(f *Facts, add addItem, ok sayFine) {
 	full := len(f.SSDs) > 0
 	for _, d := range f.SSDs {
 		if d.Gen == 0 || d.GenMax == 0 || d.Lanes == 0 {
@@ -236,7 +236,7 @@ func pcie(gen, lanes int) string { return fmt.Sprintf("PCIe %d.0 x%d", gen, lane
 
 // ---- the network card of this PC, and the Wi-Fi settings of the router ----
 
-func (f *TuneFacts) nic(match ...string) *NicSet {
+func (f *Facts) nic(match ...string) *NicSet {
 	for i := range f.Nic {
 		s := strings.ToLower(f.Nic[i].Key + " " + f.Nic[i].Name)
 		all := true
@@ -250,7 +250,7 @@ func (f *TuneFacts) nic(match ...string) *NicSet {
 	return nil
 }
 
-func (t *Tuner) nicItems(f *TuneFacts, w *weekStat, r home.RouterInfo, g *routerGuide, add addItem, ok sayFine) {
+func (t *Tuner) nicItems(f *Facts, w *weekStat, r home.RouterInfo, g *routerGuide, add addItem, ok sayFine) {
 	if f.Link <= 0 {
 		return
 	}

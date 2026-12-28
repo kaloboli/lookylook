@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package tune
 
 import (
 	"testing"
@@ -50,7 +50,7 @@ func TestFactsAnywhere(t *testing.T) {
 
 // Every switch must do what it says, and undo must leave no trace.
 func TestSwitches(t *testing.T) {
-	w := tuneIO(func() (*devices.Hardware, error) { return nil, nil })
+	w := System(func() (*devices.Hardware, error) { return nil, nil })
 	for id, s := range tuneSpots {
 		s.Drop()
 		for _, before := range []string{"", s.Want, "1"} {
@@ -92,7 +92,7 @@ func TestSwitches(t *testing.T) {
 }
 
 func TestFacts(t *testing.T) {
-	f, err := tuneIO(func() (*devices.Hardware, error) {
+	f, err := System(func() (*devices.Hardware, error) {
 		return &devices.Hardware{Board: devices.Board{Maker: "X"}, RAM: devices.RAM{Type: "DDR5", Sticks: []devices.Stick{{GB: 32, Rated: 6000, Speed: 4800}, {GB: 32, Rated: 5600, Speed: 4800}}}}, nil
 	}).Facts()
 	if err != nil {
