@@ -14,19 +14,18 @@ import (
 	"runtime/pprof"
 	"syscall"
 
+	"lookylook/internal/claude"
 	"lookylook/internal/demo"
 	"lookylook/internal/home"
 	"lookylook/internal/hub"
 )
-
-var keySealer sealer // the demo keeps a key in memory only
 
 // The recorder itself needs Windows. Elsewhere only the demo runs, for development.
 func Main() {
 	dir := flag.String("dir", "demo-data", "where to keep recordings")
 	hours := flag.Float64("hours", 1.5, "hours of demo history")
 	flag.Bool("demo", true, "")
-	flag.StringVar(&apiBase, "api", apiBase, "stand-in for the Claude API, for tests")
+	flag.StringVar(&claude.Server, "api", claude.Server, "stand-in for the Claude API, for tests")
 	flag.BoolVar(&home.DemoFound, "found", true, "start with the home network already known")
 	flag.IntVar(&demo.Busy, "busy", 0, "extra quiet programs, to measure memory under a real load")
 	flag.Parse()

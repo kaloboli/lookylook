@@ -1,4 +1,4 @@
-package app
+package claude
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 
 func TestHand(t *testing.T) {
 	h := played(t)
-	c := NewClaude(h, nil)
+	c := New(h, nil)
 	in := h.Incidents()[0]
 	for _, q := range []string{"What happened here, and why?", strings.Repeat("Γιατί κόλλησε; ", 60)} {
 		a := hub.Ask{From: in.T0 - 60_000, To: in.T1 + 30_000, Q: q}
@@ -98,17 +98,17 @@ func TestAsk(t *testing.T) {
 		ev("message_stop", `{"type":"message_stop"}`)
 	}))
 	defer srv.Close()
-	old := apiBase
-	apiBase = srv.URL
-	defer func() { apiBase = old }()
+	old := Server
+	Server = srv.URL
+	defer func() { Server = old }()
 
-	c := NewClaude(h, nil)
+	c := New(h, nil)
 	in := h.Incidents()[0]
 	a := hub.Ask{From: in.T0 - 60_000, To: in.T1 + 30_000, Q: "Why?"}
-	run := func(more bool) (string, piece, error) {
+	run := func(more bool) (string, Piece, error) {
 		var s string
-		var last piece
-		err := c.Ask(context.Background(), a, more, func(p piece) {
+		var last Piece
+		err := c.Ask(context.Background(), a, more, func(p Piece) {
 			if x, ok := p["t"].(string); ok {
 				s += x
 			}

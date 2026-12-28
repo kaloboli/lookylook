@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"lookylook"
+	"lookylook/internal/claude"
 	"lookylook/internal/devices"
 	"lookylook/internal/home"
 	"lookylook/internal/hub"
@@ -33,7 +34,7 @@ var uiFS = lookylook.UI
 // itself opened. Everything it serves is read-only apart from its own settings.
 type Server struct {
 	h        *hub.Hub
-	cl       *Claude
+	cl       *claude.Client
 	dv       *devices.Devices
 	home     *home.Net
 	tune     *tune.Tuner
@@ -49,7 +50,7 @@ type Server struct {
 }
 
 func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
-	s := &Server{h: h, cl: NewClaude(h, keySealer), dv: devices.New(h), keys: map[string]time.Time{}}
+	s := &Server{h: h, cl: claude.New(h, claude.KeySealer), dv: devices.New(h), keys: map[string]time.Time{}}
 	if h.Demo() {
 		s.dv.Demo()
 		s.home = home.Demo(h, home.DemoFound)
@@ -345,7 +346,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		}
 		m := hub.ModelOf(h.Settings().Model)
 		b := h.Brief(a)
-		s.json(w, r, map[string]any{"text": b, "cost": est(len(b), m), "model": m.Name})
+		s.json(w, r, map[string]any{"text": b, "cost": claude.Cost(len(b), m), "model": m.Name})
 	case "/api/licences":
 		s.json(w, r, licences())
 	case "/api/report":
@@ -553,14 +554,14 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request, a hub.Ask, more 
 	}
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	enc := json.NewEncoder(w)
-	send := func(e piece) { enc.Encode(e); fl.Flush() }
-	send(piece{"start": true})
+	send := func(e claude.Piece) { enc.Encode(e); fl.Flush() }
+	send(claude.Piece{"start": true})
 	if err := s.cl.Ask(r.Context(), a, more, send); err != nil && r.Context().Err() == nil {
 		t := err.Error()
 		if errors.Is(err, context.DeadlineExceeded) {
 			t = "Claude took too long to answer. Try again."
 		}
-		send(piece{"err": t})
+		send(claude.Piece{"err": t})
 	}
 }
 
