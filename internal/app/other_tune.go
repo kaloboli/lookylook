@@ -2,4 +2,6 @@
 
 package app
 
-func tuneIO(func() (*Hardware, error)) TuneIO { return nil }
+import "lookylook/internal/devices"
+
+func tuneIO(func() (*devices.Hardware, error)) TuneIO { return nil }

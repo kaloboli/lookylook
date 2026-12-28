@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package devices
 
 import (
 	"testing"
@@ -36,7 +36,7 @@ func TestDevicesOnWindows(t *testing.T) {
 	if n == 0 || named == 0 {
 		t.Fatalf("%d devices, %d with a class", n, named)
 	}
-	hw, err := readHardware()
+	hw, err := ReadHardware()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestDriverFacts(t *testing.T) {
 			}
 		}
 	}
-	hw, err := readHardware()
+	hw, err := ReadHardware()
 	if err != nil {
 		t.Fatal(err)
 	}

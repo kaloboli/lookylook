@@ -1,4 +1,4 @@
-package app
+package devices
 
 import (
 	"context"
@@ -47,7 +47,7 @@ type Device struct {
 	Upd   *Update   `json:"upd,omitempty"`
 	Links []devLink `json:"links,omitempty"`
 
-	inst  string
+	Inst  string `json:"-"`
 	class string
 }
 
@@ -132,8 +132,8 @@ type Devices struct {
 	amdAsk func(ctx context.Context, page string) (*Update, error)
 }
 
-func NewDevices(h *hub.Hub) *Devices {
-	d := &Devices{h: h, read: readHardware, offers: windowsOffers, hc: &http.Client{Timeout: 25 * time.Second}}
+func New(h *hub.Hub) *Devices {
+	d := &Devices{h: h, read: ReadHardware, offers: windowsOffers, hc: &http.Client{Timeout: 25 * time.Second}}
 	d.nvAsk, d.amdAsk = d.nvidia, d.amdChipset
 	h.Store().LoadJSON("devices.json", &d.last)
 	return d
@@ -538,7 +538,7 @@ func (c *Devices) updates(d *Device, hw *Hardware) {
 	}
 }
 
-func (c *Devices) find(id string) *Device {
+func (c *Devices) Find(id string) *Device {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	hw, err := c.hardware()
@@ -804,7 +804,7 @@ func smbiosRAM(b []byte) RAM {
 // deviceKind sorts a device into a group people recognise. Empty means it is
 // one of the many standard parts every PC has.
 func deviceKind(d *Device, bus string) string {
-	up, cl := strings.ToUpper(d.inst), strings.ToLower(d.class)
+	up, cl := strings.ToUpper(d.Inst), strings.ToLower(d.class)
 	virtual := strings.HasPrefix(up, `ROOT\`) || strings.HasPrefix(up, `SWD\`) || strings.HasPrefix(up, `{`)
 	k := ""
 	switch cl {

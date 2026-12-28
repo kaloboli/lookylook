@@ -15,6 +15,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/devices"
 	"lookylook/internal/home"
 	"lookylook/internal/model"
 	"lookylook/internal/win"
@@ -45,29 +46,18 @@ var (
 	pDevNodeProp  = linkDLL.NewProc("CM_Get_DevNode_PropertyW")
 	gPci          = win.NewGuid(0x3ab22e31, 0x8264, 0x4b4e, [8]byte{0x9a, 0xf5, 0xa8, 0xd2, 0xd8, 0xe3, 0x3e, 0x62})
 	pWlanFree     = wlanapi.NewProc("WlanFreeMemory")
-	pRegCreate    = win.Advapi32.NewProc("RegCreateKeyExW")
-	pRegSet       = win.Advapi32.NewProc("RegSetValueExW")
-	pRegDrop      = win.Advapi32.NewProc("RegDeleteValueW")
 )
 
 type winTune struct {
-	hw   func() (*Hardware, error)
+	hw   func() (*devices.Hardware, error)
 	link func() (*home.NetLink, error)
 	air  atomic.Bool
 }
 
 func (w *winTune) Listen(on bool) { w.air.Store(on) }
 
-func tuneIO(hw func() (*Hardware, error)) TuneIO {
+func tuneIO(hw func() (*devices.Hardware, error)) TuneIO {
 	return &winTune{hw: hw, link: (&home.WinNet{}).Link}
-}
-
-// A regSpot is where Windows keeps one setting.
-type regSpot struct {
-	user bool // the signed-in person's own settings
-	path string
-	name string
-	want string // the value that is suggested; numbers are stored as numbers
 }
 
 const (
@@ -78,106 +68,12 @@ const (
 	windowedKey  = "SwapEffectUpgradeEnable"
 )
 
-var tuneSpots = map[string]regSpot{
-	"sched":    {false, `SYSTEM\CurrentControlSet\Control\GraphicsDrivers`, "HwSchMode", "2"},
-	"replay":   {true, `Software\Microsoft\Windows\CurrentVersion\GameDVR`, "HistoricalCaptureEnabled", "0"},
-	"mode":     {true, `Software\Microsoft\GameBar`, "AutoGameModeEnabled", "1"},
-	"windowed": {true, `Software\Microsoft\DirectX\UserGpuPreferences`, gamePrefs, windowedKey + "=1;"},
-	"trim":     {false, `SYSTEM\CurrentControlSet\Control\FileSystem`, "DisableDeleteNotification", "0"},
-}
-
-// userHive is where the settings of the person at the desktop live. LookyLook
-// runs with administrator rights, which can belong to someone else.
-func userHive() (syscall.Handle, string) {
-	hw, _, _ := win.ProcShellWindow.Call()
-	var pid uint32
-	if hw != 0 {
-		win.ProcWindowPid.Call(hw, uintptr(unsafe.Pointer(&pid)))
-	}
-	if pid == 0 {
-		return syscall.HKEY_CURRENT_USER, ""
-	}
-	p, err := syscall.OpenProcess(0x1000, false, pid)
-	if err != nil {
-		return syscall.HKEY_CURRENT_USER, ""
-	}
-	defer syscall.CloseHandle(p)
-	var t syscall.Token
-	if syscall.OpenProcessToken(p, syscall.TOKEN_QUERY, &t) != nil {
-		return syscall.HKEY_CURRENT_USER, ""
-	}
-	defer t.Close()
-	u, err := t.GetTokenUser()
-	if err != nil {
-		return syscall.HKEY_CURRENT_USER, ""
-	}
-	sid, err := u.User.Sid.String()
-	if err != nil {
-		return syscall.HKEY_CURRENT_USER, ""
-	}
-	if k := win.OpenKey(syscall.HKEY_USERS, sid, false); k != 0 {
-		syscall.RegCloseKey(k)
-		return syscall.HKEY_USERS, sid + `\`
-	}
-	return syscall.HKEY_CURRENT_USER, ""
-}
-
-func (s regSpot) at() (syscall.Handle, string) {
-	if !s.user {
-		return syscall.HKEY_LOCAL_MACHINE, s.path
-	}
-	root, pre := userHive()
-	return root, pre + s.path
-}
-
-func (s regSpot) read() string {
-	root, path := s.at()
-	return win.RegGet(root, path, s.name)
-}
-
-// has says whether the value exists at all, which an empty one also does.
-func (s regSpot) has() bool {
-	root, path := s.at()
-	k := win.OpenKey(root, path, false)
-	if k == 0 {
-		return false
-	}
-	defer syscall.RegCloseKey(k)
-	return syscall.RegQueryValueEx(k, win.UTF16(s.name), nil, nil, nil, nil) == nil
-}
-
-func (s regSpot) write(v string) error {
-	root, path := s.at()
-	var k syscall.Handle
-	if r, _, _ := pRegCreate.Call(uintptr(root), win.At(win.UTF16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
-		return fmt.Errorf("Windows didn't allow the change (%d)", r)
-	}
-	defer syscall.RegCloseKey(k)
-	var r uintptr
-	if n, err := strconv.ParseUint(v, 10, 32); err == nil && s.name != gamePrefs {
-		d := uint32(n)
-		r, _, _ = pRegSet.Call(uintptr(k), win.At(win.UTF16(s.name)), 0, syscall.REG_DWORD, uintptr(unsafe.Pointer(&d)), 4)
-	} else {
-		b, _ := syscall.UTF16FromString(v)
-		r, _, _ = pRegSet.Call(uintptr(k), win.At(win.UTF16(s.name)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)*2))
-	}
-	if r != 0 {
-		return fmt.Errorf("Windows didn't allow the change (%d)", r)
-	}
-	return nil
-}
-
-func (s regSpot) drop() error {
-	root, path := s.at()
-	var k syscall.Handle
-	if r, _, _ := pRegCreate.Call(uintptr(root), win.At(win.UTF16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
-		return fmt.Errorf("Windows didn't allow the change (%d)", r)
-	}
-	defer syscall.RegCloseKey(k)
-	if r, _, _ := pRegDrop.Call(uintptr(k), win.At(win.UTF16(s.name))); r != 0 && r != 2 {
-		return fmt.Errorf("Windows didn't allow the change (%d)", r)
-	}
-	return nil
+var tuneSpots = map[string]win.RegSpot{
+	"sched":    {Path: `SYSTEM\CurrentControlSet\Control\GraphicsDrivers`, Name: "HwSchMode", Want: "2"},
+	"replay":   {User: true, Path: `Software\Microsoft\Windows\CurrentVersion\GameDVR`, Name: "HistoricalCaptureEnabled", Want: "0"},
+	"mode":     {User: true, Path: `Software\Microsoft\GameBar`, Name: "AutoGameModeEnabled", Want: "1"},
+	"windowed": {User: true, Path: `Software\Microsoft\DirectX\UserGpuPreferences`, Name: gamePrefs, Want: windowedKey + "=1;", Text: true},
+	"trim":     {Path: `SYSTEM\CurrentControlSet\Control\FileSystem`, Name: "DisableDeleteNotification", Want: "0"},
 }
 
 // A planSpot is one number in a power plan, for when the PC is plugged in.
@@ -285,15 +181,15 @@ func (w *winTune) Switch(id string) (Prev, error) {
 	if !ok {
 		return Prev{}, errors.New("LookyLook can't change this one for you")
 	}
-	p := Prev{s.has(), s.read()}
-	v := s.want
+	p := Prev{s.Has(), s.Read()}
+	v := s.Want
 	if id == "windowed" {
 		v = setPref(p.V, windowedKey, "1")
 	}
-	if err := s.write(v); err != nil {
+	if err := s.Write(v); err != nil {
 		return p, err
 	}
-	if got := s.read(); got != v {
+	if got := s.Read(); got != v {
 		return p, errors.New("Windows took the change but didn't keep it")
 	}
 	return p, nil
@@ -312,16 +208,16 @@ func (w *winTune) Restore(id string, p Prev) error {
 	}
 	if id == "windowed" { // someone may have changed another of these since
 		old := getPref(p.V, windowedKey)
-		v := setPref(s.read(), windowedKey, old)
+		v := setPref(s.Read(), windowedKey, old)
 		if v == "" && !p.Had {
-			return s.drop()
+			return s.Drop()
 		}
-		return s.write(v)
+		return s.Write(v)
 	}
 	if !p.Had {
-		return s.drop()
+		return s.Drop()
 	}
-	return s.write(p.V)
+	return s.Write(p.V)
 }
 
 func activePlan() string {
@@ -390,7 +286,7 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 				f.GPU = d.Name
 			}
 			if d.Kind == "disk" {
-				if s, ok := ssdLink(d.inst, d.Name); ok {
+				if s, ok := ssdLink(d.Inst, d.Name); ok {
 					f.SSDs = append(f.SSDs, s)
 				}
 			}
@@ -403,7 +299,7 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 		f.Laptop = true
 	}
 
-	switch tuneSpots["sched"].read() {
+	switch tuneSpots["sched"].Read() {
 	case "2":
 		f.Sched = 1
 	case "1":
@@ -417,19 +313,19 @@ func (w *winTune) Facts() (*TuneFacts, error) {
 	if win.RegGet(syscall.HKEY_LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\BitlockerStatus`, "BootStatus") == "1" {
 		f.Locked = 1
 	}
-	f.GameMode = model.B2i(tuneSpots["mode"].read() != "0")
+	f.GameMode = model.B2i(tuneSpots["mode"].Read() != "0")
 	cap := tuneSpots["replay"]
-	cap.name = "AppCaptureEnabled"
-	f.Replay = model.B2i(tuneSpots["replay"].read() == "1" && cap.read() != "0")
+	cap.Name = "AppCaptureEnabled"
+	f.Replay = model.B2i(tuneSpots["replay"].Read() == "1" && cap.Read() != "0")
 	if f.Eleven = windowsBuild() >= 22000; f.Eleven {
-		switch getPref(tuneSpots["windowed"].read(), windowedKey) {
+		switch getPref(tuneSpots["windowed"].Read(), windowedKey) {
 		case "1":
 			f.Windowed = 1
 		case "0":
 			f.Windowed = 0
 		}
 	}
-	f.Trim = model.B2i(tuneSpots["trim"].read() != "1")
+	f.Trim = model.B2i(tuneSpots["trim"].Read() != "1")
 	if p := activePlan(); p != "" {
 		f.Saver, f.Plan = model.B2i(strings.EqualFold(p, planSaver)), planName(p)
 		f.Aspm, f.NvTol, f.WifiSave = spotAspm.read(p), spotNvme.read(p), spotWifi.read(p)

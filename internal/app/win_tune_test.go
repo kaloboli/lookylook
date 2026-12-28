@@ -5,6 +5,7 @@ package app
 import (
 	"testing"
 
+	"lookylook/internal/devices"
 	"lookylook/internal/home"
 	"lookylook/internal/win"
 )
@@ -35,7 +36,7 @@ func TestPlanThereAndBack(t *testing.T) {
 
 // Whatever a PC lacks, reading its settings must not fail over it.
 func TestFactsAnywhere(t *testing.T) {
-	f, err := (&winTune{hw: readHardware, link: (&home.WinNet{}).Link}).Facts()
+	f, err := (&winTune{hw: devices.ReadHardware, link: (&home.WinNet{}).Link}).Facts()
 	if err != nil || f == nil {
 		t.Fatal(err)
 	}
@@ -49,15 +50,15 @@ func TestFactsAnywhere(t *testing.T) {
 
 // Every switch must do what it says, and undo must leave no trace.
 func TestSwitches(t *testing.T) {
-	w := tuneIO(func() (*Hardware, error) { return nil, nil })
+	w := tuneIO(func() (*devices.Hardware, error) { return nil, nil })
 	for id, s := range tuneSpots {
-		s.drop()
-		for _, before := range []string{"", s.want, "1"} {
+		s.Drop()
+		for _, before := range []string{"", s.Want, "1"} {
 			if id == "windowed" && before != "" {
 				before = "VRROptimizeEnable=1;" + windowedKey + "=0;"
 			}
 			if before != "" {
-				if err := s.write(before); err != nil {
+				if err := s.Write(before); err != nil {
 					t.Fatal(id, err)
 				}
 			}
@@ -66,19 +67,19 @@ func TestSwitches(t *testing.T) {
 				t.Fatalf("%s: %+v %v", id, p, err)
 			}
 			if id == "windowed" {
-				if getPref(s.read(), windowedKey) != "1" || before != "" && getPref(s.read(), "VRROptimizeEnable") != "1" {
-					t.Errorf("windowed: %q", s.read())
+				if getPref(s.Read(), windowedKey) != "1" || before != "" && getPref(s.Read(), "VRROptimizeEnable") != "1" {
+					t.Errorf("windowed: %q", s.Read())
 				}
-			} else if s.read() != s.want {
-				t.Errorf("%s: %q, want %q", id, s.read(), s.want)
+			} else if s.Read() != s.Want {
+				t.Errorf("%s: %q, want %q", id, s.Read(), s.Want)
 			}
 			if err := w.Restore(id, p); err != nil {
 				t.Fatal(id, err)
 			}
-			if s.read() != before || s.has() != (before != "") {
-				t.Errorf("%s: undo left %q, it was %q", id, s.read(), before)
+			if s.Read() != before || s.Has() != (before != "") {
+				t.Errorf("%s: undo left %q, it was %q", id, s.Read(), before)
 			}
-			s.drop()
+			s.Drop()
 		}
 	}
 	if _, err := w.Switch("guard"); err == nil {
@@ -91,8 +92,8 @@ func TestSwitches(t *testing.T) {
 }
 
 func TestFacts(t *testing.T) {
-	f, err := tuneIO(func() (*Hardware, error) {
-		return &Hardware{Board: Board{Maker: "X"}, RAM: RAM{Type: "DDR5", Sticks: []Stick{{32, 6000, 4800, "", ""}, {32, 5600, 4800, "", ""}}}}, nil
+	f, err := tuneIO(func() (*devices.Hardware, error) {
+		return &devices.Hardware{Board: devices.Board{Maker: "X"}, RAM: devices.RAM{Type: "DDR5", Sticks: []devices.Stick{{GB: 32, Rated: 6000, Speed: 4800}, {GB: 32, Rated: 5600, Speed: 4800}}}}, nil
 	}).Facts()
 	if err != nil {
 		t.Fatal(err)

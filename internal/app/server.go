@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"lookylook"
+	"lookylook/internal/devices"
 	"lookylook/internal/home"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
@@ -32,7 +33,7 @@ var uiFS = lookylook.UI
 type Server struct {
 	h        *hub.Hub
 	cl       *Claude
-	dv       *Devices
+	dv       *devices.Devices
 	home     *home.Net
 	tune     *Tuner
 	up       *Updater
@@ -47,9 +48,9 @@ type Server struct {
 }
 
 func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
-	s := &Server{h: h, cl: NewClaude(h, keySealer), dv: NewDevices(h), keys: map[string]time.Time{}}
+	s := &Server{h: h, cl: NewClaude(h, keySealer), dv: devices.New(h), keys: map[string]time.Time{}}
 	if h.Demo() {
-		s.dv.demo()
+		s.dv.Demo()
 		s.home = home.Demo(h, home.DemoFound)
 	} else {
 		s.home = home.New(h, home.System())
@@ -529,11 +530,11 @@ func (s *Server) open(what, id string) error {
 		}
 		return s.h.Control().Show("folder", a.Path)
 	case "device":
-		d := s.dv.find(id)
-		if d == nil || d.inst == "" {
+		d := s.dv.Find(id)
+		if d == nil || d.Inst == "" {
 			return errors.New("This part has no page in Device Manager")
 		}
-		return s.h.Control().Show("device", d.inst)
+		return s.h.Control().Show("device", d.Inst)
 	case "page":
 		if p := winPages[id]; p != "" {
 			return s.h.Control().Show("page", p)

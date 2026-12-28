@@ -131,29 +131,16 @@ func (a *app) settle() {
 		{"UninstallString", `"` + dst + `" -uninstall`}, {"QuietUninstallString", `"` + dst + `" -uninstall -quiet`},
 		{"EstimatedSize", fmt.Sprint(size / 1024)}, {"NoModify", "1"}, {"NoRepair", "1"},
 	} {
-		if err := (regSpot{path: uninstallKey, name: v[0]}).write(v[1]); err != nil {
+		if err := (win.RegSpot{Path: uninstallKey, Name: v[0]}).Write(v[1]); err != nil {
 			log.Printf("installed programs: %v", err)
 			return
 		}
 	}
 	// Last, and always text: it marks the rest as done.
-	if err := regText(uninstallKey, "DisplayVersion", model.Version); err != nil {
+	if err := (win.RegSpot{Path: uninstallKey, Name: "DisplayVersion", Text: true}).Write(model.Version); err != nil {
 		log.Printf("installed programs: %v", err)
 	}
 	log.Printf("installed %s", dst)
-}
-
-func regText(path, name, v string) error {
-	var k syscall.Handle
-	if r, _, _ := pRegCreate.Call(uintptr(syscall.HKEY_LOCAL_MACHINE), win.At(win.UTF16(path)), 0, 0, 0, 0x20006|0x100, 0, uintptr(unsafe.Pointer(&k)), 0); r != 0 {
-		return win.WinErr("registry", r)
-	}
-	defer syscall.RegCloseKey(k)
-	b, _ := syscall.UTF16FromString(v)
-	if r, _, _ := pRegSet.Call(uintptr(k), win.At(win.UTF16(name)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)*2)); r != 0 {
-		return win.WinErr("registry", r)
-	}
-	return nil
 }
 
 func startMenu() string {

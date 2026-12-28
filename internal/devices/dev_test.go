@@ -1,4 +1,4 @@
-package app
+package devices
 
 import (
 	"context"
@@ -73,8 +73,8 @@ func TestUpdateCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.RecordedBy(model.PCInfo{OS: "Windows 11 25H2 (26200)"}, nil)
-	d := NewDevices(h)
-	d.demo()
+	d := New(h)
+	d.Demo()
 	d.nvAsk = d.nvidia
 	d.amdAsk = func(ctx context.Context, _ string) (*Update, error) { return d.amdChipset(ctx, srv.URL+"/amd") }
 	hw, _ := d.read()

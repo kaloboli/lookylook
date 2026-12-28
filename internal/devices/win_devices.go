@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package devices
 
 import (
 	"bytes"
@@ -105,7 +105,7 @@ func (r *devReader) list(g win.Guid, pid uint32) []string {
 	return out
 }
 
-func readHardware() (*Hardware, error) {
+func ReadHardware() (*Hardware, error) {
 	for _, p := range []*syscall.LazyProc{pDevList, pDevEnum, pDevInst, pDevProp, pDevStatus} {
 		if err := p.Find(); err != nil {
 			return nil, errors.New("Windows' device list isn't available")
@@ -139,7 +139,7 @@ func readHardware() (*Hardware, error) {
 		}
 		inst[0] = 0
 		pDevInst.Call(set, win.Addr(r.info), uintptr(unsafe.Pointer(&inst[0])), uintptr(len(inst)), 0)
-		d := Device{inst: syscall.UTF16ToString(inst), class: r.text(9, 7), Svc: r.text(6, 4), HW: r.list(gDevice, 3)}
+		d := Device{Inst: syscall.UTF16ToString(inst), class: r.text(9, 7), Svc: r.text(6, 4), HW: r.list(gDevice, 3)}
 		var status, code uint32
 		if ret, _, _ := pDevStatus.Call(uintptr(unsafe.Pointer(&status)), uintptr(unsafe.Pointer(&code)), uintptr(decode.Le.Uint32(r.info[20:])), 0); ret == 0 && status&0x400 != 0 {
 			d.Code = int(code)
@@ -151,7 +151,7 @@ func readHardware() (*Hardware, error) {
 			hw.Plain++
 			continue
 		}
-		d.ID = model.HashID(d.inst)
+		d.ID = model.HashID(d.Inst)
 		d.Ver = r.str(gDriver, 3)
 		d.From = r.str(gDriver, 9)
 		if t, b := r.prop(gDriver, 2); t == 0x10 && len(b) >= 8 {
