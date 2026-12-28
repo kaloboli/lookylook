@@ -8,9 +8,9 @@ const mbit = v => v >= 1e9 ? (v / 1e9).toFixed(1).replace('.0', '') + ' Gbit/s' 
 const people = 'Phones, tablets, watches and laptops only show whether they’re connected now. LookyLook keeps no record of when they come and go.';
 
 function homeBadge(s, quiet) {
-  const old = S.homeSum; S.homeSum = s; const n = s.on ? s.look + s.new : 0, b = $('#nnet'), a = $('#nethome');
+  const old = S.homeSum; S.homeSum = s; const n = s.on ? s.look + s.new : 0, b = $('#nnet');
   b.hidden = !n; b.textContent = n; b.title = [s.look && `${s.look} not doing well`, s.new && `${s.new} new`].filter(Boolean).join(', ');
-  a.textContent = s.on ? `${s.count} ${s.count === 1 ? 'device' : 'devices'} at home` + (s.look ? `, ${s.look} ${s.look > 1 ? 'need' : 'needs'} a look` : s.new ? `, ${s.new} new` : '') : 'See devices at home'; a.hidden = !s.can && !s.on;
+  for (const p of on('net')) homeLink(p);
   if (old && !quiet) for (const g of s.gone || []) if (!(old.gone || []).includes(g)) toast(g + ' stopped answering');
 }
 async function loadHome(watch) { const v = await api('/api/net' + (watch ? '?watch=1' : '')); S.home = v; homeBadge(v.sum, true); return v; }

@@ -35,6 +35,27 @@ Before it switches, LookyLook checks that the file was signed with the maker's k
 
 The same recording can be seen four ways: **Timeline** (every reading on one clock), **By program** (each program's six resources over time), **Who uses what** (programs flowing into the resources they draw on) and **Dial** (the whole PC at a glance, with its usual range and the last hour around it).
 
+## Arranging the board
+
+Press A, or the Arrange button beside the clock. The window has to be more than 1400 pixels wide. In a narrower one the panels sit under each other.
+
+| Do this | To |
+|---|---|
+| Drag a panel onto the middle of another | Swap the two |
+| Drag it near a side of another | Take that half |
+| Drag it into a gap, or below the last row | Fill the gap, or get a row of its own |
+| Drag a border | Resize. Everything on that border moves along, so rows stay level. Hold Shift to move only this one |
+| Drag the dot on a panel's side to another panel | Link them |
+| Arrow keys, Shift and arrows, Delete | Move, resize or remove the panel you're on |
+| Ctrl Z | Undo |
+| Back to standard | Put the five standard panels back where they started |
+
+**Panels.** Besides the five standard ones you can add a chart of any single reading, everything one program uses, the devices at home, and the comparison that's running in Tuning. All but the timeline can be there more than once, each with its own settings. What you remove can be put back with the settings it had.
+
+**Links.** A panel that follows another shows only what you pick there. Pick Chrome in Network, and the panel that follows it shows what Chrome uses. Links pass on a program, a service, a device at home or a stretch of time, and they only filter: nothing is changed on the PC. Click the name in the panel's heading, or press Esc, to see everything again.
+
+**Several boards.** New board starts from a copy or from a ready-made one: Standard, Gaming or Network. B switches to the next. The arrangement is kept with the recordings, so it survives restarts and updates.
+
 ## The window
 
 LookyLook has a window without a title bar: drag it by the menu row, pull the top edge to resize it, and use the three buttons in the corner. The line beside the clock says what matters right now. It's also in the taskbar, so you can read it without opening the window. Closing the window doesn't stop the recording. The page is shown by WebView2, which comes with Windows. If that's missing, an Edge window opens instead.

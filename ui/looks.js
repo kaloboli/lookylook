@@ -171,5 +171,5 @@ function optics() {
   watch = new ResizeObserver(l => { for (const x of l) lens(x.target); }); for (const q of GLASS) watch.observe($(q)); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) addEventListener('pointermove', follow, { passive: true });
 }
 // the rim catches the light nearest the pointer
-function follow(e) { if (glint) return; glint = setTimeout(() => { glint = 0; for (const x of $$('#strip,#side,.panel,.box,#top')) { x.style.setProperty('--mx', e.clientX + 'px'); x.style.setProperty('--my', e.clientY + 'px'); } }, 33); }
+function follow(e) { if (glint) return; glint = setTimeout(() => { glint = 0; for (const x of $$('#strip,.panel,.box,#top')) { x.style.setProperty('--mx', e.clientX + 'px'); x.style.setProperty('--my', e.clientY + 'px'); } }, 33); }
 mineCss(); root.dataset.kind = kindOf(root.dataset.theme); dye(root);

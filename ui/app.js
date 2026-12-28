@@ -11,7 +11,7 @@ async function load(force) {
   const [a, b] = S.view, pad = (b - a) * .02;
   try { const v = await api(`/api/range?from=${Math.round(a - pad)}&to=${Math.round(b + pad)}&n=1000`); if (n === rangeN) { S.pts = v; paint(); } } catch { }
 }
-function paint() { if (document.hidden) return; if (S.page !== 'board') return headline(); drawLook(); if (S.look === 'lanes' || S.look === 'score') rail(); if (S.look === 'lanes') labels(); headline(); dayWindow(); }
+function paint() { if (document.hidden) return; if (S.page !== 'board') return headline(); drawLook(); drawCharts(true); if (S.look === 'lanes' || S.look === 'score') rail(); if (S.look === 'lanes') labels(); headline(); dayWindow(); }
 
 async function loadDay() {
   const now = Date.now();
@@ -124,36 +124,53 @@ function lagRow(i) {
   r.onclick = () => openIncident(i.id); if (!i.old && !i.open) tuck(r, 'lag', [i.id], !i.arch); return ctx(r, () => lagMenu(i));
 }
 function fill(box, rows, empty) { const t = box.scrollTop; box.replaceChildren(...(rows.length ? rows : [el('p', 'empty', empty)])); box.scrollTop = t; }
-function lagList() {
-  const live = [...S.inc.values()].filter(i => !i.arch).sort((a, b) => b.t0 - a.t0); $('#lagclear').hidden = !live.length || S.lagTab !== 'recent'; $('#lagclear').onclick = () => archive('lag', live.filter(i => !i.open).map(i => i.id));
-  if (S.lagTab === 'recent') return fill($('#laglist'), live.slice(0, 40).map(lagRow), S.inc.size ? 'All archived. The next stutter or freeze shows up here with its cause.' : 'Nothing yet. The next stutter or freeze shows up here with its cause.');
-  fill($('#laglist'), offenders().map(o => {
-    const r = el('button', 'row lagrow'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', `${o.n} ${o.n > 1 ? 'times' : 'time'} this week, ${ms(o.lost)} of lag`)), el('span', 'w', when(o.last))); r.onclick = () => openIncident(newest(o)); return r;
-  }), 'No repeat offenders this week.');
+function lagList() { for (const p of on('lag')) lagPanel(p); }
+function lagPanel(p) {
+  if (!p.seen || p.casing) return; const got = given(p), mine = i => !got || blamed(i, got.app), all = [...S.inc.values()].filter(mine), live = all.filter(i => !i.arch).sort((a, b) => b.t0 - a.t0), row = i => { const r = lagRow(i); r.addEventListener('click', () => pick(p, { app: (i.causes[0] || {}).app, time: [i.t0, i.t1] })); r.classList.toggle('picked', picked(p, 'time', i.t0)); return r; };
+  p.clear.hidden = !live.length || p.tab !== 'recent'; p.clear.onclick = () => archive('lag', live.filter(i => !i.open).map(i => i.id));
+  const none = got ? `${app(got.app).name} hasn’t been blamed for any.` : '';
+  if (p.tab === 'recent') return fill(p.list, live.slice(0, 40).map(row), none || (S.inc.size ? 'All archived. The next stutter or freeze shows up here with its cause.' : 'Nothing yet. The next stutter or freeze shows up here with its cause.'));
+  fill(p.list, offenders().filter(o => !got || o.c.app === got.app).map(o => {
+    const r = el('button', 'row lagrow'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', `${o.n} ${o.n > 1 ? 'times' : 'time'} this week, ${ms(o.lost)} of lag`)), el('span', 'w', when(o.last))); r.onclick = () => { pick(p, { app: o.c.app }); openIncident(newest(o)); }; return r;
+  }), none || 'No repeat offenders this week.');
 }
-$$('[data-lag]').forEach(b => b.onclick = () => { S.lagTab = b.dataset.lag; $$('[data-lag]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); lagList(); });
 
 // One row per program, however many addresses it talks to. The services are one click away.
-function netList() {
-  const then = S.pin != null || S.sel || S.open, past = then ? S.pinTick : null, now = Date.now(), m = new Map(); $('#netwhen').textContent = then ? whenText() : 'last 10 seconds';
-  const src = then && !past ? [] : past ? (past.n || []).map(c => ({ ...c, ei: c.i || 0, eo: c.o || 0 })) : [...S.conns.values()].filter(c => now - c.at < 10000);
-  for (const c of src) { let o = m.get(c.k); if (!o) m.set(c.k, o = { k: c.k, i: 0, o: 0, r: 0, s: new Map() }); o.i += c.ei; o.o += c.eo; o.r = Math.max(o.r, c.r || 0); const n = c.s || c.h || c.a, q = o.s.get(n) || { s: n, i: 0, o: 0, n: 0 }; q.i += c.ei; q.o += c.eo; q.n++; o.s.set(n, q); }
-  const l = [...m.values()].sort((a, b) => b.i + b.o - a.i - a.o), out = [], arrows = x => (x.o > x.i ? '↑ ' : '↓ ') + rate(Math.max(x.i, x.o));
-  for (const o of l.slice(0, 20)) {
-    const s = [...o.s.values()].sort((a, b) => b.i + b.o - a.i - a.o), open = S.netOpen.has(o.k), r = el('button', 'row netrow');
-    add(r, icon(o.k), add(el('span', 't'), el('b', '', app(o.k).name), el('small', '', (s.length === 1 && app(o.k).name.includes(s[0].s) ? 'its own servers' : siteText(s)) + (o.r ? ', ' + ms(o.r) + ' away' : ''))), el('span', 'w', arrows(o)), chev(open)); r.setAttribute('aria-expanded', String(open)); r.title = open ? 'Fold away' : 'Show each service'; ctx(r, () => appMenu(o.k, 'n'));
-    r.onclick = () => { open ? S.netOpen.delete(o.k) : S.netOpen.add(o.k); netList(); }; out.push(r);
-    if (open) { const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) d.append(add(ctx(el('div', 'svc'), () => siteMenu(q.s, o.k)), el('span', '', q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q)))); add(d, link('Open its history', () => go('program', o.k, 'n'))); out.push(d); }
-  }
-  fill($('#netlist'), out, srcBad('kernel') || (then ? 'Nothing was using the internet then.' : 'Quiet. Nothing is using the internet.'));
+const siteOf = c => c.s || c.h || c.a;
+function connsNow() { // what was talking at the moment the board shows
+  const then = S.pin != null || S.sel || S.open, past = then ? S.pinTick : null, now = Date.now();
+  return then && !past ? [] : past ? (past.n || []).map(c => ({ ...c, ei: c.i || 0, eo: c.o || 0 })) : [...S.conns.values()].filter(c => now - c.at < 10000);
 }
+function netList() { const l = on('net'); if (!l.length) return; const src = connsNow(); for (const p of l) netPanel(p, src); }
+function netPanel(p, src) {
+  if (!p.seen) return; const then = S.pin != null || S.sel || S.open, m = new Map(), got = given(p); p.when.textContent = then ? whenText() : 'last 10 seconds';
+  if (got) src = src.filter(got.dev ? c => got.dev.includes(c.a) : got.site ? c => siteOf(c) === got.site : c => c.k === got.app);
+  for (const c of src) { let o = m.get(c.k); if (!o) m.set(c.k, o = { k: c.k, i: 0, o: 0, r: 0, s: new Map() }); o.i += c.ei; o.o += c.eo; o.r = Math.max(o.r, c.r || 0); const n = siteOf(c), q = o.s.get(n) || { s: n, i: 0, o: 0, n: 0 }; q.i += c.ei; q.o += c.eo; q.n++; o.s.set(n, q); }
+  const l = [...m.values()].sort((a, b) => b.i + b.o - a.i - a.o), out = [], arrows = x => (x.o > x.i ? '↑ ' : '↓ ') + rate(Math.max(x.i, x.o)), feeds = feeding(p);
+  for (const o of l.slice(0, 20)) {
+    const s = [...o.s.values()].sort((a, b) => b.i + b.o - a.i - a.o), open = p.open.has(o.k), r = el('button', 'row netrow' + (picked(p, 'app', o.k) ? ' picked' : ''));
+    add(r, icon(o.k), add(el('span', 't'), el('b', '', app(o.k).name), el('small', '', (s.length === 1 && app(o.k).name.includes(s[0].s) ? 'its own servers' : siteText(s)) + (o.r ? ', ' + ms(o.r) + ' away' : ''))), el('span', 'w', arrows(o)), chev(open)); r.setAttribute('aria-expanded', String(open)); r.title = open ? 'Fold away' : 'Show each service'; ctx(r, () => appMenu(o.k, 'n'));
+    r.onclick = () => { if (feeds) p.open.clear(); open ? p.open.delete(o.k) : p.open.add(o.k); pick(p, open ? null : { app: o.k }); netList(); }; out.push(r);
+    if (open) {
+      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k)), el('span', '', q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
+      add(d, link('Open its history', () => go('program', o.k, 'n'))); out.push(d);
+    }
+  }
+  const quiet = !got ? (then ? 'Nothing was using the internet then.' : 'Quiet. Nothing is using the internet.') : got.dev || got.site ? `Nothing ${then ? 'was talking to ' + got.name + ' then' : 'is talking to ' + got.name}.` : `${got.name} ${then ? 'wasn’t using the internet then' : 'isn’t using the internet'}.`;
+  fill(p.list, out, srcBad('kernel') || quiet);
+}
+// What the menu's badges and every Flags panel show
 function lookList() {
-  const f = [...S.flags.values()].filter(x => !put_away(x)).sort((a, b) => b.sev - a.sev || b.t - a.t), e = [...S.events.values()].filter(x => x.rank >= 2 && !x.arch).sort((a, b) => b.rank - a.rank || b.last - a.last), out = [];
-  const row = (sev, a, b, c, fn) => { const r = el('button', 'row lookrow'); add(r, sevIcon(sev), add(el('span', 't'), el('b', '', a), el('small', '', b)), el('span', 'w', c)); r.onclick = fn; out.push(r); return r; }; $('#lookclear').hidden = !f.length && !e.length; $('#lookclear').onclick = () => clearLook(f.map(x => x.id), e.map(x => x.key));
-  for (const x of f) tuck(ctx(row(x.sev, x.title, x.why, when(x.t), () => go('flags', x.id)), () => flagMenu(x)), 'flag', [x.id]);
-  for (const x of e.slice(0, 12)) tuck(ctx(row(x.rank, x.title, x.plain || x.sample, (x.count > 1 ? x.count + ' times, ' : '') + when(x.last), () => go('log', x.key)), () => eventMenu(x)), 'event', [x.key]);
-  fill($('#looklist'), out, S.flags.size + S.events.size ? 'Nothing new. What you archived is still on both pages.' : 'Nothing suspicious, nothing broken.');
+  const f = [...S.flags.values()].filter(x => !put_away(x)).sort((a, b) => b.sev - a.sev || b.t - a.t), e = [...S.events.values()].filter(x => x.rank >= 2 && !x.arch).sort((a, b) => b.rank - a.rank || b.last - a.last);
+  if (S.page === 'board') for (const p of on('look')) lookPanel(p, f, e);
   const n = f.filter(x => x.sev >= 2).length, b = $('#nflags'); b.hidden = !n; b.textContent = n; $('#nsrc').hidden = ![...S.src.values()].some(s => s.ok === 2);
+}
+function lookPanel(p, f, e) {
+  if (!p.seen) return; const got = given(p), out = []; if (got) { const exe = (app(got.app).exe || '?').toLowerCase(); f = f.filter(x => x.app === got.app); e = e.filter(x => (x.key + ' ' + x.sample).toLowerCase().includes(exe)); }
+  const row = (sev, a, b, c, fn) => { const r = el('button', 'row lookrow'); add(r, sevIcon(sev), add(el('span', 't'), el('b', '', a), el('small', '', b)), el('span', 'w', c)); r.onclick = fn; out.push(r); return r; }; p.clear.hidden = !f.length && !e.length; p.clear.onclick = () => clearLook(f.map(x => x.id), e.map(x => x.key));
+  for (const x of f) tuck(ctx(row(x.sev, x.title, x.why, when(x.t), () => { pick(p, x.app ? { app: x.app } : null); if (!feeding(p) || !x.app) go('flags', x.id); }), () => flagMenu(x)), 'flag', [x.id]);
+  for (const x of e.slice(0, 12)) tuck(ctx(row(x.rank, x.title, x.plain || x.sample, (x.count > 1 ? x.count + ' times, ' : '') + when(x.last), () => go('log', x.key)), () => eventMenu(x)), 'event', [x.key]);
+  fill(p.list, out, got ? `Nothing about ${app(got.app).name}.` : S.flags.size + S.events.size ? 'Nothing new. What you archived is still on both pages.' : 'Nothing suspicious, nothing broken.');
 }
 
 // flags and log entries share a panel, so they are archived, and brought back, together
@@ -166,9 +183,9 @@ function go(page, ...a) {
 }
 function route(keep) {
   const [page, a, b] = (location.hash.slice(1) || 'board').split('/').map(decodeURIComponent), known = ['board', 'programs', 'program', 'network', 'lag', 'devices', 'tuning', 'flags', 'log', 'settings'].includes(page) ? page : 'board';
-  S.page = known; S.token = null; $('#board').hidden = known !== 'board'; $('#page').hidden = known === 'board'; $('#card').hidden = true; closePick();
+  S.page = known; S.token = null; if (known !== 'board') { arrange(false); closeCase(); } $('#board').hidden = known !== 'board'; $('#page').hidden = known === 'board'; $('#card').hidden = true; closePick();
   $$('#nav a').forEach(x => { if (x.dataset.page === known || (known === 'program' && x.dataset.page === 'programs')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
-  if (known === 'board') { ptab = null; const rs = S.restore; S.restore = null; if (rs) { lookList(); drawDay(); return restore(rs); } mode(); load(true); side(); lagList(); netList(); lookList(); drawDay(); if (S.openNext) { const n = S.openNext; S.openNext = null; openIncident(n); } return; }
+  boardButton(); if (known === 'board') { place(); const rs = S.restore; S.restore = null; if (rs) { lookList(); drawDay(); return restore(rs); } mode(); load(true); side(); lagList(); netList(); lookList(); drawDay(); if (S.openNext) { const n = S.openNext; S.openNext = null; openIncident(n); } return; }
   if (!keep) $('#page').scrollTop = 0;
   ({ programs: () => usagePage(RES[a] ? a : S.res || 'c'), network: () => { S.netview = a === 'home' || a === 'programs' ? a : store('netview') || 'programs'; if (a) store('netview', S.netview); S.netview === 'home' ? homePage() : usagePage('n', true); }, program: () => programPage(a, b, keep), lag: lagPage, devices: devicesPage, tuning: tunePage, flags: () => { if (a) { S.flagOpen.set(a, true); S.flagShelf = !!(S.flags.get(a) && put_away(S.flags.get(a))); S.flagAt = a; } flagsPage(); }, log: () => logPage(a), settings: () => { S.setTab = ['look', 'claude', 'keys', 'data'].includes(a) ? a : 'record'; settingsPage(); } })[known]();
 }
@@ -188,14 +205,14 @@ function onTick(t) {
   const me = (t.a || []).find(a => /^lookylook/i.test(app(a.k).exe)); $('#cost').textContent = me ? `LookyLook uses ${pct(me.c || 0)}, ${mb(me.m || 0)}` : ''; $('#clock').title = $('#cost').textContent; $('#cost').title = 'The recorder itself. This window is drawn by Edge and needs memory of its own, which you get back by closing it. Recording carries on.';
   if (S.page === 'tuning') tuneLive(t);
   if (S.page !== 'board') return headline();
-  if (S.live) { load(); if (!S.open) programs(); netList(); }
+  if (S.live) { load(); for (const p of on('programs')) programs(p); netList(); }
 }
 const ON = {
   tick: onTick,
   devices: () => loadDevices().then(() => { if (S.page === 'devices') devicesPage(true); }),
   net: s => { homeBadge(s); if (homeOn()) homePage(); },
   app: a => { S.apps[a.id] = a; if (a.icon) noIcon.delete(a.id); },
-  incident: i => { S.inc.set(i.id, i); if (S.page === 'board') drawDay(); if (S.open === i.id && !$('#side:hover')) side(); later(); },
+  incident: i => { S.inc.set(i.id, i); if (S.page === 'board') drawDay(); if (S.open === i.id && !$('.casebox:hover')) side(); later(); },
   drop: id => { S.inc.delete(id); later(); },
   arch: a => { setArch(a.what, a.ids, a.on); if (!document.hidden) relist(); },
   flag: f => { const was = S.flags.get(f.id), known = was && was.t === f.t; S.flags.set(f.id, f); later(); if (f.sev === 3 && !f.known && !known) toast(f.title); },
@@ -209,7 +226,7 @@ async function boot() {
   if (S.version && S.version !== b.version) return location.reload(); // LookyLook was updated while this window was open
   Object.assign(S, { version: b.version, apps: b.apps, set: b.settings, pc: b.pc, auto: b.autostart, autoNote: b.autostartNote, demo: b.demo, size: b.size, learning: b.learning, last: b.last, claude: b.claude, up: b.update });
   S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
-  $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
+  useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
   const to = b.last ? b.last.t : Date.now(); S.ring = await api(`/api/range?from=${to - 905e3}&to=${to}&n=4000`);
   S.since = b.oldest || (S.ring[0] && S.ring[0].t) || Date.now(); loadDay(); loadHour(); lookList(); loadInsights(); setTimeout(loadDevices, 2500); loadHome().catch(() => { });
 }

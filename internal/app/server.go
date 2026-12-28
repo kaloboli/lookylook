@@ -289,6 +289,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 			"events": groups, "eventTotal": total, "size": size, "oldest": oldest}
 		h.mu.RUnlock()
 		out["flags"] = h.fl.List()
+		out["boards"] = h.boards()
 		out["claude"] = s.cl.State(app)
 		out["update"] = s.up.State()
 		out["learning"] = !h.fl.base.Ready
@@ -403,20 +404,21 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	h := s.h
 	var b struct {
-		ID    string            `json:"id"`
-		Known bool              `json:"known"`
-		On    bool              `json:"on"`
-		Vote  int               `json:"vote"`
-		Set   *Settings         `json:"settings"`
-		Key   string            `json:"key"`
-		What  string            `json:"what"`
-		Ask   *ask              `json:"ask"`
-		More  bool              `json:"more"`
-		Text  string            `json:"text"`
-		Looks map[string]string `json:"looks"`
-		N     int               `json:"n"`
-		At    float64           `json:"at"`
-		IDs   []string          `json:"ids"`
+		ID     string            `json:"id"`
+		Known  bool              `json:"known"`
+		On     bool              `json:"on"`
+		Vote   int               `json:"vote"`
+		Set    *Settings         `json:"settings"`
+		Key    string            `json:"key"`
+		What   string            `json:"what"`
+		Ask    *ask              `json:"ask"`
+		More   bool              `json:"more"`
+		Text   string            `json:"text"`
+		Looks  map[string]string `json:"looks"`
+		N      int               `json:"n"`
+		At     float64           `json:"at"`
+		IDs    []string          `json:"ids"`
+		Boards json.RawMessage   `json:"boards"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&b); err != nil {
 		http.Error(w, "bad request", 400)
@@ -431,6 +433,11 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	case "/api/looks":
 		if err := s.keepLooks(b.Looks); err != nil {
 			http.Error(w, "Couldn't keep them", 500)
+			return
+		}
+	case "/api/boards":
+		if !h.keepBoards(b.Boards) {
+			http.Error(w, "Couldn't keep the arrangement", 400)
 			return
 		}
 	case "/api/archive":

@@ -22,6 +22,7 @@ jobs:
           cache: false
       - run: go vet ./...
       - run: go test ./...
+      - run: node tools/layout.js
       - name: Open the real window and work its buttons
         if: runner.os == 'Windows'
         run: |

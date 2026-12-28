@@ -52,7 +52,7 @@ function laneMenu(k) {
 }
 function setLens(k) {
   S.lens = k; S.who = null; whoT = 0;
-  if (k) { if (RES[LANES[k].res]) sortTo('board', LANES[k].res, 1); S.orderAt = 0; loadWho(); side(); }
+  if (k) { const p = on('programs')[0]; if (p) { sortTo(p.sort, LANES[k].res, 1); p.orderAt = 0; } loadWho(); side(); }
   $$('#labels .lane').forEach(e => { const on = e.dataset.lane === k; e.classList.toggle('wide', on); if (e.tagName === 'BUTTON') { e.setAttribute('aria-expanded', String(on)); e.querySelector('.chev').classList.toggle('dn', on); e.title = on ? 'Back to one line' : 'Show which programs used it'; } });
   paint();
 }
@@ -83,26 +83,31 @@ function draw() {
     lagBands(g, v0, v1, W, y, y + h, i => i.causes[0] && HOT[i.causes[0].lane] === k ? (hot && hot.id !== i.id ? .12 : .42) : 0);
     g.fillStyle = C.line; g.fillRect(0, Math.round(y), W, 1);
     if (k === S.lens) { stack(g, l, y, h, C); continue; }
-    let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
-    const Y = v => bot - Math.min(1, v / mx) * (bot - top);
-    const line = (fn, c, area) => {
-      let runs = [], cur = null, prev = 0;
-      for (const p of pts) { const v = fn(p); if (v == null || (cur && p.t - prev > step * 2.6)) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(X(p.t + step / 2), Y(v)); }
-      for (const r of runs) {
-        g.beginPath(); for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[0], r[1]);
-        if (r.length === 2) g.lineTo(r[0] + 1.5, r[1]);
-        g.strokeStyle = c; g.lineWidth = area ? 2.2 : 1.3; g.lineJoin = g.lineCap = 'round'; g.globalAlpha = area ? 1 : .75; g.stroke();
-        if (area) { g.lineTo(r[r.length - 2], bot); g.lineTo(r[0], bot); g.closePath(); g.globalAlpha = 1; g.fillStyle = fade(g, c, top, bot, .46, .04); g.fill(); } g.globalAlpha = 1;
-      }
-    };
-    if (l.b) line(l.b, C.ink3, false);
-    line(l.a, col, true);
-    if (l.lost) { g.fillStyle = C.lag; for (const p of pts) if (l.lost(p)) g.fillRect(X(p.t), top, Math.max(2, W * step / (v1 - v0) - .5), bot - top); }
+    const mx = laneLines(g, l, pts, X, step, top, bot, col, W * step / (v1 - v0));
     scaleText(g, l.fmt(mx), W, y);
   }
   g.fillStyle = C.line; g.fillRect(0, H - AX, W, 1);
   timeAxis(g, v0, v1, W, H - AX / 2 + 1);
   marks();
+}
+// The line, the pale line and the lost checks of one reading. It gives back the top of its scale.
+function laneLines(g, l, pts, x, step, top, bot, col, wide) {
+  let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
+  const Y = v => bot - Math.min(1, v / mx) * (bot - top);
+  const line = (fn, c, area) => {
+    let runs = [], cur = null, prev = 0;
+    for (const p of pts) { const v = fn(p); if (v == null || (cur && p.t - prev > step * 2.6)) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(x(p.t + step / 2), Y(v)); }
+    for (const r of runs) {
+      g.beginPath(); for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[0], r[1]);
+      if (r.length === 2) g.lineTo(r[0] + 1.5, r[1]);
+      g.strokeStyle = c; g.lineWidth = area ? 2.2 : 1.3; g.lineJoin = g.lineCap = 'round'; g.globalAlpha = area ? 1 : .75; g.stroke();
+      if (area) { g.lineTo(r[r.length - 2], bot); g.lineTo(r[0], bot); g.closePath(); g.globalAlpha = 1; g.fillStyle = fade(g, c, top, bot, .46, .04); g.fill(); } g.globalAlpha = 1;
+    }
+  };
+  if (l.b) line(l.b, css('--ink3'), false);
+  line(l.a, col, true);
+  if (l.lost) { g.fillStyle = css('--lag'); for (const p of pts) if (l.lost(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }
+  return mx;
 }
 function scaleText(g, s, w, y) { const n = g.measureText(s).width; g.globalAlpha = .78; g.fillStyle = css('--halo'); g.fillRect(w - n - 6, y + 2, n + 6, 14); g.globalAlpha = 1; g.fillStyle = css('--ink3'); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(s, w - 2, y + 4); }
 // one lane opened up: the same reading, split by program

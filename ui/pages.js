@@ -2,15 +2,14 @@
 // ---------- the programs beside the timeline ----------
 const impact = a => (a.c || 0) * 1.6 + (a.g || 0) * .8 + (a.e || 0) * .25 + Math.min(40, RES.d.of(a) / 5e6) + Math.min(30, RES.n.of(a) / 5e5) + (a.m || 0) / 700;
 const COLS = [{ k: 'name', t: 'Program', kind: 'text', of: a => a.k === '#win' ? 'The small parts' : app(a.k).name }, ...RK.map(k => ({ k, t: RES[k].short || RES[k].name, kind: 'num', of: RES[k].of, sw: k, cls: 'r' }))];
-function side() { if (S.page !== 'board') return; if (S.open) return casePanel(); programs(true); }
+function side() { if (S.page !== 'board') return; if (S.open) casePanel(); else closeCase(); for (const p of on('programs')) programs(p, true); }
 const whenText = () => S.open && S.pinTick ? 'at ' + clock(S.pinTick.t) : S.sel ? 'average, ' + clock(S.sel[0]) + ' to ' + clock(S.sel[1]) : S.pin != null ? 'at ' + clock(S.pin) : 'right now';
 
-let ptab;
 // Programs in the groups people think in: mine, the helpers, and Windows.
 const GROUPS = ['Your programs', 'Helpers in the background', 'Windows itself'];
 const groupOf = k => { if (k === '#win') return 2; const a = app(k); return a.kind !== 'app' && a.kind ? 2 : a.need === 'h' || a.need === 'k' || a.tag === 'hardware' || a.tag === 'update' ? 1 : 0; };
-S.ins = []; S.cards = new Set(); S.flagNew = store('flagNew') || false;
-async function loadInsights() { if (S.page !== 'board' && S.page !== 'programs' && S.ins.length) return; try { S.ins = await api('/api/insights'); if (S.page === 'board' && !S.open && ptab) { S.orderAt = Math.min(S.orderAt, Date.now() - 3900); programs(); } } catch { } }
+S.ins = []; S.flagNew = store('flagNew') || false;
+async function loadInsights() { if (S.page !== 'board' && S.page !== 'programs' && S.ins.length) return; try { S.ins = await api('/api/insights'); if (S.page === 'board') for (const p of on('programs')) { p.orderAt = Math.min(p.orderAt, Date.now() - 3900); programs(p); } } catch { } }
 const insOf = k => S.ins.filter(i => i.app === k);
 function insMenu(i) { return appMenu(i.app, i.res); }
 function insRow(i, open) {
@@ -19,47 +18,50 @@ function insRow(i, open) {
 function insText(i) {
   const n = app(i.app).name, t = i.text; if (i.kind === 'leak') return `${n}: ${t}`; if (i.kind === 'busy') return `${n} is using ${t}`; if (['blame', 'idle', 'back'].includes(i.kind)) return `${n} is ${t}`.replace('is blamed', 'was blamed'); if (i.kind === 'unsigned') return `${n} ${/^new/.test(t) ? 'is ' : ''}${t}`; if (i.kind === 'new') return `${n} is ${t}`; return `${n} ${t}`;
 }
-function programs(fresh) {
-  const box = $('#side');
+function programs(p, fresh) {
+  if (!p.seen || p.casing) return;
+  let ptab = p.tab; const box = p.el;
   if (fresh || !ptab || !ptab.isConnected) {
     const h = el('header'), w = el('span', 'when'), f = el('input', 'filter');
-    f.placeholder = 'Find a program'; f.type = 'search'; f.setAttribute('aria-label', 'Find a program'); f.value = S.filter; f.oninput = () => { S.filter = f.value; programs(); };
+    f.placeholder = 'Find a program'; f.type = 'search'; f.setAttribute('aria-label', 'Find a program'); f.value = p.filter; f.oninput = () => { p.filter = f.value; programs(p); };
     const t = el('h2'); const a = el('a', '', 'Programs'); a.href = '#programs'; t.append(a); add(h, t, w, f);
-    const th = () => sortHead('board', COLS, 'tr th', () => { S.orderAt = 0; ptab.th.replaceWith(ptab.th = th()); programs(); }, false); ptab = el('div', 'ptable'); ptab.th = th();
+    const th = () => sortHead(p.sort, COLS, 'tr th', () => { p.orderAt = 0; ptab.th.replaceWith(ptab.th = th()); programs(p); }, false); ptab = p.tab = el('div', 'ptable'); ptab.th = th();
     ptab.w = w; ptab.body = el('div', 'scroll'); ptab.rows = new Map(); ptab.heads = GROUPS.map(g => el('div', 'gh', g)); ptab.know = el('div', 'know');
     ptab.body.onpointerenter = () => ptab.hold = true; ptab.body.onpointerleave = () => ptab.hold = false;
-    add(ptab, ptab.know, ptab.th, ptab.body); box.replaceChildren(h, ptab); S.orderAt = 0;
+    add(ptab, ptab.know, ptab.th, ptab.body); box.replaceChildren(h, ptab); p.chip = h.insertBefore(el('span', 'from'), w); chipOf(p); p.orderAt = 0;
   }
   const t = (S.pin != null || S.sel) ? S.pinTick : S.last, live = S.pin == null && !S.sel;
   ptab.w.textContent = whenText();
   if (!t) { ptab.body.replaceChildren(el('p', 'empty', S.pin != null ? 'Nothing was recorded at that moment.' : 'Waiting for the first readings.')); ptab.rows.clear(); ptab.know.replaceChildren(); return; }
   if (!ptab.rows.size) ptab.body.replaceChildren();
-  let list = t.a || [], parts = new Set();
-  const q = S.filter.trim().toLowerCase();
+  let list = t.a || [], parts = new Set(); const got = given(p); if (got) list = list.filter(got.app ? a => a.k === got.app : a => got.talk.has(a.k));
+  const q = p.filter.trim().toLowerCase();
   if (q) list = list.filter(a => { const i = app(a.k); return (i.name + ' ' + i.exe + ' ' + (i.svc || '') + ' ' + (i.what || '') + ' ' + (i.co || '')).toLowerCase().includes(q); });
-  else {
+  else if (!got) {
     const f = foldWindows(list, impact, .06);
     if (f.rest.length) {
       const w = { k: '#win', n: f.rest.length }; for (const a of f.rest) for (const k of ['c', 'g', 'e', 'r', 'w', 'i', 'o', 'm']) w[k] = (w[k] || 0) + (a[k] || 0);
-      list = [...f.list, w]; if (S.winOpen) { f.rest.forEach(a => parts.add(a.k)); list = [...list, ...f.rest]; }
+      list = [...f.list, w]; if (p.winOpen) { f.rest.forEach(a => parts.add(a.k)); list = [...list, ...f.rest]; }
     }
   }
   // the two things most worth saying, one per program
-  const seen = new Set(), top = live && !q ? S.ins.filter(i => i.score >= 34 && !seen.has(i.app) && seen.add(i.app)) : [], key = top.slice(0, 2).map(i => i.app + i.text + i.why).join() + top.length;
-  if (ptab.know.dataset.k !== key) { ptab.know.dataset.k = key; ptab.know.replaceChildren(...top.slice(0, 2).map(i => insRow(i, () => { S.cards.add(i.app); S.show = i.app; programs(); }))); if (top.length > 2) ptab.know.append(link(`${top.length - 2} more worth knowing`, () => go('programs', S.res || 'c'))); }
+  const seen = new Set(), top = live && !q && !got ? S.ins.filter(i => i.score >= 34 && !seen.has(i.app) && seen.add(i.app)) : [], key = top.slice(0, 2).map(i => i.app + i.text + i.why).join() + top.length;
+  if (ptab.know.dataset.k !== key) { ptab.know.dataset.k = key; ptab.know.replaceChildren(...top.slice(0, 2).map(i => insRow(i, () => { p.cards.add(i.app); p.show = i.app; programs(p); }))); if (top.length > 2) ptab.know.append(link(`${top.length - 2} more worth knowing`, () => go('programs', S.res || 'c'))); }
   // rows stay put: the order changes every few seconds at most, and never under the pointer
   const now = Date.now(), by = new Map(list.map(a => [a.k, a]));
-  if (!live || q || now - S.orderAt > (ptab.hold || S.cards.size ? 1e9 : 4000) || (S.winOpen !== ptab.wo)) {
-    const flat = !!sortOf('board'), put = l => flat ? sorted('board', COLS, l) : l.sort((a, b) => impact(b) - impact(a)), main = put(list.filter(a => !parts.has(a.k))), order = [];
-    const inside = () => put(list.filter(a => parts.has(a.k))).map(a => a.k); // the small parts of Windows stay under their own line
-    if (flat) for (const a of main) { order.push(a.k); if (a.k === '#win') order.push(...inside()); } // sorted means one list, top to bottom
-    else     for (let g = 0; g < 3; g++) { const l = main.filter(a => q ? g === 0 : groupOf(a.k) === g).map(a => a.k); if (!l.length) continue; if (!q) order.push('#g' + g); if (g === 2 && l.includes('#win')) l.push(...l.splice(l.indexOf('#win'), 1)); order.push(...l); if (l.includes('#win')) order.push(...inside()); }
-    S.order = order; S.orderAt = now; ptab.wo = S.winOpen;
+  if (!live || q || got || now - p.orderAt > (ptab.hold || p.cards.size ? 1e9 : 4000) || (p.winOpen !== ptab.wo)) {
+    const flat = !!sortOf(p.sort), put = l => flat ? sorted(p.sort, COLS, l) : l.sort((a, b) => impact(b) - impact(a)), main = put(list.filter(a => !parts.has(a.k))), order = [];
+    const onGrid = () => put(list.filter(a => parts.has(a.k))).map(a => a.k); // the small parts of Windows stay under their own line
+    if (flat) for (const a of main) { order.push(a.k); if (a.k === '#win') order.push(...onGrid()); } // sorted means one list, top to bottom
+    else     for (let g = 0; g < 3; g++) { const l = main.filter(a => q ? g === 0 : groupOf(a.k) === g).map(a => a.k); if (!l.length) continue; if (!q) order.push('#g' + g); if (g === 2 && l.includes('#win')) l.push(...l.splice(l.indexOf('#win'), 1)); order.push(...l); if (l.includes('#win')) order.push(...onGrid()); }
+    p.order = order; p.orderAt = now; ptab.wo = p.winOpen;
   }
-  const seq = S.order.filter(k => k.startsWith('#g') || by.has(k)).slice(0, 150);
+  const seq = p.order.filter(k => k.startsWith('#g') || by.has(k)).slice(0, 150);
   const cur = new Set([...S.inc.values()].filter(i => i.t1 >= t.t - 5000 && i.t0 <= t.t + 5000).map(i => i.causes[0] && i.causes[0].app));
   const full = Object.fromEntries(RK.map(r => [r, Math.max(RES[r].full(t), ...list.map(RES[r].of))])); full.p = Math.max((t.cw || 0) + (t.gw || 0), full.p === 120 ? 1 : 0, ...list.map(RES.p.of)) || 1;
   const want = new Set(seq); for (const [k, r] of ptab.rows) if (!want.has(k)) { r.remove(); r.card && r.card.remove(); ptab.rows.delete(k); } ptab.heads.forEach((h, i) => { if (!want.has('#g' + i)) h.remove(); });
+  if (!seq.length && got) { ptab.body.replaceChildren(el('p', 'empty', got.app ? `${app(got.app).name} isn’t running ${live ? 'right now' : 'at that moment'}.` : `No program is talking to ${got.name} ${live ? 'right now' : 'at that moment'}.`)); ptab.rows.clear(); return; }
+  ptab.body.querySelectorAll('.empty').forEach(e => e.remove());
   let prev = null; const place = e => { if (prev ? prev.nextSibling !== e : ptab.body.firstChild !== e) prev ? prev.after(e) : ptab.body.prepend(e); prev = e; };
   for (const k of seq) {
     if (k.startsWith('#g')) { place(ptab.heads[+k[2]]); continue; }
@@ -67,21 +69,21 @@ function programs(fresh) {
     if (!r) {
       r = el('div', 'tr'); r.tabIndex = 0; r.setAttribute('role', 'button'); const n = el('span', 'nm'), tx = el('span', 'two'); r.nm = el('b', '', k === '#win' ? 'The small parts' : app(k).name); r.ct = el('small', 'ct'); r.sub = el('small', 'sub2'); add(tx, add(el('span', 'one'), r.nm, r.ct), r.sub); add(n, icon(k), tx); r.append(n); r.cells = {};
       for (const c of RK) { const d = amount('', 0, c); d.classList.add('cell'); r.cells[c] = [d, d.firstChild]; r.append(d); }
-      const open = k === '#win' ? () => { S.winOpen = !S.winOpen; programs(); } : () => { S.cards.has(k) ? S.cards.delete(k) : (S.cards.clear(), S.cards.add(k)); programs(); };
+      const open = k === '#win' ? () => { p.winOpen = !p.winOpen; programs(p); } : () => { const was = p.cards.has(k); p.cards.clear(); if (!was) p.cards.add(k); pick(p, was ? null : { app: k }); programs(p); };
       r.onclick = open; r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); open(); } };
-      if (k !== '#win') { const by1 = () => { const s = sortOf('board'); return appMenu(k, s && RES[s[0]] ? s[0] : 'c'); }; ctx(r, by1); more(n, by1); }
+      if (k !== '#win') { const by1 = () => { const s = sortOf(p.sort); return appMenu(k, s && RES[s[0]] ? s[0] : 'c'); }; ctx(r, by1); more(n, by1); }
       ptab.rows.set(k, r);
     }
-    const open = k === '#win' ? S.winOpen : S.cards.has(k), ins = live && k !== '#win' ? insOf(k)[0] : null; r.setAttribute('aria-expanded', String(open)); r.classList.toggle('openrow', open);
+    const open = k === '#win' ? p.winOpen : p.cards.has(k), ins = live && k !== '#win' ? insOf(k)[0] : null; r.setAttribute('aria-expanded', String(open)); r.classList.toggle('openrow', open);
     r.ct.textContent = k !== '#win' && a.n > 1 ? '×' + a.n : ''; r.ct.title = a.n > 1 ? a.n + ' processes' : ''; r.classList.toggle('culprit', cur.has(k)); r.classList.toggle('part', parts.has(k));
     const sub = k === '#win' ? `${a.n} quiet pieces of Windows, added together` : ins ? cap(ins.text) : whatShort(app(k), t); if (r.sub.textContent !== sub) { r.sub.textContent = sub; r.sub.title = k === '#win' ? '' : app(k).what || ''; } r.sub.classList.toggle('hot2', !!ins && ins.sev > 1);
     for (const c of RK) {
       const v = RES[c].of(a), [d, n] = r.cells[c], f = v / full[c], zero = c === 'd' ? v < 1000 : c === 'n' ? v < 1 : v < .05, s = zero ? '–' : c === 'n' ? ((a.o || 0) > (a.i || 0) ? '↑' : '↓') + rate(Math.max(a.i || 0, a.o || 0)) : RES[c].fmt(v);
       if (n.data !== s) n.data = s; d.classList.toggle('z', zero); level(d, zero ? 0 : f);
     }
-    place(r);
+    r.classList.toggle('picked', picked(p, 'app', k)); place(r);
     if (k !== '#win' && open) { if (!r.card) { r.card = el('div', 'acard'); aboutCard(r.card, k); } place(r.card); } else if (r.card) { r.card.remove(); r.card = null; }
-    if (S.show === k) { S.show = null; requestAnimationFrame(() => r.scrollIntoView({ block: 'nearest' })); }
+    if (p.show === k) { p.show = null; requestAnimationFrame(() => r.scrollIntoView({ block: 'nearest' })); }
   }
 }
 
@@ -127,7 +129,7 @@ async function openIncident(id) {
   try { const k = await api('/api/at?t=' + Math.round(mid)); if (S.open === id) S.pinTick = k; } catch { } netList();
 }
 async function casePanel() {
-  const i = S.inc.get(S.open); if (!i) { S.open = null; return programs(true); }
+  const i = S.inc.get(S.open); if (!i) { S.open = null; return side(); }
   const h = el('header'), c = el('div', 'case'), top = i.causes[0];
   const all = btn('ghost', 'Programs at that second', () => pin((i.t0 + i.t1) / 2)); all.style.marginLeft = 'auto';
   add(h, el('h2', '', i.title), all, btn('ghost', 'Explain with Claude', () => explain(aboutLag(i))), btn('ghost', 'Close', () => goLive())); ctx(h, () => lagMenu(i));
@@ -143,7 +145,7 @@ async function casePanel() {
   c.append(rateBox(i));
   const like = [...S.inc.values()].filter(x => x.sig === i.sig && x.id !== i.id).sort((a, b) => b.t0 - a.t0);
   if (like.length) { c.append(el('div', 'sub', `Same cause ${like.length} other ${like.length > 1 ? 'times' : 'time'}`)); for (const x of like.slice(0, 8)) c.append(lagRow(x)); }
-  $('#side').replaceChildren(h, c);
+  caseBox().replaceChildren(h, c);
   if (i.kind === 'stutter' || i.kind === 'freeze') { try { const r = await api('/api/incident?id=' + i.id); if (S.open === i.id && r.ft && r.ft.length > 5) frameChart(fc, r.ft); } catch { } }
 }
 function link(t, fn) { const b = btn('lnk', t, e => { e.stopPropagation(); fn(); }); return b; }

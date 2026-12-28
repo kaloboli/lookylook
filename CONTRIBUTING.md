@@ -35,6 +35,8 @@ The program starts in `cmd/lookylook`. The Go files named below are in `internal
 | `tools/standin/` | Pretends to be the parts of Windows that Wine lacks |
 | `tools/` | Scripts for measuring and taking pictures. `tools/release` signs releases |
 
+The Board is three files: `ui/board.js` has the arrangement, its rules and the links, `ui/panels.js` the kinds of panel, `ui/arrange.js` the dragging. A new kind of panel is one entry in `TYPES`. `node tools/layout.js` tries thousands of random moves on the rules.
+
 ## Rules
 
 - Standard library only.

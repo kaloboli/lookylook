@@ -15,7 +15,7 @@ function openMenu(x, y, title, items, keep) {
   for (const i of list) {
     if (!i) { gap = true; continue; }
     const b = el('button', 'mi' + (gap ? ' gap' : '')); gap = false; b.setAttribute('role', 'menuitem'); b.tabIndex = -1;
-    add(b, el('span', '', i.t), i.on ? el('small', '', 'on') : i.k ? el('kbd', '', i.k) : null);
+    add(b, i.sub ? add(el('span', 'two'), el('b', '', i.t), el('small', '', i.sub)) : el('span', '', i.t), i.on ? el('small', '', 'on') : i.k ? el('kbd', '', i.k) : null);
     if (i.off) { b.disabled = true; b.title = i.off; } else b.onclick = () => { menuFrom = null; closeMenu(); i.fn(); };
     m.append(b);
   }
@@ -49,7 +49,7 @@ const show = (what, id) => api('/api/open', { what, id }).catch(e => toast(e.mes
 
 function general() {
   const past = !S.live || S.pin != null, out = [];
-  if (S.page === 'board') out.push({ t: 'Explain what’s shown with Claude', k: 'E', fn: () => explain(scope()) }, past ? { t: 'Back to live', k: 'Space', fn: () => goLive() } : { t: 'Pause here', k: 'Space', fn: () => pin(S.last.t) }, SEP);
+  if (S.page === 'board') out.push({ t: 'Explain what’s shown with Claude', k: 'E', fn: () => explain(scope()) }, past ? { t: 'Back to live', k: 'Space', fn: () => goLive() } : { t: 'Pause here', k: 'Space', fn: () => pin(S.last.t) }, SEP, { t: 'Arrange the Board', k: 'A', off: stacked() ? 'Make the window wider first' : '', fn: () => arrange(true) }, B.list.length > 1 ? { t: 'Next board', k: 'B', fn: () => toBoard((B.at + 1) % B.list.length) } : SEP, SEP);
   else out.push({ t: 'Go to the board', k: 'Esc', fn: () => go('board') }, SEP);
   out.push({ t: 'Back', k: 'side button', fn: () => history.back() }, { t: 'Forward', k: 'side button', fn: () => history.forward() }, SEP,
     { t: isDark() ? 'Switch to light' : 'Switch to dark', k: 'D', fn: flipMode }, { t: 'Next style', k: 'T', fn: () => nextLook(1) }, { t: 'Next chart colours', k: 'C', fn: () => nextCharts(1) }, { t: 'Styles, chart colours, fonts and icons', fn: () => go('settings', 'look') },
@@ -112,7 +112,7 @@ function pan(px) {
   S.view = [a, a + n]; settle();
 }
 function resume() { S.live = true; S.pin = null; S.pinTick = null; S.sel = null; S.open = null; whoT = scoreT = 0; mode(); load(true); side(); netList(); lagList(); mark(); }
-function settle() { if (!wheelQ) wheelQ = requestAnimationFrame(() => { wheelQ = 0; if (S.look === 'lanes') { draw(); labels(); rail(); } else if (S.look === 'score') { drawScore(); rail(); } headline(); dayWindow(); }); clearTimeout(plot.z); plot.z = setTimeout(() => { whoT = 0; scoreT = 0; if (S.look === 'score') S.score = null; load(true); mark(); }, 160); }
+function settle() { if (!wheelQ) wheelQ = requestAnimationFrame(() => { wheelQ = 0; if (S.look === 'lanes') { draw(); labels(); rail(); } else if (S.look === 'score') { drawScore(); rail(); } drawCharts(); headline(); dayWindow(); }); clearTimeout(plot.z); plot.z = setTimeout(() => { whoT = 0; scoreT = 0; if (S.look === 'score') S.score = null; load(true); mark(); }, 160); }
 function zoom(x, dy) {
   const [a, b] = S.view, n = Math.max(20e3, Math.min(7 * 864e5, (b - a) * Math.exp(Math.max(-400, Math.min(400, dy)) * .003))), c = a + (b - a) * x, now = S.last ? S.last.t + 1000 : Date.now();
   if (S.live && (dy > 0 || x > .9)) { S.span = n / 1000; setView(); mode(); return settle(); } // still live, just more or less of it
@@ -162,23 +162,24 @@ function stepLag(d) {
 }
 
 const KEYS = [['Mouse', [['Main wheel', 'Zoom in and out where the pointer is'], ['Thumb wheel', 'Move back and forward in time. In Who uses what and Dial it steps through seconds'], ['Column names', 'Sort by that column. Click again to turn it round'], ['Side buttons', 'Back and forward through where you’ve been, zooms and rewinds included'], ['Drag', 'Select a stretch, then explain or zoom'], ['Hold the wheel and drag', 'Pull the timeline along'], ['Click the wheel', 'Back to live'], ['Right-click', 'Everything you can do with the thing under the pointer']]],
-  ['Keyboard', [['Space', 'Pause, or back to live'], ['E', 'Explain what’s shown with Claude'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next style, and the one before'], ['C, Shift C', 'Next chart colours, and the ones before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['?', 'This list']]]];
+  ['Keyboard', [['Space', 'Pause, or back to live'], ['E', 'Explain what’s shown with Claude'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next style, and the one before'], ['C, Shift C', 'Next chart colours, and the ones before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['A', 'Arrange the Board: move, resize, add and link panels'], ['B', 'Next board, once there are more'], ['?', 'This list']]]];
 function keyList() { return KEYS.map(([n, l]) => { const d = el('div', 'keys2'); d.append(el('h3', '', n)); const t = el('dl'); for (const [a, b] of l) t.append(el('dt', '', a), el('dd', '', b)); d.append(t); return d; }); }
 function help() { const h = $('#help'); if (!h.hidden) { h.hidden = true; return; } const b = el('div', 'helpbox'); add(b, add(el('header'), el('h2', '', 'Mouse and keyboard'), btn('ghost', 'Close', () => { h.hidden = true; })), add(el('div', 'helpcols'), ...keyList()), el('p', 'fine', 'On an MX Master, the gesture button and the haptic panel send nothing by themselves. In Logi Options+ you can give them any of these keys.')); h.replaceChildren(b); h.hidden = false; h.onclick = e => { if (e.target === h) h.hidden = true; }; b.querySelector('button').focus(); }
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    if (closeMenu() || closePick()) return; if (!$('#help').hidden) { $('#help').hidden = true; return; } if (closeExplain()) return;
+    if (closeMenu() || closePick()) return; if (S.arranging) return arrange(false); if (!$('#help').hidden) { $('#help').hidden = true; return; } if (closeExplain()) return;
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return e.target.blur();
-    if (S.page !== 'board') go('board'); else if (S.pin != null || S.sel || S.open || !S.live) goLive(); else if (S.lens) setLens(null); return;
+    if (S.page !== 'board') go('board'); else if (S.pin != null || S.sel || S.open || !S.live) goLive(); else if (S.lens) setLens(null); else for (const p of panels.values()) if (p.pick) { pick(p, null); if (p.cards) p.cards.clear(); if (p.open) p.open.clear(); renew(p); } return;
   }
+  if (S.arranging && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); return undoBoard(); }
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey || !$('#menu').hidden) return; const k = e.key;
   if (k === '?') return help(); if (k === '/') { const f = $('#page:not([hidden]) .filter, #board:not([hidden]) .filter'); if (f) { e.preventDefault(); f.focus(); } return; }
   if (k === 't' || k === 'T') { e.preventDefault(); return nextLook(e.shiftKey ? -1 : 1); }
   if (k === 'c' || k === 'C') { e.preventDefault(); return nextCharts(e.shiftKey ? -1 : 1); }
   if (k === 'Delete' && tuckKey(e)) return e.preventDefault();
   if (k === 'd' || k === 'D') { e.preventDefault(); return flipMode(); }
-  if (S.page !== 'board') return; const act = { e: () => explain(scope()), z: () => S.sel ? zoomSel() : 0, l: () => stepLag(e.shiftKey ? 1 : -1), '+': () => zoom(.5, -100), '=': () => zoom(.5, -100), '-': () => zoom(.5, 100), 1: () => setLook('lanes'), 2: () => setLook('score'), 3: () => setLook('flow'), 4: () => setLook('dial') }[k.toLowerCase()];
+  if (S.page !== 'board') return; if (k === 'a' || k === 'A') { e.preventDefault(); return arrange(); } if ((k === 'b' || k === 'B') && B.list.length > 1) { e.preventDefault(); return toBoard((B.at + 1) % B.list.length); } if (S.arranging) return; const act = { e: () => explain(scope()), z: () => S.sel ? zoomSel() : 0, l: () => stepLag(e.shiftKey ? 1 : -1), '+': () => zoom(.5, -100), '=': () => zoom(.5, -100), '-': () => zoom(.5, 100), 1: () => setLook('lanes'), 2: () => setLook('score'), 3: () => setLook('flow'), 4: () => setLook('dial') }[k.toLowerCase()];
   if (act) { e.preventDefault(); return act(); }
   if (k === ' ' && e.target.tagName !== 'BUTTON' && e.target.getAttribute('role') !== 'button') { e.preventDefault(); return !S.live || S.pin != null ? goLive() : S.last && pin(S.last.t); }
   if (k === 'ArrowLeft' || k === 'ArrowRight') { if (S.pin != null || document.activeElement === plot) { e.preventDefault(); pin((S.pin ?? S.last.t) + (k === 'ArrowLeft' ? -1000 : 1000)); } }

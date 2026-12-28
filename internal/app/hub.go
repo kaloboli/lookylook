@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const version = "0.5.8"
+const version = "0.6.0"
 
 type Settings struct {
 	Ping     bool    `json:"ping"`

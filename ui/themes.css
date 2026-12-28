@@ -213,9 +213,9 @@
 
 /* ---- what a set of names can't say ---- */
 body{background-image:var(--wall);background-attachment:fixed}
-#strip,#side,.panel,.box,.knowing,.plot.box{box-shadow:var(--edge)}
-[data-kind=metal] :is(#strip,#side,.panel,.box:not(.bare),.knowing,nav){background-image:var(--sheen)}
-.past #strip,.past #side,.past #p-net{box-shadow:var(--edge),inset 0 0 0 1.5px var(--ink3)}
+#strip,.panel,.box,.knowing,.plot.box{box-shadow:var(--edge)}
+[data-kind=metal] :is(#strip,.panel,.box:not(.bare),.knowing,nav){background-image:var(--sheen)}
+.past :is(#strip,.p-programs,.p-net){box-shadow:var(--edge),inset 0 0 0 1.5px var(--ink3)}
 #menu,#pop,#card,.stip,#pill,#claude,.helpbox{background:var(--pop)}
 #claude,.helpbox{background-color:var(--pop)}
 :root:not([data-kind=glass]) #claude,:root:not([data-kind=glass]) .helpbox{background:var(--panel)}
@@ -225,8 +225,8 @@ body{background-image:var(--wall);background-attachment:fixed}
 :root[data-theme=contrast] .lnk{text-decoration-color:currentColor;text-decoration-thickness:2px}
 
 /* glass: a rim that catches the light, and a header the page slides under */
-:root[data-kind=glass] :is(#strip,#side,.panel,.box:not(.plot),.knowing){position:relative}
-:root[data-kind=glass] :is(#strip,#side,.panel,.box,.knowing,#top,#menu,#pop,#claude,#card,.helpbox,.stip,#pill)::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:3;
+:root[data-kind=glass] :is(#strip,.panel,.box:not(.plot),.knowing){position:relative}
+:root[data-kind=glass] :is(#strip,.panel,.box,.knowing,#top,#menu,#pop,#claude,#card,.helpbox,.stip,#pill)::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:3;
   background:radial-gradient(380px circle at var(--mx,18vw) var(--my,0px),var(--g-rim),var(--g-rim2) 72%) fixed;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 :root[data-kind=glass] #top{position:relative;z-index:30;height:52px;margin:10px 20px -62px;border-radius:26px;background:var(--g-top);box-shadow:0 12px 30px rgba(3,10,18,.22);backdrop-filter:blur(9px) saturate(1.5)}
@@ -274,7 +274,7 @@ body{background-image:var(--wall);background-attachment:fixed}
 @media (max-width:760px){.lkgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @property --mx{syntax:"<length>";inherits:false;initial-value:300px}
 @property --my{syntax:"<length>";inherits:false;initial-value:0px}
-:root[data-kind=glass] :is(#strip,#side,.panel,.box,#top)::after{--mx:inherit;--my:inherit}
+:root[data-kind=glass] :is(#strip,.panel,.box,#top)::after{--mx:inherit;--my:inherit}
 
 /* ---- room for the wider typefaces ---- */
 @media (max-width:1660px){#tools{gap:6px}.ranges button{padding:5px 8px}#views button{padding:5px 11px}}
@@ -330,8 +330,8 @@ body{background-image:var(--wall);background-attachment:fixed}
 /* ---- cards: rows float on the card with air between them, instead of lines ---- */
 .panel .row{border-top:0;margin:0 8px;width:calc(100% - 16px);padding:8px 12px;border-radius:16px}
 .panel .row:hover{background:var(--raise)}
-.panel>header,#side>header{padding:17px 20px 8px}
-.panel h2,#side h2{font-size:18px;letter-spacing:-.015em}
+.panel>header{padding:17px 20px 8px}
+.panel h2{font-size:18px;letter-spacing:-.015em}
 .row b{font-weight:600}
 .panel .row .ic{border-radius:50%}
 .lagrow .ic,.netrow .ic,.tr .nm .ic{width:34px;height:34px;border-radius:50%;font-size:13px}
