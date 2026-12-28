@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"lookylook/internal/model"
+	"lookylook/internal/update"
 	"lookylook/internal/win"
 )
 
@@ -41,7 +42,7 @@ func TestRecordingsMoveFromTheOldName(t *testing.T) {
 
 func TestTheFirstReleaseReplacesWhatCameBefore(t *testing.T) {
 	for v, want := range map[string]bool{"0": true, "1.5.3": true, "1.5.5": true, "1.5.6": true, model.Version: false, "99.0": false} {
-		if got := newer(model.Version, renumbered(v)); got != want {
+		if got := update.Newer(model.Version, renumbered(v)); got != want {
 			t.Errorf("%s over %s: %v", model.Version, v, got)
 		}
 	}

@@ -1,4 +1,4 @@
-package app
+package update
 
 import (
 	"context"
@@ -53,7 +53,7 @@ type relFile struct {
 	Sum  string `json:"sha256"`
 }
 
-type updateState struct {
+type State struct {
 	Can     bool     `json:"can"` // this copy knows where to look and whom to trust
 	Stage   string   `json:"stage"`
 	Version string   `json:"version,omitempty"` // the newer one, when there is one
@@ -64,35 +64,35 @@ type updateState struct {
 
 type Updater struct {
 	mu     sync.Mutex
-	st     updateState
+	st     State
 	rel    *release
 	from   string
 	keys   []ed25519.PublicKey
 	http   *http.Client
-	dir    func() (string, error)     // an empty folder that only administrators can change
-	apply  func(file, v string) error // puts the checked file in place; nil where that can't be done
-	failed func() string              // why the last switch didn't work, told once
-	tell   func(updateState)
+	Dir    func() (string, error)     // an empty folder that only administrators can change
+	Apply  func(file, v string) error // puts the checked file in place; nil where that can't be done
+	Failed func() string              // why the last switch didn't work, told once
+	tell   func(State)
 }
 
-func NewUpdater(tell func(updateState)) *Updater {
+func New(tell func(State)) *Updater {
 	u := &Updater{from: strings.TrimRight(updateFrom, "/"), http: &http.Client{}, tell: tell}
 	for _, k := range strings.Split(updateKeys, ",") {
 		if b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(k)); err == nil && len(b) == ed25519.PublicKeySize {
 			u.keys = append(u.keys, b)
 		}
 	}
-	u.st = updateState{Can: u.from != "" && len(u.keys) > 0, Stage: "idle"}
+	u.st = State{Can: u.from != "" && len(u.keys) > 0, Stage: "idle"}
 	return u
 }
 
-func (u *Updater) State() updateState {
+func (u *Updater) State() State {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.st
 }
 
-func (u *Updater) set(f func(*updateState)) {
+func (u *Updater) Set(f func(*State)) {
 	u.mu.Lock()
 	f(&u.st)
 	s := u.st
@@ -212,7 +212,7 @@ func (u *Updater) Check() error {
 		return err
 	}
 	r, err := u.latest()
-	u.set(func(s *updateState) {
+	u.Set(func(s *State) {
 		s.Stage = "idle"
 		if err != nil {
 			s.Err = err.Error()
@@ -244,7 +244,7 @@ func (u *Updater) latest() (*release, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := r.Files[runtime.GOOS+"-"+runtime.GOARCH]; !ok || !newer(r.Version, model.Version) {
+	if _, ok := r.Files[runtime.GOOS+"-"+runtime.GOARCH]; !ok || !Newer(r.Version, model.Version) {
 		return nil, nil
 	}
 	return r, nil
@@ -258,7 +258,7 @@ func (u *Updater) Install() error {
 	if r == nil {
 		return errors.New("There is no newer version")
 	}
-	if u.apply == nil {
+	if u.Apply == nil {
 		return errors.New("This copy can't replace itself. Get the new version from GitHub")
 	}
 	if err := u.begin("fetching"); err != nil {
@@ -266,24 +266,24 @@ func (u *Updater) Install() error {
 	}
 	file, err := u.fetch(r)
 	if err == nil {
-		u.set(func(s *updateState) { s.Stage = "switching" })
-		err = u.apply(file, r.Version)
+		u.Set(func(s *State) { s.Stage = "switching" })
+		err = u.Apply(file, r.Version)
 	}
 	if err != nil {
 		if file != "" {
 			os.Remove(file)
 		}
 		log.Printf("update to %s: %v", r.Version, err)
-		u.set(func(s *updateState) { s.Stage, s.Err = "idle", err.Error() })
+		u.Set(func(s *State) { s.Stage, s.Err = "idle", err.Error() })
 		return err
 	}
 	// The new version closes this one. Still being here later means it didn't come up.
 	time.AfterFunc(100*time.Second, func() {
 		why := ""
-		if u.failed != nil {
-			why = u.failed()
+		if u.Failed != nil {
+			why = u.Failed()
 		}
-		u.set(func(s *updateState) {
+		u.Set(func(s *State) {
 			s.Stage, s.Err = "idle", model.FirstNonEmpty(why, "The new version didn't start, so this one carries on")
 		})
 	})
@@ -292,7 +292,7 @@ func (u *Updater) Install() error {
 
 func (u *Updater) fetch(r *release) (string, error) {
 	f := r.Files[runtime.GOOS+"-"+runtime.GOARCH]
-	dir, err := u.dir()
+	dir, err := u.Dir()
 	if err != nil {
 		return "", err
 	}
@@ -326,7 +326,7 @@ func (u *Updater) fetch(r *release) (string, error) {
 	return at, nil
 }
 
-func newer(a, b string) bool {
+func Newer(a, b string) bool {
 	x, y := strings.Split(a, "."), strings.Split(b, ".")
 	for i := 0; i < len(x) || i < len(y); i++ {
 		var m, n int

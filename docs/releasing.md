@@ -12,7 +12,7 @@ go run . key ../../lookylook.key
 go run . key ../../lookylook-spare.key
 ```
 
-Each asks for a passphrase and prints a public key. Put both public keys, separated by a comma, in `updateKeys` in `internal/app/update.go`, and the repository's address in `updateFrom`.
+Each asks for a passphrase and prints a public key. Put both public keys, separated by a comma, in `updateKeys` in `internal/update/update.go`, and the repository's address in `updateFrom`.
 
 Move the spare key off this computer, for example onto a USB stick in a drawer. Keep a copy of the first one and write both passphrases down somewhere safe. If both keys are lost, nobody can be updated any more: everyone has to download by hand.
 

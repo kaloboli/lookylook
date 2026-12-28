@@ -3,7 +3,6 @@
 package app
 
 import (
-	"syscall"
 	"testing"
 )
 
@@ -14,5 +13,4 @@ func TestShowRefuses(t *testing.T) {
 			t.Errorf("opened %q", c[1])
 		}
 	}
-	_ = syscall.EINVAL
 }

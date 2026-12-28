@@ -26,6 +26,7 @@ import (
 	"lookylook/internal/model"
 	"lookylook/internal/store"
 	"lookylook/internal/tune"
+	"lookylook/internal/update"
 )
 
 var uiFS = lookylook.UI
@@ -38,7 +39,7 @@ type Server struct {
 	dv       *devices.Devices
 	home     *home.Net
 	tune     *tune.Tuner
-	up       *Updater
+	up       *update.Updater
 	port     int
 	secret   string
 	mu       sync.Mutex
@@ -64,7 +65,7 @@ func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
 	}
 	s.tune.RouterOf, s.tune.PCName = s.home.RouterInfo, func() string { return h.PC().Name }
 	go s.tune.Run(h.Quit())
-	s.up = NewUpdater(func(u updateState) { h.Cast("update", u) })
+	s.up = update.New(func(u update.State) { h.Cast("update", u) })
 	go s.up.Run(func() bool { return h.Settings().Updates == "on" }, h.Quit())
 	h.SetHelp(hub.Help{Device: s.dv.Text, Home: s.home.Text, HomeSum: s.home.Report, Closing: s.home.Save})
 	go s.home.Run(h.Quit())

@@ -1,4 +1,4 @@
-package app
+package update
 
 import (
 	"crypto/ed25519"
@@ -22,7 +22,7 @@ func TestNewer(t *testing.T) {
 		a, b string
 		want bool
 	}{{"1.5.4", "1.5.3", true}, {"1.5.3", "1.5.3", false}, {"1.5.10", "1.5.9", true}, {"1.6", "1.5.9", true}, {"1.5", "1.5.0", false}, {"1.5.2", "1.5.3", false}} {
-		if newer(c.a, c.b) != c.want {
+		if Newer(c.a, c.b) != c.want {
 			t.Errorf("newer(%s, %s) is %v", c.a, c.b, !c.want)
 		}
 	}
@@ -72,9 +72,9 @@ func (s *shop) open(t *testing.T) *Updater {
 	sv := httptest.NewServer(m)
 	t.Cleanup(sv.Close)
 	d := t.TempDir()
-	u := NewUpdater(nil)
+	u := New(nil)
 	u.from, u.keys, u.st.Can = sv.URL+"/r", []ed25519.PublicKey{s.pub}, true
-	u.dir = func() (string, error) { return d, nil }
+	u.Dir = func() (string, error) { return d, nil }
 	return u
 }
 
@@ -82,7 +82,7 @@ func TestUpdateIsFetchedAndHandedOver(t *testing.T) {
 	s := newShop("99.0")
 	u := s.open(t)
 	var got []byte
-	u.apply = func(f, v string) error {
+	u.Apply = func(f, v string) error {
 		got, _ = os.ReadFile(f)
 		if v != "99.0" {
 			t.Errorf("version %s", v)
@@ -134,7 +134,7 @@ func TestUpdateRefusesWhatIsNotRight(t *testing.T) {
 		s := newShop(c.v)
 		c.spoil(s)
 		u := s.open(t)
-		u.apply = func(string, string) error { t.Errorf("%s: was handed over", name); return nil }
+		u.Apply = func(string, string) error { t.Errorf("%s: was handed over", name); return nil }
 		err := u.Check()
 		if c.check != (err != nil) {
 			t.Errorf("%s: check said %v", name, err)
@@ -147,7 +147,7 @@ func TestUpdateRefusesWhatIsNotRight(t *testing.T) {
 		if err == nil || st.Err == "" || st.Stage != "idle" {
 			t.Errorf("%s: %v, %+v", name, err, st)
 		}
-		d, _ := u.dir()
+		d, _ := u.Dir()
 		if l, _ := filepath.Glob(filepath.Join(d, "*")); len(l) > 0 {
 			t.Errorf("%s: left %v behind", name, l)
 		}
@@ -174,7 +174,7 @@ func TestSpareKeyWorks(t *testing.T) {
 }
 
 func TestWithoutKeysNothingIsAsked(t *testing.T) {
-	u := NewUpdater(nil)
+	u := New(nil)
 	if updateFrom == "" && (u.State().Can || u.Check() == nil) {
 		t.Fatal("asked without knowing whom to trust")
 	}

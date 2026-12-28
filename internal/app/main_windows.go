@@ -29,6 +29,7 @@ import (
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/record"
+	"lookylook/internal/update"
 	"lookylook/internal/win"
 )
 
@@ -191,7 +192,7 @@ func Main() {
 	}
 	old := ""
 	if !*pretend {
-		if old = running(); old != "" && !newer(model.Version, old) {
+		if old = running(); old != "" && !update.Newer(model.Version, old) {
 			if !*noui {
 				wake()
 			}
@@ -266,9 +267,9 @@ func Main() {
 		a.r = record.New(h)
 		a.r.Start()
 		if !*portable {
-			s.up.dir, s.up.apply, s.up.failed = cleanUpdateDir, a.switchTo, func() string { return updateFailed(*dir) }
-			if why := s.up.failed(); why != "" {
-				s.up.set(func(u *updateState) { u.Err = why })
+			s.up.Dir, s.up.Apply, s.up.Failed = cleanUpdateDir, a.switchTo, func() string { return updateFailed(*dir) }
+			if why := s.up.Failed(); why != "" {
+				s.up.Set(func(u *update.State) { u.Err = why })
 			}
 			go a.settle()
 		}

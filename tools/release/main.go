@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	mark   = "lookylook update v1\n" // the same as updateMark in update.go
+	mark   = "lookylook update v1\n" // the same as updateMark in internal/update/update.go
 	rounds = 1_000_000
 )
 
