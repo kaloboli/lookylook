@@ -50,7 +50,7 @@ Press A, or the Arrange button beside the clock. The window has to be more than 
 | Ctrl Z | Undo |
 | Back to standard | Put the five standard panels back where they started |
 
-**Panels.** Besides the five standard ones you can add a chart of any single reading, everything one program uses, the devices at home, and the comparison that's running in Tuning. All but the timeline can be there more than once, each with its own settings. What you remove can be put back with the settings it had.
+**Panels.** Besides the five standard ones you can add a chart of any single reading, everything one program uses, every temperature, the devices at home, and the comparison that's running in Tuning. All but the timeline can be there more than once, each with its own settings. What you remove can be put back with the settings it had.
 
 **Links.** A panel that follows another shows only what you pick there. Pick Chrome in Network, and the panel that follows it shows what Chrome uses. Links pass on a program, a service, a device at home or a stretch of time, and they only filter: nothing is changed on the PC. Click the name in the panel's heading, or press Esc, to see everything again.
 
