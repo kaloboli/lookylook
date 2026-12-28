@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package record
 
 import (
 	"bytes"
@@ -82,7 +82,7 @@ var (
 	pDeleteObject = win.Gdi32.NewProc("DeleteObject")
 )
 
-func fileIcon(path string) []byte {
+func FileIcon(path string) []byte {
 	var ic uintptr
 	var id uint32
 	r, _, _ := pExtractIcons.Call(win.At(win.UTF16(path)), 0, 128, 128, uintptr(unsafe.Pointer(&ic)), uintptr(unsafe.Pointer(&id)), 1, 0)

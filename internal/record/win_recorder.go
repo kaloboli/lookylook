@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package record
 
 import (
 	"fmt"
@@ -62,7 +62,7 @@ type signed struct {
 	Size  int64  `json:"z"`
 }
 
-func NewRecorder(h *hub.Hub) *Recorder {
+func New(h *hub.Hub) *Recorder {
 	r := &Recorder{hub: h, agg: NewAgg(), hosts: &hostBook{m: map[netip.Addr]string{}}, stop: make(chan struct{}), desc: map[string]string{}, signs: map[string]signed{}, rtt: map[connKey]float32{}}
 	r.procs = newProcTable(r)
 	r.syncClock()

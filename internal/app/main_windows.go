@@ -28,6 +28,7 @@ import (
 	"lookylook/internal/demo"
 	"lookylook/internal/hub"
 	"lookylook/internal/model"
+	"lookylook/internal/record"
 	"lookylook/internal/win"
 )
 
@@ -36,7 +37,7 @@ var trayPNG = lookylook.TrayPNG
 type app struct {
 	h     *hub.Hub
 	s     *Server
-	r     *Recorder
+	r     *record.Recorder
 	auto  sync.Mutex
 	state int // 0 unknown, 1 on, 2 off
 	quit  sync.Once
@@ -262,7 +263,7 @@ func Main() {
 	if *pretend {
 		go demo.New(h).Run(1.5, stop)
 	} else {
-		a.r = NewRecorder(h)
+		a.r = record.New(h)
 		a.r.Start()
 		if !*portable {
 			s.up.dir, s.up.apply, s.up.failed = cleanUpdateDir, a.switchTo, func() string { return updateFailed(*dir) }
@@ -309,7 +310,7 @@ func (a *app) Icon(i *model.AppInfo) []byte {
 	if i.Path == "" || a.r == nil {
 		return nil
 	}
-	return fileIcon(i.Path)
+	return record.FileIcon(i.Path)
 }
 
 // ---- opening the page, without passing administrator rights to the browser ----

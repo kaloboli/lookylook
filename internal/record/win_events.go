@@ -1,6 +1,6 @@
 //go:build windows
 
-package app
+package record
 
 import (
 	"encoding/xml"
