@@ -16,7 +16,8 @@ const LANES = {
   gpuw: { name: 'Graphics power', res: 'p', max: 100, fmt: watt, a: t => t.gw || null, an: 'watts it draws', v: t => t.gw ? watt(t.gw) : '–', s: t => t.gw ? 'measured' : 'no reading' },
   mem: { name: 'Memory', res: 'm', fix: 100, fmt: pct, a: t => t.mt ? t.m / t.mt * 100 : 0, b: t => t.cl ? t.cc / t.cl * 100 : null, an: 'in use', bn: 'promised', v: t => mb(t.m), s: t => 'of ' + Math.round((t.mt || 0) / 1024) + ' GB, promised ' + mb(t.cc) },
   disk: { name: 'Disk', res: 'd', fix: 100, fmt: pct, a: t => t.da, an: 'time busy', v: t => pct(t.da), s: t => rate(t.dr + t.dw) },
-  net: { name: 'Network', res: 'n', max: 1e5, fmt: rate, a: t => t.ni, b: t => t.no, an: 'down', bn: 'up', v: t => rate(t.ni), s: t => 'up ' + rate(t.no) },
+  net: { name: 'Network', res: 'n', max: 1e5, fmt: rate, a: t => t.ni, an: 'download, with your ping over it', v: t => rate(t.ni), s: t => (inet(t) === -1 ? 'ping lost' : inet(t) > 0 ? 'ping ' + ms(inet(t)) : 'no ping') + ', up ' + rate(t.no),
+    over: { max: 100, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, lost: t => inet(t) === -1 } }, // a second reading on a scale of its own
   ping: { name: 'Ping', max: 60, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, b: t => t.pg > 0 ? t.pg : null, an: 'internet', bn: 'your router', lost: t => inet(t) === -1, v: t => inet(t) === -1 ? 'Lost' : inet(t) > 0 ? ms(inet(t)) : 'Off', s: t => t.pg === -1 ? 'router lost' : t.pg > 0 ? 'your router ' + ms(t.pg) : '' },
   intr: { name: 'Driver delays', max: 4, fmt: ms, a: t => Math.max(t.dm, t.st || 0), an: 'longest hold-up', v: t => t.st >= 60 ? 'Froze ' + ms(t.st) : ms(t.dm), s: t => t.dm >= .5 && t.dd ? t.dd : 'drivers behaving' },
   temp: { name: 'Temperature', fix: 100, fmt: temp, each: { g: t => t.gt || null, c: t => t.ct || null, d: t => warmest(t) || null }, an: 'graphics card, processor and hottest drive', v: t => { const h = Math.max(t.gt || 0, t.ct || 0, warmest(t)); return h ? temp(h) : 'No reading'; }, s: t => [['graphics card', t.gt], ['processor', t.ct], ['drive', warmest(t)]].filter(x => x[1]).map(x => x[0] + ' ' + temp(x[1])).join(', ') },
@@ -27,7 +28,7 @@ const LANES = {
   fault: { name: 'Memory reloads', max: 200, fmt: v => Math.round(v) + '/s', a: t => t.hf, an: 'pages fetched back from disk', v: t => Math.round(t.hf) + '/s', s: () => 'fetched back from disk' },
 };
 const PRESET = {
-  'Everyday': ['cpu', 'gpu', 'cpuw', 'gpuw', 'disk', 'net', 'mem', 'ping'],
+  'Everyday': ['cpu', 'gpu', 'cpuw', 'gpuw', 'disk', 'net', 'mem'],
   'Gaming': ['frames', 'gpu', 'vram', 'cpu', 'temp', 'power', 'ping', 'intr'],
   'Power and heat': ['cpuw', 'gpuw', 'temp', 'cpu', 'clock', 'gpu', 'frames'],
   'Network': ['net', 'ping', 'disk', 'cpu'],
@@ -35,8 +36,10 @@ const PRESET = {
 };
 let shown = (store('lanes') || PRESET.Everyday).filter(k => LANES[k]);
 // Once, whoever still has an older default gets the new one. A choice of their own stays.
-if (!store('lanes061')) { if (['frames,cpu,gpu,power,disk,net,mem,ping,intr', 'frames,cpu,gpu,cpuw,gpuw,disk,net,mem,ping,intr', 'frames,cpu,gpu,temp,cpuw,gpuw,disk,net,mem,ping,intr'].includes(shown.join())) { shown = PRESET.Everyday.slice(); store('lanes', shown); } store('lanes061', 1); }
+if (!store('lanes061')) { if (['frames,cpu,gpu,power,disk,net,mem,ping,intr', 'frames,cpu,gpu,cpuw,gpuw,disk,net,mem,ping,intr', 'frames,cpu,gpu,temp,cpuw,gpuw,disk,net,mem,ping,intr', 'cpu,gpu,cpuw,gpuw,disk,net,mem,ping'].includes(shown.join())) { shown = PRESET.Everyday.slice(); store('lanes', shown); } store('lanes061', 1); }
 const HOT = { frames: 'frames', cpu: 'cpu', gpu: 'gpu', mem: 'mem', disk: 'disk', net: 'net', ping: 'ping', intr: 'intr' };
+// A ping problem shows in the Network lane, unless ping has a lane of its own.
+const hotLane = (lane, k) => HOT[lane] === k || lane === 'ping' && k === 'net' && !shown.includes('ping');
 
 function buildLanes() {
   const box = $('#labels'); box.replaceChildren();
@@ -44,7 +47,7 @@ function buildLanes() {
     const l = LANES[k], e = el(l.res ? 'button' : 'div', 'lane'); e.dataset.lane = k; e.style.setProperty('--c', `var(${l.res ? RES[l.res].col : '--r-x'})`);
     l.e = { box: e, v: el('b', 'v'), s: el('span', 's'), list: el('div', 'parts') };
     const n = el('span', 'n', l.name); if (l.res) n.prepend(swatch(l.res)); if (l.warm) n.append(l.e.t = el('span', 'warm'));
-    add(e, n, l.e.v, add(el('span', 'k'), l.b ? el('i', 'pale') : null, l.e.s), l.e.list);
+    add(e, n, l.e.v, add(el('span', 'k'), l.b || l.over ? el('i', 'pale' + (l.over ? ' ink' : '')) : null, l.e.s), l.e.list);
     if (k === 'temp') { l.e.how = btn('lnk', 'No processor?', () => toast(NOCPU)); l.e.how.title = NOCPU; l.e.how.hidden = true; l.e.s.after(l.e.how); }
     if (l.res) { e.title = 'Show which programs used it'; e.append(chev(false)); e.onclick = () => setLens(S.lens === k ? null : k); }
     ctx(e, () => laneMenu(k)); box.append(e);
@@ -85,11 +88,10 @@ function draw() {
   lagBands(g, v0, v1, W, 0, H - AX, i => hot && hot.id !== i.id ? .05 : .13);
   for (const { k, y, h } of spots) {
     const l = LANES[k], top = y + 9, bot = y + h - 3, col = l.res ? css(RES[l.res].col) : C.own;
-    lagBands(g, v0, v1, W, y, y + h, i => i.causes[0] && HOT[i.causes[0].lane] === k ? (hot && hot.id !== i.id ? .12 : .42) : 0);
+    lagBands(g, v0, v1, W, y, y + h, i => i.causes[0] && hotLane(i.causes[0].lane, k) ? (hot && hot.id !== i.id ? .12 : .42) : 0);
     g.fillStyle = C.line; g.fillRect(0, Math.round(y), W, 1);
     if (k === S.lens) { stack(g, l, y, h, C); continue; }
-    const mx = laneLines(g, l, pts, X, step, top, bot, col, W * step / (v1 - v0));
-    scaleText(g, l.fmt(mx), W, y);
+    scaleText(g, laneLines(g, l, pts, X, step, top, bot, col, W * step / (v1 - v0)), W, y);
   }
   g.fillStyle = C.line; g.fillRect(0, H - AX, W, 1);
   timeAxis(g, v0, v1, W, H - AX / 2 + 1);
@@ -99,6 +101,7 @@ function draw() {
 function laneLines(g, l, pts, x, step, top, bot, col, wide) {
   let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
   const Y = v => bot - Math.min(1, v / mx) * (bot - top);
+  const lostAt = f => { g.fillStyle = css('--lag'); for (const p of pts) if (f(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }; let mo;
   const line = (fn, c, area, thick = 1.3) => {
     let runs = [], cur = null, prev = 0;
     for (const p of pts) { const v = fn(p); if (v == null || (cur && p.t - prev > step * 2.6)) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(x(p.t + step / 2), Y(v)); }
@@ -112,8 +115,9 @@ function laneLines(g, l, pts, x, step, top, bot, col, wide) {
   if (l.each) for (const k in l.each) line(l.each[k], css(RES[k].col), false, 2);
   if (l.b) line(l.b, css('--ink3'), false);
   if (l.a) line(l.a, col, true);
-  if (l.lost) { g.fillStyle = css('--lag'); for (const p of pts) if (l.lost(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }
-  return mx;
+  if (l.over) { const o = l.over; mo = niceMax(Math.max(o.max, ...pts.map(p => o.a(p) || 0))); if (o.lost) lostAt(o.lost); line(p => { const v = o.a(p); return v == null ? null : v / mo * mx; }, css('--ink'), false, 1.6); }
+  if (l.lost) lostAt(l.lost);
+  return l.fmt(mx) + (l.over ? ', ' + l.over.fmt(mo) : '');
 }
 function scaleText(g, s, w, y) { const n = g.measureText(s).width; g.globalAlpha = .78; g.fillStyle = css('--halo'); g.fillRect(w - n - 6, y + 2, n + 6, 14); g.globalAlpha = 1; g.fillStyle = css('--ink3'); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(s, w - 2, y + 4); }
 // one lane opened up: the same reading, split by program
@@ -157,7 +161,7 @@ function labels() {
     const l = LANES[k]; if (!l.e) continue;
     if (l.e.t) l.e.t.textContent = warmth(l, t); if (l.e.how) l.e.how.hidden = !S.last || !!S.last.ct || !!(t && t.ct);
     l.e.v.textContent = t ? l.v(t) : ''; const s = t ? l.s(t) : ''; sayLane(l, l.e.s, t); l.e.box.classList.toggle('bare', !s);
-    l.e.box.classList.toggle('hot', HOT[lane] === k);
+    l.e.box.classList.toggle('hot', hotLane(lane, k));
     if (k === S.lens) {
       const q = stackParts(); l.e.list.replaceChildren();
       if (q) { const at = S.hover ?? S.pin ?? (S.view[1] - q.gr.step), s = Math.max(0, Math.min(q.gr.n - 1, Math.floor((at - q.gr.from) / q.gr.step)));

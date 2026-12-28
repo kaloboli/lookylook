@@ -74,7 +74,7 @@ function drawReading(p, fetch) {
   } else pts = wholePC(p, v0, v1, fetch);
   const m = markNow(p), at = m != null ? closest(pts, m) : who ? pts[pts.length - 1] : S.live ? S.last : pts[pts.length - 1]; p.big.textContent = at ? lane.v(at) : ''; p.warm.textContent = who ? '' : warmth(l, at); sayLane(lane, p.sub, at);
   const f = fit(p.cv); if (!f) return; const { g, w } = f, h = f.h - AX, step = pts.length > 1 ? median(pts.slice(-200).map((q, i, a) => i ? q.t - a[i - 1].t : 1000)) : 1000, x = t => (t - v0) / (v1 - v0) * w, near = pts.filter(q => q.t >= v0 - step * 2 && q.t <= v1 + step);
-  lagBands(g, v0, v1, w, 0, h, i => i.causes[0] && HOT[i.causes[0].lane] === p.set.lane ? .36 : .13); const mx = laneLines(g, lane, near, x, step, 8, h - 2, css(col), w * step / (v1 - v0)); scaleText(g, lane.fmt(mx), w, 0); chartEnds(g, p, w, h, v0, v1);
+  lagBands(g, v0, v1, w, 0, h, i => i.causes[0] && (HOT[i.causes[0].lane] === p.set.lane || i.causes[0].lane === 'ping' && lane.over) ? .36 : .13); const top = laneLines(g, lane, near, x, step, 8, h - 2, css(col), w * step / (v1 - v0)); scaleText(g, top, w, 0); chartEnds(g, p, w, h, v0, v1);
 }
 
 // ---------- one program: everything it uses, on one clock ----------
