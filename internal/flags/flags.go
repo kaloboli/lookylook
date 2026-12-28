@@ -3,7 +3,6 @@ package flags
 import (
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -86,6 +85,12 @@ func (f *Flagger) Close() {
 func (f *Flagger) add(fl model.Flag) {
 	fl.ID = model.HashID(fl.Rule + "|" + fl.App + "|" + fl.Detail)
 	if x := f.flags[fl.ID]; x != nil {
+		if x.Mark < 0 && !x.Known {
+			if p := Print(x.File); p == "" || x.Print == "" || p == x.Print {
+				return // a false alarm stays quiet while it's about the same file
+			}
+			x.Mark, x.Print, x.Arch = 0, "", max(x.Arch, 1)
+		}
 		if x.Arch > 0 && !x.Known && fl.T > x.Arch { // archived, and now it happened again
 			x.Arch, x.T, x.Sev = 0, fl.T, max(x.Sev, fl.Sev)
 			f.dirty = true
@@ -169,7 +174,7 @@ func (f *Flagger) Started(p ProcStart) {
 			f.add(model.Flag{T: p.T, Sev: 3, Rule: "impostor", App: p.App, Title: p.Exe + " is running from the wrong place",
 				Why:    "That name belongs to a core part of Windows, which only ever runs from the Windows folder. Malware borrows these names to blend in.",
 				Benign: "Rare. Some developer tools ship copies.",
-				Next:   "Run a full Defender scan and look the file up before trusting it.", Detail: p.Path})
+				Next:   "Run a full Defender scan and look the file up before trusting it.", Detail: p.Path, File: p.Path})
 		}
 	}
 
@@ -202,17 +207,17 @@ func (f *Flagger) Started(p ProcStart) {
 		}
 	}
 
-	if where := LooseFolder(p.Path); where != "" && (p.Signed == 2 || p.Signed == 3) {
+	if where := LooseFolder(p.Path); where != "" && (p.Signed == 2 || p.Signed == 3) && !Own(p.Path) {
 		f.add(model.Flag{T: p.T, Sev: 2, Rule: "loose", App: p.App, Title: p.Exe + " is unsigned and ran from " + where,
 			Why:    "No publisher stands behind this file, and that folder is where unwanted downloads end up.",
 			Benign: "Small free tools and installers often look like this.",
-			Next:   "If you didn't open it, delete it and scan the PC.", Detail: p.Path})
+			Next:   "If you didn't open it, delete it and scan the PC.", Detail: p.Path, File: p.Path})
 	}
 	if p.Signed == 3 {
 		f.add(model.Flag{T: p.T, Sev: 3, Rule: "tampered", App: p.App, Title: p.Exe + " was changed after its maker signed it",
 			Why:    "The file's signature no longer matches its contents, so something altered it.",
 			Benign: "Game mods and cracks do this. So does a damaged download.",
-			Next:   "Reinstall the program from its official source.", Detail: p.Path})
+			Next:   "Reinstall the program from its official source.", Detail: p.Path, File: p.Path})
 	}
 }
 
@@ -225,7 +230,7 @@ func orUnknown(s string) string {
 
 // Online is called the first time a program ever uses the internet.
 func (f *Flagger) Online(t int64, a *model.AppInfo, host string) {
-	if a == nil || a.Signed != 2 || a.Path == "" || strings.EqualFold(a.Path, OwnPath) {
+	if a == nil || a.Signed != 2 || a.Path == "" || Own(a.Path) {
 		return
 	}
 	f.mu.Lock()
@@ -249,7 +254,7 @@ func (f *Flagger) Online(t int64, a *model.AppInfo, host string) {
 	}
 	f.add(model.Flag{T: t, Sev: sev, Rule: "online", App: a.ID, Title: a.Name + " went online for the first time", Why: why,
 		Benign: "Indie games, mods and your own tools are often unsigned.",
-		Next:   "Check you recognise the program and who it is talking to.", Detail: d})
+		Next:   "Check you recognise the program and who it is talking to.", Detail: d, File: a.Path})
 }
 
 func (f *Flagger) Listening(t int64, a *model.AppInfo, port uint16, proto string) {
@@ -274,7 +279,7 @@ func (f *Flagger) Listening(t int64, a *model.AppInfo, port uint16, proto string
 	f.add(model.Flag{T: t, Sev: sev, Rule: "listen", App: a.ID, Title: a.Name + " now accepts connections from your network",
 		Why:    fmt.Sprintf("It opened %s port %d to other devices, which it hadn't done before.", proto, port),
 		Benign: "Games, casting apps, and developer tools do this.",
-		Next:   "Fine if you use it for multiplayer or sharing. Otherwise look at its settings.", Detail: a.Path})
+		Next:   "Fine if you use it for multiplayer or sharing. Otherwise look at its settings.", Detail: a.Path, File: a.Path})
 }
 
 // Autos compares everything that starts with Windows against last time.
@@ -539,10 +544,6 @@ func (f *Flagger) SetKnown(id string, known bool) *model.Flag {
 	return &c
 }
 
-// This program's own file. It goes online only when asked to, and warning about
-// itself would teach people to wave warnings through.
-var OwnPath, _ = os.Executable()
-
 // Home takes a warning about the home network.
 func (f *Flagger) Home(fl model.Flag) string {
 	f.mu.Lock()
@@ -559,6 +560,28 @@ func (f *Flagger) Archive(ids []string, on bool, now int64) (done []string) {
 			x.Arch = 0
 			if on {
 				x.Arch = now
+			} else if x.Mark < 0 { // back on the list means it counts again
+				x.Mark, x.Print = 0, ""
+			}
+			f.dirty = true
+			done = append(done, id)
+		}
+	}
+	return
+}
+
+// Mark keeps what the person called a flag: 1 a real problem, -1 a false alarm, 0 neither.
+func (f *Flagger) Mark(ids []string, v int) (done []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, id := range ids {
+		if x := f.flags[id]; x != nil {
+			if x.Mark < 0 && v >= 0 { // it was only away because it was called false
+				x.Arch = 0
+			}
+			x.Mark, x.Print = v, ""
+			if v < 0 {
+				x.Print = Print(x.File)
 			}
 			f.dirty = true
 			done = append(done, id)

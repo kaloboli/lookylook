@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"lookylook/internal/flags"
 	"lookylook/internal/model"
 )
 
@@ -20,6 +21,14 @@ type Insight struct {
 	Why   string  `json:"why"`  // the numbers behind it
 	Res   string  `json:"res,omitempty"`
 	Score float64 `json:"score"`
+	Key   string  `json:"key"`            // the program and the kind: what a mark is kept under
+	Arch  bool    `json:"arch,omitempty"` // put away
+	Mark  int     `json:"mark,omitempty"` // 1 the person called it a real problem, -1 a false alarm
+
+	size  float64 // how bad it is, in whatever this kind counts
+	last  int64   // when it last happened, for kinds that happen
+	print string  // which file it is about, for kinds that judge a file
+	gone  bool    // no longer so, only kept because it was put away
 }
 
 type weekUse struct {
@@ -152,16 +161,18 @@ func (h *Hub) Insights() []Insight {
 	for k, a := range h.apps {
 		apps[k] = *a
 	}
-	blame, hangs, worst := map[string]int{}, map[string]int{}, map[string]float32{}
+	blame, hangs, worst, last := map[string]int{}, map[string]int{}, map[string]float32{}, map[string]int64{}
 	for _, i := range h.incs {
 		if i.T0 < now-7*86400_000 {
 			continue
 		}
 		if i.Kind == "hang" {
 			hangs[i.App]++
+			last[i.App+"|hang"] = max(last[i.App+"|hang"], i.T0)
 		}
 		if len(i.Causes) > 0 && i.Causes[0].App != "" && i.Causes[0].App != i.App && i.Causes[0].Score >= .55 && i.Vote >= 0 {
 			blame[i.Causes[0].App]++
+			last[i.Causes[0].App+"|blame"] = max(last[i.Causes[0].App+"|blame"], i.T0)
 			worst[i.Causes[0].App] = max(worst[i.Causes[0].App], i.Worst)
 		}
 	}
@@ -183,8 +194,9 @@ func (h *Hub) Insights() []Insight {
 	week := h.week(now)
 
 	var out []Insight
-	add := func(app, kind string, sev int, score float64, res, text, why string) {
-		out = append(out, Insight{app, kind, sev, text, why, res, score})
+	add := func(app, kind string, sev int, score float64, res, text, why string, size float64) {
+		k := app + "|" + kind
+		out = append(out, Insight{App: app, Kind: kind, Sev: sev, Text: text, Why: why, Res: res, Score: score, Key: k, size: size, last: last[k]})
 	}
 	for k, l := range cur {
 		a, ok := apps[k]
@@ -220,7 +232,7 @@ func (h *Hub) Insights() []Insight {
 					q = "far more " + resNames[br] + " than usual"
 				}
 				add(k, "busy", 2, 60+min(best, 20)+v/busyFrom[br], model.ResKeys[br], q,
-					fmt.Sprintf("%s over the last minute. It normally stays under %s.", model.UpFirst(resFmt(br, v)), resFmt(br, max(hi[br], resFloor[br]))))
+					fmt.Sprintf("%s over the last minute. It normally stays under %s.", model.UpFirst(resFmt(br, v)), resFmt(br, max(hi[br], resFloor[br]))), v)
 			}
 		}
 		if m := mem[k]; len(m) >= 40 && from > 0 {
@@ -229,45 +241,46 @@ func (h *Hub) Insights() []Insight {
 			end := float64(model.Median(m[len(m)-min(5, len(m)):]))
 			start := float64(model.Median(m[:min(8, len(m))]))
 			if a1 < a2 && a2 < a3 && end-start > 400 && end > start*1.35 {
-				add(k, "leak", 2, 55+min((end-start)/200, 25), "m", "memory keeps growing", fmt.Sprintf("From %s to %s in %s, without coming back down. Restarting it frees the memory.", model.FmtMB(float32(start)), model.FmtMB(float32(end)), ago(int64(len(m))*60_000)))
+				add(k, "leak", 2, 55+min((end-start)/200, 25), "m", "memory keeps growing", fmt.Sprintf("From %s to %s in %s, without coming back down. Restarting it frees the memory.", model.FmtMB(float32(start)), model.FmtMB(float32(end)), ago(int64(len(m))*60_000)), end)
 			}
 		}
 		if n := blame[k]; n > 0 {
-			add(k, "blame", min(n, 2), 45+float64(min(n, 20)), "", "blamed for "+model.Plural(n, "lag moment", "lag moments")+" this week", fmt.Sprintf("The longest held things up for %s.", model.FmtMs(float64(worst[k]))))
+			add(k, "blame", min(n, 2), 45+float64(min(n, 20)), "", "blamed for "+model.Plural(n, "lag moment", "lag moments")+" this week", fmt.Sprintf("The longest held things up for %s.", model.FmtMs(float64(worst[k]))), float64(worst[k]))
 		}
 		if n := hangs[k]; n > 0 {
-			add(k, "hang", 1, 34, "", "stopped responding "+model.Plural(n, "time", "times")+" this week", "Windows marked its window as not responding.")
+			add(k, "hang", 1, 34, "", "stopped responding "+model.Plural(n, "time", "times")+" this week", "Windows marked its window as not responding.", float64(n))
 		}
 		if l.starts >= 5 {
-			add(k, "respawn", 2, 48, "c", fmt.Sprintf("started %d times in 10 minutes", l.starts), "A program that keeps starting and stopping is often failing, or being called by something else.")
+			add(k, "respawn", 2, 48, "c", fmt.Sprintf("started %d times in 10 minutes", l.starts), "A program that keeps starting and stopping is often failing, or being called by something else.", float64(l.starts))
 		}
-		if !sys && a.Signed == 2 {
+		if !sys && a.Signed == 2 && !flags.Own(a.Path) {
 			s := "has no publisher"
 			if a.First > now-3*86400_000 {
 				s = "new, and has no publisher"
 			}
-			add(k, "unsigned", 2, 42, "", s, "The file isn't signed, so nobody vouches for who made it. Common for small free tools.")
+			add(k, "unsigned", 2, 42, "", s, "The file isn't signed, so nobody vouches for who made it. Common for small free tools.", 0)
+			out[len(out)-1].print = flags.Print(a.Path)
 		} else if !sys && a.First > now-2*86400_000 && a.First > h.started-60_000 && h.started-h.oldest() > 86400_000 {
-			add(k, "new", 1, 30, "", "new on this PC", "First seen "+time.UnixMilli(a.First).Format("Mon 15:04")+".")
+			add(k, "new", 1, 30, "", "new on this PC", "First seen "+time.UnixMilli(a.First).Format("Mon 15:04")+".", 0)
 		}
 		if !sys && a.Tag != "security" && a.Tag != "hardware" && l.mem >= 700 {
 			switch {
 			case a.Front > 0 && now-a.Front > 45*60_000:
-				add(k, "idle", 1, 36+min(l.mem/500, 14), "m", fmt.Sprintf("holding %s, unused for %s", model.FmtMB(float32(l.mem)), ago(now-a.Front)), "It hasn't been the window in front since then. Closing it gives the memory back.")
+				add(k, "idle", 1, 36+min(l.mem/500, 14), "m", fmt.Sprintf("holding %s, unused for %s", model.FmtMB(float32(l.mem)), ago(now-a.Front)), "It hasn't been the window in front since then. Closing it gives the memory back.", l.mem)
 			}
 		}
 		if v := l.sum10[model.ResC] / max(secs10, 1); !sys && !l.front && v >= 2.5 && secs10 >= 300 && a.Tag != "security" && a.Tag != "game" {
-			add(k, "back", 1, 38+min(v, 20), "c", "busy in the background", fmt.Sprintf("%s of the processor on average for %s, without being in front.", pctS(v), ago(int64(secs10)*1000)))
+			add(k, "back", 1, 38+min(v, 20), "c", "busy in the background", fmt.Sprintf("%s of the processor on average for %s, without being in front.", pctS(v), ago(int64(secs10)*1000)), v)
 		}
 		if w := week[k]; w != nil {
 			if w.day[0] >= 3e9 {
-				add(k, "net", 1, 28+min(w.day[0]/1e9, 15), "n", "moved "+model.FmtBytes(w.day[0])+" in 24 h", "Received and sent together.")
+				add(k, "net", 1, 28+min(w.day[0]/1e9, 15), "n", "moved "+model.FmtBytes(w.day[0])+" in 24 h", "Received and sent together.", w.day[0])
 			}
 			if w.day[1] >= 25e9 {
-				add(k, "ssd", 1, 32, "d", "wrote "+model.FmtBytes(w.day[1])+" in 24 h", "Heavy writing wears an SSD slowly. Fine for downloads and recordings, odd for anything else.")
+				add(k, "ssd", 1, 32, "d", "wrote "+model.FmtBytes(w.day[1])+" in 24 h", "Heavy writing wears an SSD slowly. Fine for downloads and recordings, odd for anything else.", w.day[1])
 			}
 			if kwh := w.J / 3.6e6; kwh >= .5 {
-				add(k, "power", 1, 20+min(kwh, 10), "p", fmt.Sprintf("used %.1f kWh this week", kwh), "Its share of the measured watts, added up.")
+				add(k, "power", 1, 20+min(kwh, 10), "p", fmt.Sprintf("used %.1f kWh this week", kwh), "Its share of the measured watts, added up.", kwh)
 			}
 		}
 	}
@@ -298,8 +311,8 @@ func (h *Hub) About(id string) any {
 		return nil
 	}
 	ins := []Insight{}
-	for _, i := range h.Insights() {
-		if i.App == id {
+	for _, i := range h.Findings() {
+		if i.App == id && !i.gone {
 			ins = append(ins, i)
 		}
 	}
