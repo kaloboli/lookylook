@@ -546,7 +546,7 @@ button.wnode:hover{background:var(--raise)}
 .wnode small{color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums}
 .wline{text-align:center;min-width:0}
 .wline .wt{display:block;font-size:13px;font-variant-numeric:tabular-nums}
-.wline i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--r-n),var(--s1));margin:5px 0}
+.wline i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--r-n),var(--r-x));margin:5px 0}
 .wline small{display:block;min-height:1.4em;color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wline.weak .wt{color:var(--warn);font-weight:700}
 .wline.weak i{height:5px;margin:4px 0;background:repeating-linear-gradient(90deg,var(--warn) 0 12px,transparent 12px 18px)}

@@ -37,7 +37,7 @@ const HOT = { frames: 'frames', cpu: 'cpu', gpu: 'gpu', mem: 'mem', disk: 'disk'
 function buildLanes() {
   const box = $('#labels'); box.replaceChildren();
   for (const k of shown) {
-    const l = LANES[k], e = el(l.res ? 'button' : 'div', 'lane'); e.dataset.lane = k; e.style.setProperty('--c', `var(${l.res ? RES[l.res].col : '--s1'})`);
+    const l = LANES[k], e = el(l.res ? 'button' : 'div', 'lane'); e.dataset.lane = k; e.style.setProperty('--c', `var(${l.res ? RES[l.res].col : '--r-x'})`);
     l.e = { box: e, v: el('b', 'v'), s: el('span', 's'), list: el('div', 'parts') };
     const n = el('span', 'n', l.name); if (l.res) n.prepend(swatch(l.res));
     add(e, n, l.e.v, add(el('span', 'k'), l.b ? el('i', 'pale') : null, l.e.s), l.e.list);
@@ -71,7 +71,7 @@ const T = x => S.view[0] + x / W * (S.view[1] - S.view[0]);
 
 function draw() {
   const f = fit(cv); if (!f) return; const g = f.g; W = f.w; H = f.h;
-  const C = { line: css('--line'), own: css('--s1'), ink2: css('--ink2'), ink3: css('--ink3'), lag: css('--lag'), panel: css('--halo') };
+  const C = { line: css('--line'), own: css('--r-x'), ink2: css('--ink2'), ink3: css('--ink3'), lag: css('--lag'), panel: css('--halo') };
   const [v0, v1] = S.view, step = S.pts.length > 1 ? median(S.pts.slice(-200).map((p, i, a) => i ? p.t - a[i - 1].t : 1000)) : 1000;
   const pts = S.pts.filter(p => p.t >= v0 - step * 2 && p.t <= v1 + step), hot = S.open && S.inc.get(S.open);
   const wide = 4.6, unit = (H - AX) / shown.reduce((s, k) => s + (k === S.lens ? wide : 1), 0);
@@ -300,7 +300,7 @@ function drawFlow() {
   for (const o of list) {
     const g = mk('g', { class: 'fnode', tabindex: 0, role: 'button', 'data-a': o.k }), name = o.k === '#win' ? 'Windows itself' : o.k === '#rest' ? 'Everything else' : app(o.k).name, cy = o.y + o.bh / 2;
     const main = RK.filter(r => o.v[r]).sort((a, b) => o.v[b] / R[b].full - o.v[a] / R[a].full)[0];
-    g.append(mk('rect', { x: 0, y: o.y - 3, width: x0, height: o.bh + 6, fill: 'transparent' }), mk('rect', { x: x0, y: o.y + (o.bh - Math.max(3, o.h)) / 2, width: bw, height: Math.max(3, o.h), rx: 4, fill: css('--s1') }));
+    g.append(mk('rect', { x: 0, y: o.y - 3, width: x0, height: o.bh + 6, fill: 'transparent' }), mk('rect', { x: x0, y: o.y + (o.bh - Math.max(3, o.h)) / 2, width: bw, height: Math.max(3, o.h), rx: 4, fill: css('--r-x') }));
     const fo = mk('foreignObject', { x: 14, y: cy - 13, width: x0 - 24, height: 26 }), d = el('div', 'flab'); add(d, el('span', '', name), el('small', '', main ? RES[main].fmt(o.v[main]) : ''), o.k === '#rest' ? null : icon(o.k)); fo.append(d); g.append(fo);
     const open = () => o.k[0] === '#' ? toast(o.k === '#win' ? 'The many small parts of Windows, added together' : 'Every other program, added together') : go('program', o.k, main || 'c');
     g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); }; if (o.k[0] !== '#') g.ctx = () => appMenu(o.k, main);
@@ -346,7 +346,7 @@ function drawDial() {
   // the last hour, clockwise, ending at the top
   const pts = S.hour || [], a = t => (t - now + 3600e3) / 3600e3 * Math.PI * 2 - Math.PI / 2;
   g.lineWidth = 12; g.strokeStyle = css('--raise'); g.beginPath(); g.arc(cx, cy, R + 20, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = 12; for (const p of pts) { const q = Math.max(p.c, p.g) / 100; g.globalAlpha = .2 + .8 * q; g.strokeStyle = css('--s1'); g.beginPath(); g.arc(cx, cy, R + 20, a(p.t), a(p.t + (S.hourStep || 6000)) + .002); g.stroke(); } g.globalAlpha = 1;
+  g.lineWidth = 12; for (const p of pts) { const q = Math.max(p.c, p.g) / 100; g.globalAlpha = .2 + .8 * q; g.strokeStyle = css('--r-x'); g.beginPath(); g.arc(cx, cy, R + 20, a(p.t), a(p.t + (S.hourStep || 6000)) + .002); g.stroke(); } g.globalAlpha = 1;
   g.strokeStyle = css('--lag'); g.lineWidth = 16; for (const i of S.inc.values()) if (i.t1 > now - 3600e3) { const s = a(Math.max(i.t0, now - 3600e3)); g.beginPath(); g.arc(cx, cy, R + 20, s, Math.max(s + .02, a(i.t1))); g.stroke(); }
   g.fillStyle = css('--ink3'); g.font = face(11); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('now', cx, cy - R - 36); g.fillText('30 min ago', cx, cy + R + 37);

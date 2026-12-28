@@ -52,7 +52,7 @@ function general() {
   if (S.page === 'board') out.push({ t: 'Explain what’s shown with Claude', k: 'E', fn: () => explain(scope()) }, past ? { t: 'Back to live', k: 'Space', fn: () => goLive() } : { t: 'Pause here', k: 'Space', fn: () => pin(S.last.t) }, SEP);
   else out.push({ t: 'Go to the board', k: 'Esc', fn: () => go('board') }, SEP);
   out.push({ t: 'Back', k: 'side button', fn: () => history.back() }, { t: 'Forward', k: 'side button', fn: () => history.forward() }, SEP,
-    { t: isDark() ? 'Switch to light' : 'Switch to dark', k: 'D', fn: flipMode }, { t: 'Next theme', k: 'T', fn: () => nextLook(1) }, { t: 'Themes, fonts, icons and readings', fn: () => go('settings', 'look') },
+    { t: isDark() ? 'Switch to light' : 'Switch to dark', k: 'D', fn: flipMode }, { t: 'Next style', k: 'T', fn: () => nextLook(1) }, { t: 'Next chart colours', k: 'C', fn: () => nextCharts(1) }, { t: 'Styles, chart colours, fonts and icons', fn: () => go('settings', 'look') },
     { t: 'Mouse and keyboard', k: '?', fn: help }, { t: 'Settings', fn: () => go('settings') });
   return out;
 }
@@ -162,7 +162,7 @@ function stepLag(d) {
 }
 
 const KEYS = [['Mouse', [['Main wheel', 'Zoom in and out where the pointer is'], ['Thumb wheel', 'Move back and forward in time. In Who uses what and Dial it steps through seconds'], ['Column names', 'Sort by that column. Click again to turn it round'], ['Side buttons', 'Back and forward through where you’ve been, zooms and rewinds included'], ['Drag', 'Select a stretch, then explain or zoom'], ['Hold the wheel and drag', 'Pull the timeline along'], ['Click the wheel', 'Back to live'], ['Right-click', 'Everything you can do with the thing under the pointer']]],
-  ['Keyboard', [['Space', 'Pause, or back to live'], ['E', 'Explain what’s shown with Claude'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next theme, and the one before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['?', 'This list']]]];
+  ['Keyboard', [['Space', 'Pause, or back to live'], ['E', 'Explain what’s shown with Claude'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next style, and the one before'], ['C, Shift C', 'Next chart colours, and the ones before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['?', 'This list']]]];
 function keyList() { return KEYS.map(([n, l]) => { const d = el('div', 'keys2'); d.append(el('h3', '', n)); const t = el('dl'); for (const [a, b] of l) t.append(el('dt', '', a), el('dd', '', b)); d.append(t); return d; }); }
 function help() { const h = $('#help'); if (!h.hidden) { h.hidden = true; return; } const b = el('div', 'helpbox'); add(b, add(el('header'), el('h2', '', 'Mouse and keyboard'), btn('ghost', 'Close', () => { h.hidden = true; })), add(el('div', 'helpcols'), ...keyList()), el('p', 'fine', 'On an MX Master, the gesture button and the haptic panel send nothing by themselves. In Logi Options+ you can give them any of these keys.')); h.replaceChildren(b); h.hidden = false; h.onclick = e => { if (e.target === h) h.hidden = true; }; b.querySelector('button').focus(); }
 
@@ -175,6 +175,7 @@ document.addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey || !$('#menu').hidden) return; const k = e.key;
   if (k === '?') return help(); if (k === '/') { const f = $('#page:not([hidden]) .filter, #board:not([hidden]) .filter'); if (f) { e.preventDefault(); f.focus(); } return; }
   if (k === 't' || k === 'T') { e.preventDefault(); return nextLook(e.shiftKey ? -1 : 1); }
+  if (k === 'c' || k === 'C') { e.preventDefault(); return nextCharts(e.shiftKey ? -1 : 1); }
   if (k === 'Delete' && tuckKey(e)) return e.preventDefault();
   if (k === 'd' || k === 'D') { e.preventDefault(); return flipMode(); }
   if (S.page !== 'board') return; const act = { e: () => explain(scope()), z: () => S.sel ? zoomSel() : 0, l: () => stepLag(e.shiftKey ? 1 : -1), '+': () => zoom(.5, -100), '=': () => zoom(.5, -100), '-': () => zoom(.5, 100), 1: () => setLook('lanes'), 2: () => setLook('score'), 3: () => setLook('flow'), 4: () => setLook('dial') }[k.toLowerCase()];

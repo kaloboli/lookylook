@@ -20,11 +20,34 @@ function mineCss(only) {
   e.textContent = [...new Set([only, kindOf(now)])].filter(k => k in STYLE.KINDS).map(of).join('');
   if (now.startsWith('mine-')) store('minecss', of(kindOf(now))); // early.js puts it back before anything is drawn
 }
+
+// ---------- the colours of the charts and readings ----------
+// A choice of their own, whatever the window looks like. 'auto' leaves them to the window's style (themes.css).
+const chartsNow = () => { const v = store('charts') || 'auto'; return v === 'auto' || hueKind(v) in STYLE.HUES && (v.startsWith('mine-') || STYLE.chartOf(v)) ? v : 'auto'; }, hueKind = id => id.replace(/^mine-/, '').split('-')[0];
+const myCharts = kind => { const p = STYLE.CHARTS[kind][kind === 'mono' ? 1 : 0], m = (store('mycharts') || {})[kind] || {}; return { kind, h: (m.h || p[2]).slice(), k: m.k ?? p[3] }; };
+const plain = dark => dark ? { panels: ['#000000'], lag: '#ff7a2b' } : { panels: ['#ffffff'], lag: '#cb4700' }, walls = new Map(); // high contrast's card and its orange
+function wallOf(id, dark) {
+  const kind = kindOf(id); if (!(kind in STYLE.KINDS)) return plain(dark);
+  const own = id.startsWith('mine-'), m = own ? mineOf(kind) : 0, p = own ? [m.a, m.b, m.k] : STYLE.PRESETS[kind].find(x => `${kind}-${x[0]}` === id).slice(2), key = [kind, dark, ...p].join(); let w = walls.get(key);
+  if (!w) { const { v, panels } = STYLE.make(kind, ...p, dark); if (walls.size > 40) walls.clear(); walls.set(key, w = { panels, lag: v.lag }); } return w;
+}
+// Gives an element, the whole page or a preview, the chosen chart colours, worked out for the window style behind them.
+function dye(e, look = lookNow(), id = chartsNow()) {
+  const c = id === 'auto' ? null : id.startsWith('mine-') ? myCharts(hueKind(id)) : STYLE.chartOf(id), v = c && STYLE.hues(c, wallOf(look, isDark()), isDark());
+  for (const [n] of STYLE.LANE) v ? e.style.setProperty('--r-' + n, v['r-' + n]) : e.style.removeProperty('--r-' + n);
+}
+function charts(id) { const now = chartsNow(); if (id !== now) S.hues = id === 'auto' ? null : hueKind(id); store('charts', id); theme(lookNow()); }
+const ALLCHARTS = Object.entries(STYLE.CHARTS).flatMap(([kind, l]) => l.map(([id, name]) => [`${kind}-${id}`, name, kind]));
+function nextCharts(d) {
+  const was = chartsNow(), all = [['auto', 'The style picks the chart colours'], ...ALLCHARTS], own = was.startsWith('mine-'), i = own ? all.findLastIndex(l => l[2] === hueKind(was)) + (d < 0) : all.findIndex(l => l[0] === was), n = all[(i + d + all.length) % all.length];
+  charts(n[0]); toast(n[0] === 'auto' ? n[1] : `${STYLE.HUES[n[2]].name}: ${n[1]}`, () => charts(was));
+}
+
 const modeNow = () => { const m = store('mode'); return MODES.some(x => x[0] === m) ? m : 'dark'; }, isDark = () => root.dataset.mode !== 'light';
 function theme(v, m) {
   if (v !== root.dataset.theme) S.kind = kindOf(v) in STYLE.KINDS ? kindOf(v) : S.kind || kindOf(root.dataset.theme); // the picker shows the kind of what's on
-  if (m) store('mode', m); m = modeNow(); root.dataset.theme = v; root.dataset.kind = kindOf(v); root.dataset.mode = m === 'system' ? (daylight.matches ? 'light' : 'dark') : m; store('theme', v); { const e = $('meta[name=theme-color]'); if (e) e.content = css('--page'); } frameTone(); optics();
-  if (!S.last) return; if (S.page === 'board') { paint(); drawDay(); side(); lagList(); lookList(); } else if (S.page === 'settings') { const y = $('#page').scrollTop, a = document.activeElement, at = a && (a.dataset.look ? `[data-look="${a.dataset.look}"]` : a.dataset.slide && `[data-slide=${a.dataset.slide}]`); settingsPage(); $('#page').scrollTop = y; const e = at && $(at); if (e) e.focus({ preventScroll: true }); } else route(true);
+  if (m) store('mode', m); m = modeNow(); root.dataset.theme = v; root.dataset.kind = kindOf(v); root.dataset.mode = m === 'system' ? (daylight.matches ? 'light' : 'dark') : m; store('theme', v); dye(root); { const e = $('meta[name=theme-color]'); if (e) e.content = css('--page'); } frameTone(); optics();
+  if (!S.last) return; if (S.page === 'board') { paint(); drawDay(); side(); lagList(); lookList(); } else if (S.page === 'settings') { const y = $('#page').scrollTop, a = document.activeElement, at = a && (a.dataset.look ? `[data-look="${a.dataset.look}"]` : a.dataset.hue ? `[data-hue="${a.dataset.hue}"]` : a.dataset.slide && `[data-slide=${a.dataset.slide}]`); settingsPage(); $('#page').scrollTop = y; const e = at && $(at); if (e) e.focus({ preventScroll: true }); } else route(true);
 }
 function setMode(m) { const was = modeNow(); if (m === was) return; theme(lookNow(), m); toast(m === 'system' ? `Same as Windows, ${isDark() ? 'dark' : 'light'} now` : MODES.find(x => x[0] === m)[1], () => theme(lookNow(), was)); }
 const flipMode = () => setMode(isDark() ? 'light' : 'dark');
@@ -66,7 +89,7 @@ function amountTile([k, name, note]) {
 
 // A small board drawn with the look's own names, so the picture can't lie.
 function lookTile(k, name) {
-  const b = el('button', 'lktile'), p = el('span', 'lkp'), on = k === lookNow(), P = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); p.dataset.theme = k; p.dataset.kind = kindOf(k); p.dataset.mode = root.dataset.mode; if (fontNow()) p.style.setProperty('--font', store('font').css); b.dataset.look = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+  const b = el('button', 'lktile'), p = el('span', 'lkp'), on = k === lookNow(), P = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); p.dataset.theme = k; p.dataset.kind = kindOf(k); p.dataset.mode = root.dataset.mode; dye(p, k); if (fontNow()) p.style.setProperty('--font', store('font').css); b.dataset.look = k; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
   P.setAttribute('viewBox', '0 0 100 48'); P.setAttribute('preserveAspectRatio', 'none'); P.setAttribute('aria-hidden', 'true');
   const wave = (s, a, y) => Array.from({ length: 26 }, (_, i) => `${i ? 'L' : 'M'}${i * 4},${(y - a * (.5 + .5 * Math.sin(i * s + a) * Math.cos(i * .7 + s))).toFixed(1)}`).join('');
   const line = (d, c, w) => { const x = document.createElementNS(P.namespaceURI, 'path'); x.setAttribute('d', d); x.setAttribute('vector-effect', 'non-scaling-stroke'); x.style.cssText = `fill:none;stroke:var(${c});stroke-width:${w}px`; P.append(x); }, bar = document.createElementNS(P.namespaceURI, 'rect'); for (const [a, v] of [['x', 58], ['y', 0], ['width', 5], ['height', 48]]) bar.setAttribute(a, v); bar.style.cssText = 'fill:var(--lag);opacity:.4'; P.append(bar);
@@ -75,20 +98,43 @@ function lookTile(k, name) {
   add(p, el('em', '', 'Smooth for 3 min'), add(el('span', 'lkm'), l, P), s); add(b, p, el('b', '', name)); b.onclick = () => { const was = lookNow(); if (was === k) return; theme(k); toast(name, () => theme(was)); }; return b;
 }
 // Sliders that show what they do: the tile beside them, and the whole window, change as you drag.
+const wheel = `linear-gradient(90deg,${Array.from({ length: 25 }, (_, i) => STYLE.oklch(.72, .17, STYLE.atHue(i * 306 / 24))).join(',')})`, swatchOf = (h, k = 1) => STYLE.oklch(.72, .17 * k, h);
+function slider(name, key, m, get, set, drag, done) { // get and set a hue, or without them the strength
+  const l = el('label', '', name), i = el('input'), hue = !!get, show = () => i.style.setProperty('--knob', hue ? swatchOf(get()) : swatchOf(m.a ?? m.h[0], m.k)); i.type = 'range'; i.dataset.slide = key; i.min = 0; i.max = hue ? 306 : 100; i.value = hue ? STYLE.toPlace(get()) : m.k * 100;
+  i.style.setProperty('--track', hue ? wheel : `linear-gradient(90deg,#8a8a8a,${swatchOf(m.a ?? m.h[0])})`); show(); let q; i.oninput = () => { hue ? set(STYLE.atHue(+i.value)) : m.k = i.value / 100; show(); cancelAnimationFrame(q); q = requestAnimationFrame(drag); }; i.onchange = () => { cancelAnimationFrame(q); drag(); done(); }; return add(l, i);
+}
+const NOORANGE = 'Drag to make your own. There is no orange, because orange always means lag';
 function diyTile(kind) {
-  mineCss(kind); const id = 'mine-' + kind, m = mineOf(kind), b = lookTile(id, 'Your own'), box = el('div', 'diy'), wheel = Array.from({ length: 25 }, (_, i) => STYLE.oklch(.72, .17, STYLE.atHue(i * 306 / 24))).join(',');
-  const slide = (name, key, max, track, now) => { const l = el('label', '', name), i = el('input'); i.type = 'range'; i.dataset.slide = key; i.min = 0; i.max = max; i.value = now; i.style.setProperty('--track', track); const show = () => i.style.setProperty('--knob', key === 'k' ? STYLE.oklch(.72, .17 * m.k, m.a) : STYLE.oklch(.72, .17, m[key])); show(); i.oninput = () => { m[key] = key === 'k' ? i.value / 100 : STYLE.atHue(+i.value); show(); store('mine', { ...(store('mine') || {}), [kind]: m }); cancelAnimationFrame(diyTile.q); diyTile.q = requestAnimationFrame(() => { mineCss(kind); if (lookNow() !== id) store('theme', id); root.dataset.theme = id; root.dataset.kind = kind; frameTone(); b.setAttribute('aria-checked', 'true'); }); }; i.onchange = () => theme(id); return add(l, i); };
-  add(box, slide(STYLE.KINDS[kind].two ? 'First colour' : 'Colour', 'a', 306, `linear-gradient(90deg,${wheel})`, STYLE.toPlace(m.a))); if (STYLE.KINDS[kind].two) box.append(slide('Second colour', 'b', 306, `linear-gradient(90deg,${wheel})`, STYLE.toPlace(m.b))); box.append(slide('Strength', 'k', 100, `linear-gradient(90deg,#8a8a8a,${STYLE.oklch(.72, .17, m.a)})`, m.k * 100));
-  const f = document.createDocumentFragment(); f.append(b, add(el('div', 'diyw'), box, el('small', '', 'Drag to make your own. There is no orange, because orange always means lag'))); return f;
+  mineCss(kind); const id = 'mine-' + kind, m = mineOf(kind), b = lookTile(id, 'Your own'), box = el('div', 'diy'), two = STYLE.KINDS[kind].two;
+  const drag = () => { store('mine', { ...(store('mine') || {}), [kind]: m }); mineCss(kind); if (lookNow() !== id) store('theme', id); root.dataset.theme = id; root.dataset.kind = kind; dye(root); dye(b.firstChild, id); frameTone(); b.setAttribute('aria-checked', 'true'); }, done = () => theme(id);
+  add(box, slider(two ? 'First colour' : 'Colour', 'a', m, () => m.a, h => { m.a = h; }, drag, done)); if (two) box.append(slider('Second colour', 'b', m, () => m.b, h => { m.b = h; }, drag, done)); box.append(slider('Strength', 'k', m, null, null, drag, done));
+  const f = document.createDocumentFragment(); f.append(b, add(el('div', 'diyw'), box, el('small', '', NOORANGE))); return f;
+}
+// The lanes in a chart style's colours, on the window as it is now.
+function chartTile(id, name) {
+  const b = el('button', 'lktile hue'), p = el('span', 'lkp'), m = el('span', 'lkm'), now = chartsNow(), on = id === now; b.dataset.hue = id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; dye(p, lookNow(), id);
+  STYLE.LANE.forEach(([n, what], i) => { const r = el('span', 'hl'), u = el('u'); r.title = what; r.style.setProperty('--c', `var(--r-${n})`); u.style.width = [62, 86, 74, 34, 48, 70, 55][i] + '%'; add(r, el('b', '', ['23%', '86%', '148 W', '4%', '2.8 MB/s', '23 GB', '144 fps'][i]), add(el('s'), u)); m.append(r); });
+  add(b, add(p, m), el('b', '', name)); b.onclick = () => { const was = chartsNow(); if (was === id) return; charts(id); toast(name, () => charts(was)); }; return b;
+}
+function myChartTile(kind) {
+  const id = 'mine-' + kind, m = myCharts(kind), b = chartTile(id, 'Your own'), box = el('div', 'diy'), n = STYLE.HUES[kind].of;
+  const drag = () => { store('mycharts', { ...(store('mycharts') || {}), [kind]: { h: m.h, k: m.k } }); store('charts', id); dye(root); dye(b.firstChild, lookNow(), id); b.setAttribute('aria-checked', 'true'); }, done = () => { S.hues = kind; theme(lookNow()); };
+  for (let i = 0; i < n; i++) box.append(slider(n === 7 ? STYLE.LANE[i][1] : n === 1 ? 'Colour' : i ? 'Second colour' : 'First colour', 'h' + i, m, () => m.h[i], h => { m.h[i] = h; }, drag, done)); box.append(slider('Strength', 'hk', m, null, null, drag, done)); if (n === 7) box.classList.add('many');
+  const f = document.createDocumentFragment(); f.append(b, add(el('div', 'diyw' + (n === 7 ? ' wide' : '')), box, el('small', '', n === 7 ? 'One slider for each reading. There is no orange, because orange always means lag' : NOORANGE))); return f;
+}
+function hueGrid(kind) {
+  const g = el('div', 'lkgrid'), here = ALLCHARTS.filter(l => l[2] === kind); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Chart colours'); for (const l of here) g.append(chartTile(...l)); g.append(myChartTile(kind)); if (!g.querySelector('[tabindex="0"]')) g.firstChild.tabIndex = 0;
+  g.onkeydown = e => { if (e.target.tagName === 'INPUT') return; const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const n = here[(here.findIndex(l => l[0] === chartsNow()) + d + here.length) % here.length][0]; charts(n); const t = $(`[data-hue=${n}]`); if (t) t.focus({ preventScroll: true }); }; return g;
 }
 function looksBox() {
-  const b = el('div', 'box looks'), g = el('div', 'lkgrid'); b.id = 'looks'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Theme'); const kind = S.kind || (kindOf(lookNow()) in STYLE.KINDS ? kindOf(lookNow()) : 'mono'), here = LOOKS.filter(l => l[2] === kind); for (const l of here) g.append(lookTile(...l)); g.append(diyTile(kind));
+  const b = el('div', 'box looks'), g = el('div', 'lkgrid'); b.id = 'looks'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Theme'); const kind = S.kind || (kindOf(lookNow()) in STYLE.KINDS ? kindOf(lookNow()) : 'mono'), here = LOOKS.filter(l => l[2] === kind); for (const l of here) g.append(lookTile(...l)); g.append(diyTile(kind)); const hk = S.hues || (chartsNow() === 'auto' ? STYLE.pairFor(kindOf(lookNow())).kind : hueKind(chartsNow()));
   g.onkeydown = e => { if (e.target.tagName === 'INPUT') return; const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const i = here.findIndex(l => l[0] === lookNow()), n = here[(i + d + here.length) % here.length][0]; theme(n); const t = $(`[data-look=${n}]`); t && t.focus({ preventScroll: true }); };
   const have = S.fonts || [], fl = FONTS.filter(f => !f[0] || f[0] === 'B612' || have.includes(f[0])), now = fontNow(), sel = el('select', 'ftsel'), own = now && !fl.some(f => f[0] === now);
   sel.setAttribute('aria-label', 'Any other font on this PC'); sel.append(new Option(have.length ? 'Any other on this PC' : 'Reading the fonts on this PC', '')); for (const f of have) if (!fl.some(x => x[0] === f)) sel.append(new Option(f, f, false, f === now)); sel.classList.toggle('on', !!own); sel.onchange = () => { if (sel.value) font(sel.value); };
   if (!S.fonts) { S.fonts = []; api('/api/fonts').then(l => { S.fonts = l || []; if (S.page === 'settings') { const y = $('#page').scrollTop; settingsPage(); $('#page').scrollTop = y; } }).catch(() => { }); }
   return add(b, add(el('div', 'lkh lkmode'), el('h2', '', 'Dark or light'), seg(MODES, modeNow(), setMode, 'Dark or light'), el('span', 'fine2', 'Every style has both. D switches from anywhere')),
     add(el('div', 'lkh'), el('h2', '', 'Style'), el('span', 'fine2', STYLE.KINDS[kind].note + '. T tries the next one from anywhere')), add(el('div', 'kinds'), seg([...Object.entries(STYLE.KINDS).map(([k, v]) => [k, v.name])], kind, k => { S.kind = k; theme(lookNow()); }, 'Kind of style'), radios('kindx', 'For reading', [['contrast', 'High contrast']], lookNow(), ([, n]) => btn('chip', n), theme)), g,
+    add(el('div', 'lkh'), el('h2', '', 'Chart colours'), el('span', 'fine2', STYLE.HUES[hk].note + '. They stay when you change the style. C tries the next one from anywhere')), add(el('div', 'kinds'), seg(Object.entries(STYLE.HUES).map(([k, v]) => [k, v.name]), hk, k => { S.hues = k; theme(lookNow()); }, 'Kind of chart colours'), radios('kindx', 'Or leave it to the style', [['auto', 'Let the style pick']], chartsNow(), ([, n]) => btn('chip', n), charts)), hueGrid(hk),
     add(el('div', 'lkh'), el('h2', '', 'Font'), el('span', 'fine2', 'Each is sized to fit, so nothing gets cut off'), sel), radios('ftgrid', 'Font', fl, now, fontTile, font),
     add(el('div', 'lkh'), el('h2', '', 'Icons')), radios('icgrid', 'Icons', ICONS, iconsNow(), iconTile, icons),
     add(el('div', 'lkh'), el('h2', '', 'Readings'), el('span', 'fine2', 'How a number shows how much it is, in every table')), radios('amgrid', 'Readings', AMOUNTS, amountsNow(), amountTile, amounts));
@@ -126,4 +172,4 @@ function optics() {
 }
 // the rim catches the light nearest the pointer
 function follow(e) { if (glint) return; glint = setTimeout(() => { glint = 0; for (const x of $$('#strip,#side,.panel,.box,#top')) { x.style.setProperty('--mx', e.clientX + 'px'); x.style.setProperty('--my', e.clientY + 'px'); } }, 33); }
-mineCss(); root.dataset.kind = kindOf(root.dataset.theme);
+mineCss(); root.dataset.kind = kindOf(root.dataset.theme); dye(root);

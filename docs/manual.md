@@ -45,7 +45,9 @@ Settings, Looks has six kinds of style: monochrome, two-tone, pastel, gradient, 
 
 ![The board in six styles: monochrome, two-tone and pastel above, gradient, metal and glass below](styles.jpg)
 
-Every style is made for both dark and light, and that's a choice of its own: always dark, always light, or whatever Windows is set to. Press D to switch between dark and light, T for the next preset and Shift and T for the one before. A style changes everything at once: background, panels, buttons, and the colours of every chart, graph and reading. Within a style, a resource has the same colour on every page. Orange always means lag, so the sliders leave it out. The same page has the font (any on this PC, each sized so that nothing gets cut off), four styles of icons, and six ways for a number to show how much it is: bars, coloured squares, gauges, a heat map, rings or nothing at all. Liquid glass bends what is behind the header and menus, and turns still when Windows asks for less motion or transparency.
+Every style is made for both dark and light, and that's a choice of its own: always dark, always light, or whatever Windows is set to. Press D to switch between dark and light, T for the next preset and Shift and T for the one before. The colours of the charts and readings are a choice of their own, so a grey window can have bright lanes. They come in six kinds too: vivid, pastel, muted, two-tone, gradient and monochrome. Each has five presets and one you make yourself. In the first three, every reading has its own slider. C tries the next one and Shift and C the one before. They stay when you change the style, unless you let the style pick them. A resource has the same colour on every page. Orange always means lag, so the sliders leave it out.
+
+The same page has the font (any on this PC, each sized so that nothing gets cut off), four styles of icons, and six ways for a number to show how much it is: bars, coloured squares, gauges, a heat map, rings or nothing at all. Liquid glass bends what is behind the header and menus, and turns still when Windows asks for less motion or transparency.
 
 ## Archiving
 

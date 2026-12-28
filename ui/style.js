@@ -47,28 +47,51 @@ const PRESETS = {
   glass: [['clear', 'Clear', 205, 262, 1], ['dusk', 'Dusk', 300, 345, 1], ['meadow', 'Meadow', 150, 185, 1], ['deep', 'Deep sea', 250, 215, 1], ['smoke', 'Smoke', 260, 260, .12]],
 };
 
-// The six chart colours: processor, graphics, power, disk, network, memory. Neighbours always differ in lightness or in hue.
-function charts(kind, a, b, k, dark) {
-  const up = dark ? [.78, .58, .93, .66, .84, .53] : [.50, .70, .36, .62, .43, .74], c = .17 * k;
+// The colours of the charts and readings are a choice of their own, so a grey window can have bright lanes.
+// Seven of them, in the order of the lanes: h holds one hue for each, or the one or two that all are made from.
+const LANE = [['c', 'Processor'], ['g', 'Graphics'], ['p', 'Power'], ['d', 'Disk'], ['n', 'Network'], ['m', 'Memory'], ['x', 'Frames and ping']];
+const HUES = {
+  vivid: { name: 'Vivid', note: 'A clear colour for each reading', of: 7 },
+  soft: { name: 'Pastel', note: 'A light colour for each reading', of: 7 },
+  muted: { name: 'Muted', note: 'A calm colour for each reading', of: 7 },
+  duo: { name: 'Two-tone', note: 'Two colours that take turns', of: 2 },
+  blend: { name: 'Gradient', note: 'Colours that run from one into the other', of: 2 },
+  mono: { name: 'Monochrome', note: 'One colour in many shades', of: 1 },
+};
+const CHARTS = {
+  vivid: [['spectrum', 'Spectrum', [252, 148, 96, 325, 212, 292, 178], .9], ['neon', 'Neon', [195, 128, 335, 100, 285, 160, 255], 1], ['tropic', 'Tropic', [178, 100, 355, 232, 135, 310, 205], .9], ['candy', 'Candy', [335, 215, 95, 295, 165, 10, 262], .9], ['deep', 'Deep sea', [235, 172, 280, 120, 205, 320, 150], .8]],
+  soft: [['spectrum', 'Spectrum', [252, 148, 96, 325, 212, 292, 178], 1], ['sherbet', 'Sherbet', [345, 175, 96, 290, 220, 140, 10], 1], ['meadow', 'Meadow', [145, 95, 235, 340, 185, 295, 120], 1], ['dawn', 'Dawn', [300, 95, 215, 5, 165, 262, 335], 1], ['mist', 'Mist', [240, 165, 300, 95, 205, 345, 270], .75]],
+  muted: [['slate', 'Slate', [245, 150, 90, 330, 200, 290, 175], 1], ['garden', 'Garden', [140, 95, 230, 350, 175, 300, 120], 1], ['harbour', 'Harbour', [225, 90, 180, 10, 255, 135, 205], 1], ['heather', 'Heather', [305, 160, 265, 95, 340, 210, 285], 1], ['clay', 'Clay', [15, 100, 195, 340, 125, 250, 88], 1]],
+  duo: [['volt', 'Violet and lime', [290, 122], 1], ['reef', 'Blue and aqua', [262, 185], 1], ['arcade', 'Blue and pink', [255, 350], 1], ['casino', 'Emerald and gold', [160, 94], .95], ['berry', 'Pink and mint', [340, 165], .9]],
+  blend: [['aurora', 'Aurora', [290, 165], 1], ['ultraviolet', 'Ultraviolet', [250, 345], 1], ['lagoon', 'Lagoon', [262, 145], 1], ['orchid', 'Orchid', [225, 10], 1], ['meadow', 'Lime and teal', [105, 215], 1]],
+  mono: [['ink', 'Ink', [260], 0], ['cobalt', 'Cobalt', [264], 1], ['emerald', 'Emerald', [160], .9], ['violet', 'Violet', [296], 1], ['rose', 'Rose', [5], .95]],
+};
+// What a window style starts with: bright lanes, except that a pastel window gets pastel ones.
+const pairOf = kind => kind === 'pastel' ? 'soft' : 'vivid';
+function shades({ kind, h, k }, dark) {
+  const a = safe(h[0]), b = safe(h[1] ?? h[0]), up = dark ? [.78, .58, .93, .66, .84, .54, .72] : [.50, .70, .36, .62, .43, .74, .56], c = .17 * k;
   if (kind === 'mono') return up.map((L, i) => O(L, dark ? c * (L > .9 ? .45 : 1) : c * 1.15, a + (i % 2 ? 6 : -4) * k));
-  if (kind === 'metal') return up.map((L, i) => O(L, (i % 2 ? .035 : .09) * k + .008, i % 2 ? a + 25 : a));
-  if (kind === 'duo') return [[a, .72, .60], [b, .82, .68], [a, .87, .42], [b, .64, .52], [a, .62, .70], [b, .91, .42]].map(([h, d, l]) => O(dark ? d : l, .18 * k, h));
-  if (kind === 'gradient') return [[0, .70, .52], [1, .82, .67], [.5, .90, .42], [.85, .66, .55], [.15, .84, .66], [.6, .62, .48]].map(([t, d, l]) => O(dark ? d : l, .19 * k, between(a, b, t)));
-  const set = kind === 'pastel' ? [[0, .82, .62], [150, .86, .68], [75, .90, .56], [255, .78, .66], [110, .84, .60], [205, .80, .69]] : [[0, .72, .56], [160, .84, .66], [-150, .88, .70], [110, .72, .58], [-90, .80, .62], [55, .74, .56]];
-  return set.map(([d, x, l], i) => O(dark ? x : l, kind === 'pastel' ? .105 * k : .05 + .12 * k, safe(kind === 'glass' && i === 1 && off(a, b) > 40 ? b : a + d)));
+  if (kind === 'duo') return [[a, .72, .60], [b, .82, .68], [a, .87, .42], [b, .64, .52], [a, .62, .70], [b, .91, .42], [a, .80, .50]].map(([x, d, l]) => O(dark ? d : l, .18 * k, x));
+  if (kind === 'blend') return [[0, .70, .52], [1, .84, .67], [.5, .90, .42], [.85, .66, .55], [.2, .84, .66], [.65, .62, .48], [.35, .76, .60]].map(([t, d, l]) => O(dark ? d : l, .19 * k, between(a, b, t)));
+  const step = [0, .05, -.03, .02, .05, -.04, .04], C = { vivid: .19, soft: .10, muted: .075 }[kind] * k, lift = { vivid: 0, soft: .06, muted: -.03 }[kind];
+  return h.map((x, i) => O(Math.min(.93, (dark ? glow(x) : off(x, 100) < 30 ? .68 : .56) + (dark ? lift : lift * .6) + step[i]), C, safe(x)));
 }
 
 // How far apart the chart colours must be. One hue in many shades can only differ in lightness; every lane is named and none cross.
-const bars = (kind, k) => kind === 'mono' || kind === 'metal' || k < .3 ? { near: 8, any: 3, eyes: 5 } : kind === 'pastel' || kind === 'glass' ? { near: 15, any: 7, eyes: 6 } : { near: 13, any: 6, eyes: 6 };
+const bars = (kind, k) => kind === 'mono' || k < .3 ? { near: 7, any: 1.8, eyes: 5 } : kind === 'duo' || kind === 'blend' ? { near: 13, any: 5, eyes: 6 } : kind === 'muted' ? { near: 10, any: 4.5, eyes: 5 } : { near: 13, any: 6, eyes: 6 };
 // Nudges the chart colours until they're readable, clear of each other and clear of lag, also for colour-blind eyes. Moves as little as it can.
 function settle(list, kind, k, panels, lag, dark) {
-  const bar = bars(kind, k), free = kind === 'pastel' || kind === 'glass' ? 6 : 1.5, start = list.map(lch), now = start.map(x => x.slice()), least = dark ? 3.55 : 2.1, over0 = panels.map(lum);
+  const bar = bars(kind, k), free = kind in HUES && HUES[kind].of === 7 ? 4 : 1.5, start = list.map(lch), now = start.map(x => x.slice()), least = dark ? 3.55 : 2.1, over0 = panels.map(lum);
   const facts = x => { const c = O(...x), l = lum(c); return { c, eyes: [null, 'protan', 'deutan'].map(e => seen(c, e)), read: Math.min(...over0.map(p => (Math.max(l, p) + .05) / (Math.min(l, p) + .05))) }; }, lagAt = seen(lag), gap = (x, y) => 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]), miss = (v, min) => v < min ? min - v : 0;
-  const cost = (i, x, fx, all) => { let n = miss(fx.read, least) * 8 + miss(gap(fx.eyes[0], lagAt), 11.3) + Math.abs(x[0] - start[i][0]) * 2 + off(x[2], start[i][2]) * .012; for (let j = 0; j < 6; j++) if (j !== i) { n += miss(gap(fx.eyes[0], all[j].eyes[0]), bar.any + .3); if (Math.abs(i - j) === 1) for (const e of [0, 1, 2]) n += miss(gap(fx.eyes[e], all[j].eyes[e]), (e ? bar.eyes : bar.near) + .3); } return n; };
+  const cost = (i, x, fx, all) => { let n = miss(fx.read, least) * 30 + miss(gap(fx.eyes[0], lagAt), 11.3) + Math.abs(x[0] - start[i][0]) * 2 + off(x[2], start[i][2]) * .012; for (let j = 0; j < 7; j++) if (j !== i) { n += miss(gap(fx.eyes[0], all[j].eyes[0]), bar.any + .3); if (Math.abs(i - j) % 5 === 1) for (const e of [0, 1, 2]) n += miss(gap(fx.eyes[e], all[j].eyes[e]), (e ? bar.eyes : bar.near) + .3); } return n; };
   const all = now.map(facts);
-  for (let round = 0, moved = true; moved && round < 40; round++) { moved = false; for (let i = 0; i < 6; i++) { let best = cost(i, now[i], all[i], all), to = null; for (const dl of [-.06, -.02, 0, .02, .06]) for (const dh of [-free * 3, -free, 0, free, free * 3]) { const x = [Math.min(.96, Math.max(.3, now[i][0] + dl)), now[i][1], wrap(now[i][2] + dh)], fx = facts(x), n = cost(i, x, fx, all); if (n < best - .01) { best = n; to = [x, fx]; } } if (to) { [now[i], all[i]] = to; moved = true; } } }
+  for (let round = 0, moved = true; moved && round < 40; round++) { moved = false; for (let i = 0; i < 7; i++) { let best = cost(i, now[i], all[i], all), to = null; for (const dl of [-.06, -.02, 0, .02, .06]) for (const dh of [-free * 3, -free, 0, free, free * 3]) { const x = [Math.min(.96, Math.max(.3, now[i][0] + dl)), now[i][1], wrap(now[i][2] + dh)], fx = facts(x), n = cost(i, x, fx, all); if (n < best - .01) { best = n; to = [x, fx]; } } if (to) { [now[i], all[i]] = to; moved = true; } } }
   return all.map(x => x.c);
 }
+
+// The colours of a chart style on a given window: { 'r-c': '#…', … }
+function hues(chart, { panels, lag }, dark) { const l = settle(shades(chart, dark), chart.kind, chart.k, panels, lag, dark); return Object.fromEntries(LANE.map(([n], i) => ['r-' + n, l[i]])); }
+const chartOf = id => { const [kind, name] = id.split('-'), p = (CHARTS[kind] || []).find(x => x[0] === name); return p && { kind, h: p[2], k: p[3] }; }, pairFor = kind => chartOf(pairOf(kind) + '-spectrum');
 
 function make(kind, a, b, k, dark) {
   a = safe(a); b = KINDS[kind].two ? safe(b) : a; const v = {}, dir = dark ? 1 : -1, P = (l, c, h) => O(l, c, h ?? a);
@@ -103,7 +126,7 @@ function make(kind, a, b, k, dark) {
   v.soft = rgba(v.s1, dark ? .17 : .12); v.sel = rgba(v.s1, dark ? .16 : .12);
   v.lag = push(dark ? '#ff7a2b' : '#cb4700', panels, 3.2, dir); v.bad = push(dark ? '#ff6b6f' : '#d0232f', all, 4.55, dir); v.warn = push(dark ? '#ffbe2e' : '#a06200', all, 4.55, dir); v.ok = push(dark ? '#3ddc84' : '#0a8542', all, 4.55, dir);
   v.warnf = dark ? v.warn : '#ffb92e'; v.onwarn = '#1b1300'; v.lagbg = rgba(v.lag, dark ? .20 : .13); v.onlag = dark ? '#1d0a00' : '#ffffff'; v.onbad = dark ? '#240406' : '#ffffff';
-  settle(charts(kind, a, b, k, dark), kind, k, panels, v.lag, dark).forEach((c, i) => { v['r-' + 'cgpdnm'[i]] = c; });
+  Object.assign(v, hues(pairFor(kind), { panels, lag: v.lag }, dark));
   v.halo = kind === 'glass' ? (dark ? 'rgba(13,30,48,.72)' : 'rgba(255,255,255,.75)') : near;
   const spot = [['70% 80%', '0% 0%'], ['65% 85%', '100% 8%'], ['75% 70%', '72% 108%'], ['60% 65%', '8% 104%']], blobs = glows.map((g, i) => `radial-gradient(${spot[i][0]} at ${spot[i][1]},${rgba(g, .9)},transparent 72%)`).join(',');
   v.wall = kind === 'gradient' ? `linear-gradient(180deg,${rgba(v.page, 0)} 0%,${rgba(v.page, .35)} 30%,${v.page} 78%),linear-gradient(105deg,${glows.join(',')})`
@@ -114,9 +137,9 @@ function make(kind, a, b, k, dark) {
   v.edge = kind === 'glass' ? (dark ? 'inset 0 1px 0 rgba(255,255,255,.22),inset 0 -18px 28px -26px rgba(255,255,255,.45),0 14px 34px rgba(3,10,18,.30)' : 'inset 0 1px 0 rgba(255,255,255,.95),inset 0 -18px 28px -26px rgba(255,255,255,.9),0 12px 28px rgba(40,70,100,.16)')
     : kind === 'metal' ? (dark ? `inset 0 1px 0 rgba(255,255,255,.20),inset 0 0 0 1px ${rgba(tint, .08)}` : `inset 0 1px 0 #ffffff,0 1px 3px rgba(${sh},.22)`) : dark || kind !== 'gradient' ? 'none' : `0 8px 26px rgba(${sh},.10)`;
   if (kind === 'glass') Object.assign(v, dark ? { 'g-top': 'rgba(20,42,66,.36)', 'g-claude': 'rgba(16,34,54,.76)', 'g-help': 'rgba(16,34,54,.88)', 'g-more': 'rgba(40,66,92,.95)', 'g-rim': 'rgba(255,255,255,.80)', 'g-rim2': 'rgba(255,255,255,.17)' } : { 'g-top': 'rgba(255,255,255,.44)', 'g-claude': 'rgba(246,250,255,.82)', 'g-help': 'rgba(246,250,255,.93)', 'g-more': 'rgba(255,255,255,.95)', 'g-rim': 'rgba(255,255,255,1)', 'g-rim2': 'rgba(255,255,255,.62)' });
-  return { v, behind };
+  return { v, behind, panels };
 }
 const css = (id, kind, a, b, k, dark) => { const { v, behind } = make(kind, a, b, k, dark); return `[data-theme=${id}][data-mode=${dark ? 'dark' : 'light'}]{ /* behind: ${behind.join(' ')} */\n  ${Object.entries(v).map(([n, c]) => `--${n}:${c};`).join('')}\n}`; };
-return { bars, atHue, toPlace, KINDS, PRESETS, make, css, safe, oklch, parse, hex, over, lum, contrast, lch, lin, lab, seen, apart, EYES };
+return { bars, LANE, HUES, CHARTS, hues, chartOf, pairFor, atHue, toPlace, KINDS, PRESETS, make, css, safe, oklch, parse, hex, over, lum, contrast, lch, lin, lab, seen, apart, EYES };
 })();
 if (typeof module !== 'undefined') module.exports = STYLE;
