@@ -5,13 +5,8 @@ on:
 permissions:
   contents: read
 jobs:
-  ways:
+  asgiven:
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        way: [0, 2, 3]
-        rep: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,9 +18,8 @@ jobs:
       - run: go build -trimpath -ldflags "-s -w -H windowsgui" -o LookyLook.exe ./cmd/lookylook
       - shell: powershell
         env:
-          LOOKYLOOK_WAY: ${{ matrix.way }}
+          LOOKYLOOK_QUIET: 1
         run: |
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
-          Start-Process .\LookyLook.exe -ArgumentList '-demo'; Start-Sleep 20
-          Start-Process .\LookyLook.exe -ArgumentList '-memtest' -Wait
+          Copy-Item LookyLook.exe LookyLook-memtest.exe
+          Start-Process .\LookyLook-memtest.exe -Wait
           Get-Content .\LookyLook-memory.txt | % { "RESULT $_" }

@@ -7,6 +7,7 @@ package app
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,11 +15,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 	"unsafe"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/demo"
+	"lookylook/internal/hub"
 	"lookylook/internal/model"
 	"lookylook/internal/win"
 )
@@ -135,7 +137,7 @@ func memTest(out string, port string) error {
 		}
 		fmt.Fprintf(&sb, "  %s: %.1f MB, %.1f%% of one core (%s)\r\n", when, float64(sum)/1048576, float64(cpu)/1e5/secs, strings.Join(s, ", "))
 	}
-	closeWindows()
+	closeOnly(port)
 	time.Sleep(4 * time.Second)
 	for i, y := range ways {
 		link := "http://127.0.0.1:" + port + "/" + y.path
@@ -169,7 +171,7 @@ func memTest(out string, port string) error {
 			time.Sleep(15 * time.Second)
 			line("minimised", family(root), nil, 1)
 		}
-		closeWindows()
+		closeOnly(port)
 		select {
 		case <-gone:
 		case <-time.After(8 * time.Second):
@@ -196,25 +198,72 @@ func memTest(out string, port string) error {
 	return nil
 }
 
+// memTestMain brings its own demo recorder and a folder of its own, so the
+// installed LookyLook, its settings and its recordings stay out of it.
 func memTestMain(ask bool) {
 	self, _ := os.Executable()
 	out := filepath.Join(filepath.Dir(self), "LookyLook-memory.txt")
 	if ask {
-		if running() == "" {
-			say("LookyLook isn't recording. Start it first, then open this again.")
+		if os.Getenv("LOOKYLOOK_QUIET") == "" {
+			if r, _, _ := win.ProcMessageBox.Call(0, win.At(win.UTF16("This opens and closes a LookyLook window with demo data six times, to measure what each style takes with your graphics card. It needs about four minutes. Your own LookyLook isn't touched.\n\nLeave the windows alone until the result opens.")), win.At(win.UTF16("LookyLook memory test")), 0x41); r != 1 {
+				return
+			}
+		}
+		tmp, err := os.MkdirTemp("", "lookylook-memtest")
+		if err != nil {
+			say(err.Error())
 			return
 		}
-		if r, _, _ := win.ProcMessageBox.Call(0, win.At(win.UTF16("This opens and closes LookyLook's window nine times, to measure what each way of drawing it takes. It needs about six minutes. Recording carries on, and nothing on this PC is changed.\n\nLeave the windows alone until the result opens.")), win.At(win.UTF16("LookyLook memory test")), 0x41); r != 1 {
+		defer os.RemoveAll(tmp)
+		os.Setenv("LOCALAPPDATA", tmp)
+		h, err := hub.New(filepath.Join(tmp, "demo"), true)
+		if err != nil {
+			say(err.Error())
 			return
 		}
+		defer h.Close()
+		s, ln, err := NewServer(h)
+		if err != nil {
+			say(err.Error())
+			return
+		}
+		stop := make(chan struct{})
+		defer close(stop)
+		go demo.New(h).Run(1.5, stop)
+		go http.Serve(ln, s)
+		link := s.Link()
+		_, rest, _ := strings.Cut(link, "127.0.0.1:")
+		port, _, _ := strings.Cut(rest, "/")
+		c := exec.Command(self, "-window", link) // signs in once
+		if err := c.Start(); err != nil {
+			say(err.Error())
+			return
+		}
+		go c.Wait()
+		time.Sleep(12 * time.Second)
+		closeOnly(port)
+		time.Sleep(4 * time.Second)
+		if err := memTest(out, port); err != nil {
+			say("The test stopped: " + err.Error())
+			return
+		}
+		if os.Getenv("LOOKYLOOK_QUIET") == "" {
+			exec.Command("notepad.exe", out).Start()
+		}
+		return
 	}
 	if err := memTest(out, "47811"); err != nil {
 		say("The test stopped: " + err.Error())
-		return
 	}
-	if ask {
-		c := exec.Command("notepad.exe", out)
-		c.SysProcAttr = &syscall.SysProcAttr{}
-		c.Start()
+}
+
+func closeOnly(port string) {
+	for i := 0; i < 20; i++ {
+		h, _, _ := pFindWindow.Call(win.At(win.UTF16("LookyLookWindow"+port)), 0)
+		if h == 0 {
+			return
+		}
+		pPostMsg.Call(h, 0x10, 0, 0)
+		time.Sleep(150 * time.Millisecond)
 	}
 }
