@@ -1,0 +1,8 @@
+:root{color-scheme:light dark}
+body{margin:8px 14px;font:13px/1.45 "Segoe UI",sans-serif}
+h1{font-size:15px;margin:0 0 4px}h2{font-size:13px;margin:10px 0 2px}
+nav a,nav b{margin-right:10px}
+main{display:flex;gap:28px;align-items:flex-start}
+table{border-collapse:collapse}td,th{padding:1px 12px 1px 0;text-align:left;font-weight:400;white-space:nowrap}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.s{font-family:Consolas,monospace;letter-spacing:-1px}

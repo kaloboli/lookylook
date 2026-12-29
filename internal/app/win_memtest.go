@@ -108,14 +108,11 @@ func family(root uint32) []part {
 func memTest(out string, port string) error {
 	ways := []struct{ name, args, path string }{
 		{"today's style", "", ""},
-		{"today's style, no graphics card", "--disable-gpu", ""},
-		{"flat", "", "?lean=1"},
-		{"flat, no icons, every 2 s", "", "?lean=2"},
-		{"numbers only, every 5 s", "", "?lean=3"},
 		{"flat, no icons, every 2 s, no graphics card", "--disable-gpu --in-process-gpu", "?lean=2"},
-		{"numbers only, every 5 s, no graphics card", "--disable-gpu --in-process-gpu", "?lean=3"},
-		{"numbers only, all Edge savings", "--disable-gpu --in-process-gpu --js-flags=--optimize-for-size,--max-semi-space-size=1 --disable-extensions --disable-component-update --disable-background-networking --num-raster-threads=1 --enable-low-end-device-mode", "?lean=3"},
+		{"bare text page", "", "lite.html"},
+		{"bare text page, no graphics card", "--disable-gpu --in-process-gpu", "lite.html"},
 		{"empty page, no graphics card", "--disable-gpu --in-process-gpu", "ping"},
+		{"today's style, no graphics card", "--disable-gpu", ""},
 	}
 	if n, err := strconv.Atoi(os.Getenv("LOOKYLOOK_WAY")); err == nil {
 		ways = ways[n : n+1]
