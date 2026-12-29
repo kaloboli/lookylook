@@ -1,0 +1,79 @@
+[Documentation](../README.md) › [How it decides](README.md)
+
+# Lag verdicts
+
+The detector rests on one idea: lag is always something waiting in a queue. It notices the wait, looks at every queue in that same moment, and ranks which one was backed up and by whom. The code is in `detect.go` and, for the internet, `dropout.go`.
+
+## When a moment begins and ends
+
+| Kind | Condition | Seconds in a row to start | Quiet seconds to end |
+| --- | --- | --- | --- |
+| `stutter` | At least one hitch in the game in front | 1 | 3 |
+| `freeze` | Nothing could run for 200 ms or more | 1 | 3 |
+| `hang` | The window in front stopped responding | 1 | 2 |
+| `heat` | Graphics card slowed by heat, or processor at 95 °C or more | 5 | 10 |
+| `vram` | Graphics memory 97% full or more | 6 | 10 |
+| `mem` | Memory, in use or promised, 94% full or more | 4 | 10 |
+| `cpu` | Processor at 92% or more | 4 | 4 |
+| `disk` | A request of 400 ms or more, or 95% busy with requests of 80 ms or more | 3 | 4 |
+
+Internet trouble and hard restarts have rules of their own. A hard restart is recognised from the Windows log (Kernel-Power 41, EventLog 6008) and explained from the last recorded seconds.
+
+What you can feel (stutter, freeze, hang) outranks a resource that is merely full. The same thing again within 30 seconds joins the earlier moment.
+
+## Finding the cause
+
+For each moment the detector compares the seconds around it with how things were before. It considers:
+
+- Windows log entries within 8 seconds
+- driver delays, by driver name
+- a program that jumped in processor, disk or graphics use
+- one core at its limit
+- the processor slowing itself down
+- a slow or failing drive, or a game that is loading
+- memory, graphics memory and heat
+
+Up to four causes are kept, each with its evidence.
+
+| Shown as | Score |
+| --- | --- |
+| Strong match | 0.78 or more |
+| Likely | 0.55 or more |
+| Best guess | Below that |
+
+If nothing fits, the verdict says that no cause was found.
+
+## Which part of the internet failed
+
+Losses less than 60 seconds apart are one event. While something gets lost, LookyLook also pings a second address (9.9.9.9) and the first box past the router, and tries an ordinary secure connection to both internet addresses.
+
+| Verdict | What it takes |
+| --- | --- |
+| The link to your router | At least 4% of router pings lost over the whole event, or a middle answer over 25 ms, and that explains at least half of what was lost further on |
+| Beyond your router, strong match | The second address was silent too |
+| Your line or further on | Told apart by the first box past the router, if it answers |
+| The line was full | A program on this PC, or someone at home, was filling it. A program is blamed only if the connection was busy for at least half of the bad seconds |
+| Nothing to report | Only pings to the first address got lost, or programs went on receiving data. See below |
+
+### Lost pings or a real outage
+
+A lost ping shows that nobody answered a ping, not that the internet is gone. Two other signs decide.
+
+| Sign | How it is read |
+| --- | --- |
+| An ordinary secure connection | Tried in the same second, to 1.1.1.1 (or the address you chose) and 9.9.9.9. The far end has to answer. A connection that only opens doesn't count, because a VPN or virus scanner on the PC can open one while the line is dead |
+| Data your programs receive | It has to come from outside the home network, in at least a quarter of the bad seconds. In an event of fewer than 8 bad seconds, it takes 60%. This sign is used when at least 80% of the pings got lost |
+
+**When pings keep going unanswered:** if at least 10 of the last 30 were lost and the connection worked for at least half of those, LookyLook asks every 5 seconds instead of every second, for half an hour. The time of the ordinary connection stands in for the ping. If that connection fails too, it asks every second again at once.
+
+**What it is called:** “Internet dropped out” takes at least 95% of the pings lost, and “Nothing came back” is said only when nothing did. Less than that is an unstable connection.
+
+When the rules improve, internet moments whose seconds are still on record are judged again on update. One that turns out to be no outage is renamed and archived, never deleted.
+
+## Your yes or no
+
+The answer to **Does this match what you noticed?** is stored with the moment. It does not change the rules by itself. It is there to show which rule needs work.
+
+## How it is tested
+
+Scripted lag is replayed through the detector and every verdict is checked, together with long quiet stretches that must raise no alarm. None of it replaces real hardware.

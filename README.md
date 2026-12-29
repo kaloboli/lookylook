@@ -20,7 +20,7 @@ Task Manager shows what is busy now. By the time you have opened it, the stutter
 
 - It doesn't prove anything. A cause is a judgement based on what happened at the same moment, and it can be wrong.
 - It doesn't speed up your PC by itself, clean anything or close programs.
-- It has no account and no telemetry. Your recordings stay on your PC, unless you ask for an explanation from Claude and send it a stretch yourself. The [privacy part of the manual](docs/manual.md#privacy) lists every connection it makes.
+- It has no account and no telemetry. Your recordings stay on your PC, unless you ask for an explanation from Claude and send it a stretch yourself. [Privacy and safety](docs/how-it-decides/privacy.md) lists every connection it makes.
 
 ## Installing
 
@@ -44,7 +44,7 @@ Some Tuning advice involves the BIOS. Read the risk that is shown with it, and h
 
 ## More
 
-- [Manual](docs/manual.md): every page, where each reading comes from, what is kept and for how long
+- [Documentation](docs/README.md): every page of the app, how it decides, where each reading comes from, and how it is built
 - [Contributing](CONTRIBUTING.md): how to build it, run the demo on Linux or a Mac, and find your way in the code
 - [Reporting a security problem](.github/SECURITY.md)
 
