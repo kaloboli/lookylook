@@ -27,8 +27,8 @@ import (
 // each system, see win_update.go.
 //
 // A release carries update.json, which names the version and the fingerprint of
-// each file, and update.json.sig, its signature. The private key is not kept on
-// GitHub, so getting into the GitHub account isn't enough to reach anyone's PC.
+// each file, and update.json.sig, its signature. GitHub signs, but only for
+// the main branch and after the maintainer approved it, see docs/releasing.md.
 
 var (
 	updateFrom = "https://github.com/kaloboli/lookylook"                                                     // the repository's address, such as https://github.com/someone/lookylook

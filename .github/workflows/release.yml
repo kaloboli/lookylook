@@ -1,12 +1,71 @@
 name: Release
-# Started by hand: Actions, Release, Run workflow.
+# Started by hand: Actions, Release, Run workflow. The first job builds a draft.
+# The second signs and publishes it, after the maintainer has approved that on
+# GitHub. See docs/releasing.md.
 on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency: release
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      sum: ${{ steps.exe.outputs.sum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Check that signing waits for an approval, and only for the main branch
+        run: |
+          at="repos/$GITHUB_REPOSITORY/environments/release"
+          rules="$(gh api "$at" --jq '[.protection_rules[].type]|sort|join(",")')"
+          branches="$(gh api "$at/deployment-branch-policies" --jq '[.branch_policies[].name]|join(",")')"
+          echo "Rules: $rules. Branches: $branches."
+          case ",$rules," in *,required_reviewers,*) ;; *) echo "::error::The environment release has no required reviewer"; exit 1;; esac
+          test "$branches" = main || { echo "::error::The environment release has to be limited to the branch main"; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Read the version
+        id: version
+        run: |
+          v="$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/model/version.go)"
+          test -n "$v"
+          head -1 "docs/changes/$v.md" | grep -q '^- '
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+      - run: go vet ./... && go test ./...
+      - run: go vet . && go test .
+        working-directory: tools/release
+      - run: ./build.sh
+      - id: exe
+        run: |
+          sum="$(sha256sum LookyLook.exe | cut -d' ' -f1)"
+          echo "LookyLook.exe $sum"
+          echo "sum=$sum" >> "$GITHUB_OUTPUT"
+      - name: Leave a draft in place of an earlier one
+        run: |
+          at="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$at?per_page=100" --jq '.[]|select(.tag_name==env.TAG)|"\(.id) \(.draft)"' > found
+          if grep -q false found; then echo "::error::$TAG is out already. Raise the version first"; exit 1; fi
+          while read -r id _; do gh api -X DELETE "$at/$id"; done < found
+          gh release create "$TAG" LookyLook.exe --draft --target "$GITHUB_SHA" --title "LookyLook ${TAG#v}" --notes-file "docs/changes/${TAG#v}.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
@@ -17,15 +76,14 @@ jobs:
         with:
           go-version: "1.27.5"
           cache: false
-      - name: Read the version
-        run: |
-          v="$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/model/version.go)"
-          test -n "$v"
-          echo "TAG=v$v" >> "$GITHUB_ENV"
-      - run: go vet ./... && go test ./...
-      - run: ./build.sh
-      - run: sha256sum LookyLook.exe
-      - name: Leave a draft, to be signed and published by hand
-        run: gh release create "$TAG" LookyLook.exe --draft --target "$GITHUB_SHA" --title "LookyLook ${TAG#v}" --notes "Not signed yet."
+      - run: go build -o "$RUNNER_TEMP/release" .
+        working-directory: tools/release
+      - name: Sign and publish
+        run: '"$RUNNER_TEMP/release" publish "$TAG" "$SUM"'
+        working-directory: tools/release
         env:
           GH_TOKEN: ${{ github.token }}
+          LOOKYLOOK_KEY: ${{ secrets.LOOKYLOOK_KEY }}
+          LOOKYLOOK_PASSPHRASE: ${{ secrets.LOOKYLOOK_PASSPHRASE }}
+          TAG: ${{ needs.build.outputs.tag }}
+          SUM: ${{ needs.build.outputs.sum }}

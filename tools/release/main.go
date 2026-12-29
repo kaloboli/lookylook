@@ -1,8 +1,9 @@
-// Release makes signing keys and signs releases. It runs on the maintainer's own
-// computer, so that the private key never has to be on GitHub.
+// Release makes signing keys, signs releases and publishes them. GitHub runs
+// publish; the rest is for the maintainer's own computer.
 //
 //	go run . key lookylook.key                                  make a key, asks for a passphrase
 //	go run . sign lookylook.key LookyLook.exe 0.5.7 notes.txt    write update.json and update.json.sig beside the program
+//	go run . publish v0.5.7 SHA256                              sign the draft on GitHub and publish it, see publish.go
 //	go run . check PUBLICKEY folder                            check a folder the way LookyLook does
 package main
 
@@ -22,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const (
@@ -38,17 +40,17 @@ type keyFile struct {
 	Box    []byte `json:"box"`
 }
 
-type file struct {
+type relFile struct {
 	Name string `json:"name"`
 	Size int64  `json:"size"`
 	Sum  string `json:"sha256"`
 }
 
 type release struct {
-	App     string          `json:"app"`
-	Version string          `json:"version"`
-	Notes   []string        `json:"notes"`
-	Files   map[string]file `json:"files"`
+	App     string             `json:"app"`
+	Version string             `json:"version"`
+	Notes   []string           `json:"notes"`
+	Files   map[string]relFile `json:"files"`
 }
 
 var in = bufio.NewReader(os.Stdin)
@@ -111,26 +113,22 @@ func makeKey(at string) error {
 	return nil
 }
 
-func openKey(at string) (ed25519.PrivateKey, error) {
-	b, err := os.ReadFile(at)
-	if err != nil {
-		return nil, err
-	}
+func parseKey(b []byte) (*keyFile, error) {
 	var k keyFile
 	if err := json.Unmarshal(b, &k); err != nil || k.Rounds < 1000 || len(k.Nonce) != 12 {
-		return nil, errors.New(at + " isn't a key file")
+		return nil, errors.New("that isn't a key file")
 	}
-	pass, err := ask("Passphrase: ")
-	if err != nil {
-		return nil, err
-	}
-	g, err := lock(pass, &k)
+	return &k, nil
+}
+
+func (k *keyFile) open(pass string) (ed25519.PrivateKey, error) {
+	g, err := lock(pass, k)
 	if err != nil {
 		return nil, err
 	}
 	seed, err := g.Open(nil, k.Nonce, k.Box, k.Public)
 	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, errors.New("wrong passphrase, or a damaged file")
+		return nil, errors.New("wrong passphrase, or a damaged key file")
 	}
 	return ed25519.NewKeyFromSeed(seed), nil
 }
@@ -153,21 +151,32 @@ func sign(key, exe, version, notes string) error {
 	if err != nil {
 		return err
 	}
-	r := release{App: "lookylook", Version: strings.TrimPrefix(version, "v"), Files: map[string]file{"windows-amd64": {filepath.Base(exe), n, sum}}}
+	r := release{App: "lookylook", Version: strings.TrimPrefix(version, "v"), Files: map[string]relFile{"windows-amd64": {filepath.Base(exe), n, sum}}}
 	for _, l := range strings.Split(string(t), "\n") {
 		if l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "- ")); l != "" {
 			r.Notes = append(r.Notes, l)
 		}
 	}
-	text, _ := json.MarshalIndent(r, "", "  ")
 	fmt.Fprintf(os.Stderr, "Signing %s, version %s\n%d bytes, sha256 %s\n", exe, r.Version, n, sum)
-	k, err := openKey(key)
+	b, err := os.ReadFile(key)
 	if err != nil {
 		return err
 	}
-	sig := base64.StdEncoding.EncodeToString(ed25519.Sign(k, append([]byte(mark), text...)))
+	kf, err := parseKey(b)
+	if err != nil {
+		return err
+	}
+	pass, err := ask("Passphrase: ")
+	if err != nil {
+		return err
+	}
+	k, err := kf.open(pass)
+	if err != nil {
+		return err
+	}
+	text, sig := seal(k, r)
 	at := filepath.Join(filepath.Dir(exe), "update.json")
-	return errors.Join(os.WriteFile(at, text, 0o644), os.WriteFile(at+".sig", []byte(sig+"\n"), 0o644))
+	return errors.Join(os.WriteFile(at, text, 0o644), os.WriteFile(at+".sig", sig, 0o644))
 }
 
 func check(pub, dir string) error {
@@ -206,12 +215,16 @@ func check(pub, dir string) error {
 
 func main() {
 	a := os.Args[1:]
-	err := errors.New("use it as: key FILE, or sign KEYFILE PROGRAM VERSION NOTES, or check PUBLICKEY FOLDER")
+	err := errors.New("use it as: key FILE, or sign KEYFILE PROGRAM VERSION NOTES, or publish TAG SHA256, or check PUBLICKEY FOLDER")
 	switch {
 	case len(a) == 2 && a[0] == "key":
 		err = makeKey(a[1])
 	case len(a) == 5 && a[0] == "sign":
 		err = sign(a[1], a[2], a[3], a[4])
+	case len(a) == 3 && a[0] == "publish":
+		s := &shop{api: "https://api.github.com", site: "https://github.com", repo: os.Getenv("GITHUB_REPOSITORY"), token: os.Getenv("GH_TOKEN"),
+			key: os.Getenv("LOOKYLOOK_KEY"), pass: os.Getenv("LOOKYLOOK_PASSPHRASE"), root: filepath.Join("..", ".."), commit: os.Getenv("GITHUB_SHA"), wait: 5 * time.Second, out: os.Stdout}
+		err = s.publish(a[1], a[2])
 	case len(a) == 3 && a[0] == "check":
 		err = check(a[1], a[2])
 	}

@@ -32,7 +32,7 @@ You need 64-bit Windows 10 or 11.
 
 Windows will probably warn you about an unknown publisher, because the file has no code-signing certificate. If you'd rather not run a stranger's program as administrator, that is reasonable: read the code and [build it yourself](CONTRIBUTING.md). It takes Go and one command.
 
-Updates are only installed when you press Update, and only if they are signed with the maintainer's key.
+Updates are only installed when you press Update, and only if they are signed with LookyLook's key. GitHub keeps that key and signs a release after the maintainer has approved it.
 
 ## State of the project
 

@@ -39,5 +39,6 @@ jobs:
           name: window
           path: pictures
           retention-days: 5
-      - run: go vet .
+      - run: go vet . && go test .
+        shell: bash
         working-directory: tools/release
