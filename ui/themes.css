@@ -247,7 +247,7 @@ body{background-image:var(--wall);background-attachment:fixed}
 /* ---- choosing one ---- */
 .lkh{display:flex;align-items:baseline;gap:14px;padding:14px 18px 8px}
 .lkh h2{padding:0!important}
-.lkmode{align-items:center;padding-bottom:2px}
+.lkmode,.lkbare{align-items:center;padding-bottom:2px}
 .lkgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 16px;padding:4px 18px 18px}
 .box.looks{overflow:visible}
 #looks{scroll-margin-top:84px}

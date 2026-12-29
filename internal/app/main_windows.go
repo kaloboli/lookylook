@@ -18,6 +18,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -42,6 +43,7 @@ type app struct {
 	auto  sync.Mutex
 	state int // 0 unknown, 1 on, 2 off
 	quit  sync.Once
+	bare  atomic.Bool // how the window was last asked to draw
 }
 
 func say(text string) {
@@ -151,10 +153,11 @@ func Main() {
 	updated := flag.Bool("updated", false, "")
 	quietly := flag.Bool("quiet", false, "with -uninstall: ask nothing and keep the recordings")
 	page := flag.String("window", "", "")
+	bare := flag.Bool("bare", false, "")
 	flag.Parse()
 
 	if *page != "" {
-		if err := runWindow(*page, filepath.Join(dataDir(), "window")); err != nil {
+		if err := runWindow(*page, filepath.Join(dataDir(), "window"), *bare); err != nil {
 			if f, e := os.OpenFile(filepath.Join(dataDir(), "window.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644); e == nil {
 				fmt.Fprintln(f, time.Now().Format(time.DateTime), err)
 				f.Close()
@@ -259,6 +262,7 @@ func Main() {
 		return
 	}
 	a := &app{h: h, s: s}
+	a.bare.Store(h.Settings().Bare)
 	h.SetControl(a)
 	stop := make(chan struct{})
 	if *pretend {
@@ -302,6 +306,9 @@ func (a *app) close() {
 }
 
 func (a *app) Apply(s hub.Settings) {
+	if a.bare.Swap(s.Bare) != s.Bare {
+		go a.reopen()
+	}
 	if a.r != nil {
 		a.r.Apply(s)
 	}
@@ -335,6 +342,9 @@ func (a *app) OpenUI() {
 	}
 	exe, err := os.Executable()
 	args := "-window " + link
+	if a.h.Settings().Bare {
+		args = "-bare " + args
+	}
 	if err != nil {
 		exe, args = filepath.Join(win.WindowsDir(), "explorer.exe"), `"`+link+`"`
 	}
@@ -348,6 +358,27 @@ func (a *app) OpenUI() {
 			say("Open this address in your browser within two minutes:\n\n" + a.s.Link())
 		}
 	}
+}
+
+// reopen closes the window and opens it again, because Edge only reads how it
+// should draw when it starts. Without a window there is nothing to do.
+func (a *app) reopen() {
+	time.Sleep(300 * time.Millisecond) // the page's request gets its answer first
+	class := win.UTF16(windowClass(a.s.Link()))
+	for i := 0; i < 60; i++ {
+		h, _, _ := pFindWindow.Call(win.At(class), 0)
+		if h == 0 {
+			if i > 0 {
+				a.OpenUI()
+			}
+			return
+		}
+		if i%20 == 0 {
+			pPostMsg.Call(h, 0x10, 0, 0)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	log.Print("the window didn't close, so it keeps drawing as before")
 }
 
 func runAsDesktopUser(exe, args string) error {

@@ -55,6 +55,11 @@ daylight.addEventListener('change', () => { if (modeNow() === 'system') theme(lo
 function nextLook(d) { const was = lookNow(), own = was.startsWith('mine-'), i = own ? LOOKS.findLastIndex(l => l[2] === kindOf(was)) + (d < 0) : LOOKS.findIndex(l => l[0] === was), n = LOOKS[(i + d + LOOKS.length) % LOOKS.length]; // your own comes after its kind's five
   theme(n[0]); toast(n[1], () => theme(was)); }
 
+// ---------- Bare: the Board as text (bare.html) ----------
+// Our own window closes and opens again, because Edge only reads how it should draw when it starts.
+async function goBare(on) { try { await api('/api/settings', { settings: { ...S.set, bare: on } }); S.set.bare = on; bareLinks(); if (host) toast(on ? 'Opening again, as Bare' : 'Opening again'); else if (on) location.href = '/bare.html'; else { toast('Bare is off'); theme(lookNow()); } } catch (e) { toast(e.message); } }
+function bareLinks() { for (const a of $$('.brand, #nav [data-page=board]')) a.href = S.set.bare ? '/bare.html' : '#board'; optics(); }
+
 // ---------- the typeface ----------
 // Typefaces differ in how wide and tall they draw at the same size. Each one is
 // measured and sized to take no more room than the one LookyLook came with, so
@@ -132,7 +137,8 @@ function looksBox() {
   const have = S.fonts || [], fl = FONTS.filter(f => !f[0] || f[0] === 'B612' || have.includes(f[0])), now = fontNow(), sel = el('select', 'ftsel'), own = now && !fl.some(f => f[0] === now);
   sel.setAttribute('aria-label', 'Any other font on this PC'); sel.append(new Option(have.length ? 'Any other on this PC' : 'Reading the fonts on this PC', '')); for (const f of have) if (!fl.some(x => x[0] === f)) sel.append(new Option(f, f, false, f === now)); sel.classList.toggle('on', !!own); sel.onchange = () => { if (sel.value) font(sel.value); };
   if (!S.fonts) { S.fonts = []; api('/api/fonts').then(l => { S.fonts = l || []; if (S.page === 'settings') { const y = $('#page').scrollTop; settingsPage(); $('#page').scrollTop = y; } }).catch(() => { }); }
-  return add(b, add(el('div', 'lkh lkmode'), el('h2', '', 'Dark or light'), seg(MODES, modeNow(), setMode, 'Dark or light'), el('span', 'fine2', 'Every style has both. D switches from anywhere')),
+  const bare = el('button', 'sw'); bare.setAttribute('role', 'switch'); bare.setAttribute('aria-checked', String(!!S.set.bare)); bare.setAttribute('aria-label', 'Bare'); bare.onclick = () => goBare(!S.set.bare);
+  return add(b, add(el('div', 'lkh lkbare'), el('h2', '', 'Bare'), bare, el('span', 'fine2', 'The Board as plain text, for the least memory. Drawn without the graphics card. Every page stays, and so does your style')), add(el('div', 'lkh lkmode'), el('h2', '', 'Dark or light'), seg(MODES, modeNow(), setMode, 'Dark or light'), el('span', 'fine2', 'Every style has both. D switches from anywhere')),
     add(el('div', 'lkh'), el('h2', '', 'Style'), el('span', 'fine2', STYLE.KINDS[kind].note + '. T tries the next one from anywhere')), add(el('div', 'kinds'), seg([...Object.entries(STYLE.KINDS).map(([k, v]) => [k, v.name])], kind, k => { S.kind = k; theme(lookNow()); }, 'Kind of style'), radios('kindx', 'For reading', [['contrast', 'High contrast']], lookNow(), ([, n]) => btn('chip', n), theme)), g,
     add(el('div', 'lkh'), el('h2', '', 'Chart colours'), el('span', 'fine2', STYLE.HUES[hk].note + '. They stay when you change the style. C tries the next one from anywhere')), add(el('div', 'kinds'), seg(Object.entries(STYLE.HUES).map(([k, v]) => [k, v.name]), hk, k => { S.hues = k; theme(lookNow()); }, 'Kind of chart colours'), radios('kindx', 'Or leave it to the style', [['auto', 'Let the style pick']], chartsNow(), ([, n]) => btn('chip', n), charts)), hueGrid(hk),
     add(el('div', 'lkh'), el('h2', '', 'Font'), el('span', 'fine2', 'Each is sized to fit, so nothing gets cut off'), sel), radios('ftgrid', 'Font', fl, now, fontTile, font),
@@ -166,7 +172,7 @@ function lens(e) {
   e.style.backdropFilter = `url(#${id})`;
 }
 function optics() {
-  const on = kindOf(lookNow()) === 'glass' && !matchMedia('(prefers-reduced-transparency:reduce)').matches; if (watch) { watch.disconnect(); watch = null; } removeEventListener('pointermove', follow);
+  const on = kindOf(lookNow()) === 'glass' && !S.set.bare && !matchMedia('(prefers-reduced-transparency:reduce)').matches; if (watch) { watch.disconnect(); watch = null; } removeEventListener('pointermove', follow);
   for (const q of GLASS) { const e = $(q); e.style.backdropFilter = ''; e.lens = ''; } $('#optics').replaceChildren(); if (!on) return;
   watch = new ResizeObserver(l => { for (const x of l) lens(x.target); }); for (const q of GLASS) watch.observe($(q)); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) addEventListener('pointermove', follow, { passive: true });
 }

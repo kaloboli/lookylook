@@ -232,7 +232,7 @@ async function boot() {
   $('#ver').textContent = b.version || '';
   Object.assign(S, { version: b.version, apps: b.apps, set: b.settings, pc: b.pc, auto: b.autostart, autoNote: b.autostartNote, demo: b.demo, size: b.size, learning: b.learning, last: b.last, claude: b.claude, up: b.update });
   S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
-  useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
+  if (S.set.bare) bareLinks(); useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
   const to = b.last ? b.last.t : Date.now(); S.ring = await api(`/api/range?from=${to - 905e3}&to=${to}&n=4000`);
   S.since = b.oldest || (S.ring[0] && S.ring[0].t) || Date.now(); loadDay(); loadHour(); lookList(); loadInsights(); setTimeout(loadDevices, 2500); loadHome().catch(() => { });
 }

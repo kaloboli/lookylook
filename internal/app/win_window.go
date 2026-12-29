@@ -169,7 +169,7 @@ type window struct {
 }
 
 // runWindow shows the page until its window is closed.
-func runWindow(link, dir string) error {
+func runWindow(link, dir string, bare bool) error {
 	if !strings.HasPrefix(link, "http://127.0.0.1:") {
 		return errors.New("that isn't LookyLook's own page")
 	}
@@ -193,6 +193,11 @@ func runWindow(link, dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	waitForEdge(dir)
+	opts := uintptr(0)
+	if bare {
+		opts = startOptions("--disable-gpu")
+	}
 	home := link[:strings.Index(link[7:], "/")+8]
 	w := &window{link: link, home: home, dir: dir, tone: 0x1c120d}
 	w.recall()
@@ -213,7 +218,7 @@ func runWindow(link, dir string) error {
 		})
 		w.fail(comCall(env, 3, w.hwnd, ctl))
 	})
-	if r, _, _ := make1.Call(1, 0, win.At(win.UTF16(dir)), 0, env); int32(r) < 0 {
+	if r, _, _ := make1.Call(1, 0, win.At(win.UTF16(dir)), opts, env); int32(r) < 0 {
 		w.fail(fmt.Errorf("WebView2 refused (%#x)", uint32(r)))
 	}
 	m := make([]byte, 48)

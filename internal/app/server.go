@@ -162,6 +162,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/in" {
+		home := "/"
+		if s.h.Settings().Bare {
+			home = "/bare.html"
+		}
 		k := r.URL.Query().Get("k")
 		s.mu.Lock()
 		t, ok := s.keys[k]
@@ -169,7 +173,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		if !ok || time.Since(t) > 2*time.Minute {
 			if s.allowed(r) {
-				http.Redirect(w, r, "/", 302)
+				http.Redirect(w, r, home, 302)
 				return
 			}
 			s.lockedOut(w)
@@ -178,7 +182,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: s.cookie(), Value: s.secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 400 * 86400})
 		// A page, not a redirect, so that the strict cookie is sent on the next request.
 		hd.Set("Content-Type", "text/html; charset=utf-8")
-		to := "/"
+		to := home
 		if r.URL.Query().Has("carry") {
 			to = "/carry.html"
 		}

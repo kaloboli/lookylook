@@ -34,6 +34,7 @@ type Settings struct {
 	Model    string  `json:"model"`   // which Claude answers inside LookyLook
 	Avg      int     `json:"avg"`     // seconds the average looks back while Ctrl is held
 	Pct      float64 `json:"pct"`     // the percentile shown while Alt is held
+	Bare     bool    `json:"bare"`    // the text-only Board, drawn without the graphics card
 	Updates  string  `json:"updates"` // look for new versions: "on", "off", or "" when not asked yet
 }
 

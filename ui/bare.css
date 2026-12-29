@@ -1,0 +1,29 @@
+/* The Bare board: text only, so there is as little as possible to draw. */
+:root{--bg:#111416;--ink:#e6e9eb;--dim:#9aa4ab;--line:#2c3338;--lag:#ff8a3d;--link:#8ab8ff;color-scheme:dark}
+:root[data-mode=light]{--bg:#fff;--ink:#16191b;--dim:#59636a;--line:#d8dde0;--lag:#b84300;--link:#1c57b5;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:16px;align-items:center;padding:8px 14px 2px;app-region:drag;-webkit-app-region:drag}
+h1{font-size:15px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h2{font-size:13px;margin:0 0 2px}section>h2:not(:first-child){margin-top:14px}
+.hot{font-weight:700}.lag{color:var(--lag)}#cost,#clock,.dim{color:var(--dim)}
+nav{padding:0 14px 8px;border-bottom:1px solid var(--line)}nav>*{margin-right:14px}
+a{color:var(--link)}
+#note{margin:0;padding:6px 14px;border-bottom:1px solid var(--line)}
+main{flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:10px 34px;align-items:flex-start;padding:10px 14px}
+section{min-width:0}
+table{border-collapse:collapse}
+td,th{padding:1px 14px 1px 0;text-align:left;font-weight:400;white-space:nowrap;vertical-align:top}
+td.t{max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.s{font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:-.5px}
+td a{color:inherit;text-decoration-color:var(--dim)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+th button{color:var(--dim);text-decoration:underline}th button[aria-pressed=true]{color:var(--ink);font-weight:700}
+td button{color:var(--dim);text-decoration:underline}
+#leave{color:var(--link);text-decoration:underline}
+:is(a,button,input):focus-visible{outline:2px solid var(--link);outline-offset:1px}
+input{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:1px 6px;margin:2px 0 4px}
+#more{margin:4px 0;color:var(--dim)}
+#frame{app-region:no-drag;-webkit-app-region:no-drag}#frame button{width:40px;height:26px}#frame button:hover{background:var(--line)}

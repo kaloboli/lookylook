@@ -83,6 +83,10 @@ Every style is made for both dark and light, and that's a choice of its own: alw
 
 The same page has the font (any on this PC, each sized so that nothing gets cut off), four styles of icons, and six ways for a number to show how much it is: bars, coloured squares, gauges, a heat map, rings or nothing at all. Liquid glass bends what is behind the header and menus, and turns still when Windows asks for less motion or transparency.
 
+### Bare
+
+Bare, the switch at the top of the same page, is for the lowest cost. The Board becomes one page of plain text: the readings with their last five minutes, the latest lag and its cause, the flags, the Windows log, the programs and the network. It redraws every two seconds and leaves the graphics card alone. Nothing is recorded any less, and every other page is a click away in your own style, only without the bending of Liquid glass. On our Windows test machine the window went from about 115 MB to about 70 MB. Turning Bare on or off closes the window and opens it again. An opened page costs what it always did until you go back to the Board.
+
 ## Browser extensions
 
 Network, Browser extensions shows what the extensions in Firefox send out, so that one that copies the pages you open stands out. It works in two ways.
