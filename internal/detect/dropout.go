@@ -78,6 +78,7 @@ type dropout struct {
 	heard       int                   // bad seconds in which something did come in
 	busy        int                   // bad seconds in which the connection was well filled
 	by          map[string][2]float64 // who filled it then, in and out
+	front       map[string]int        // bad seconds by the program that was drawing in front, and in the upper half those with the graphics card busy
 	told        int64
 	worst       float32
 	tail        []pinged // since the last bad second: these count only if it goes bad again
@@ -216,6 +217,18 @@ func (o *dropout) take(p pinged, bad bool, t *model.Tick, most float64) {
 	if t.Heard {
 		o.heard++
 	}
+	if t.Game != "" && t.Fg == t.Game {
+		if o.front == nil {
+			o.front = map[string]int{}
+		}
+		n := 1
+		for i := range t.Apps {
+			if a := &t.Apps[i]; a.K == t.Game && a.G >= 30 {
+				n += 1 << 16 // it keeps the graphics card busy, as a game does
+			}
+		}
+		o.front[t.Game] += n
+	}
 	if tot := float64(t.NI + t.NO); tot > busyNet && tot > most*.35 {
 		o.busy++
 		if o.by == nil {
@@ -305,6 +318,7 @@ func (d *Detector) tellNet(open bool) {
 		in.Worst = 1000
 	}
 	top := in.Causes[0]
+	in.Aside = o.aside(d, top)
 	switch {
 	case top.Score >= .78:
 		in.Conf = "strong"
@@ -364,8 +378,12 @@ func (o *dropout) verdict(d *Detector) []model.Cause {
 		if up > down {
 			dir, v = "uploading", up
 		}
-		cs = append(cs, model.Cause{Kind: "traffic", App: app, Lane: "net", Text: fmt.Sprintf("%s was %s at %s/s and filled the connection", d.nm(app), dir, model.FmtBytes(v)),
-			Score: .6 + .3*model.Clamp(tot/math.Max(d.MaxNet, 1), 0, 1), Fix: model.FirstOf(d.FixFor(app), "Limit its speed, or turn on smart queue (SQM/QoS) in your router."),
+		took := "filled the connection"
+		if tot < .7*d.MaxNet {
+			took = "took much of the connection"
+		}
+		cs = append(cs, model.Cause{Kind: "traffic", App: app, Lane: "net", Text: fmt.Sprintf("%s was %s at %s/s and %s", d.nm(app), dir, model.FmtBytes(v), took),
+			Score: .6 + .3*model.Clamp(tot/math.Max(d.MaxNet, 1), 0, 1), Fix: model.FirstOf(d.FixFor(app), TrafficFix),
 			Ev: []string{fmt.Sprintf("%.0f%% of the most this connection has carried", model.Clamp(tot/math.Max(d.MaxNet, 1)*100, 0, 100))}})
 	}
 	reply := ""
@@ -381,7 +399,7 @@ func (o *dropout) verdict(d *Detector) []model.Cause {
 			s = .5
 		}
 		cs = append(cs, model.Cause{Kind: "lan", Lane: "ping", Text: "The link between this PC and your router", Score: s, Ev: []string{router},
-			Fix: "Use a cable if you're on Wi-Fi. On a cable, try another port or lead, then restart the router."})
+			Fix: LanFix})
 	}
 	blamed := len(cs) > 0 && cs[len(cs)-1].Kind == "lan" && cs[len(cs)-1].Score > .6
 	if r.N > 0 && !blamed && (!flooded || n.Lost >= 3) {
@@ -433,15 +451,16 @@ func (o *dropout) verdict(d *Detector) []model.Cause {
 // ---- judging what's already on record ----
 
 // NetRules is the generation of rules for connection trouble. 3 no longer takes
-// unanswered pings for an outage, or one burst for a full connection.
-const NetRules = 3
+// unanswered pings for an outage, or one burst for a full connection. 4 asks
+// whether anyone could feel it.
+const NetRules = Rules
 
 func netSig(c model.Cause) string { return "net||" + c.Kind + "|" + c.App }
 
 // Review goes over a recorded connection event with the seconds it was made
-// from. It returns nil if there are none. The event keeps its id and its place
+// from. It returns nil if there are none. d only has to know the programs. The event keeps its id and its place
 // on record: only what it says about itself changes.
-func Review(in *model.Incident, most float64, each func(func(*model.Tick))) *model.Incident {
+func (d *Detector) Review(in *model.Incident, most float64, each func(func(*model.Tick))) *model.Incident {
 	o, n := &dropout{}, 0
 	each(func(t *model.Tick) {
 		if n++; t.PN == -2 && t.PG == -2 {
@@ -478,6 +497,18 @@ func Review(in *model.Incident, most float64, each func(func(*model.Tick))) *mod
 				c.Conf = "likely"
 			}
 		}
+	}
+	if len(c.Causes) > 0 {
+		c.Causes = slices.Clone(c.Causes)
+		for i := range c.Causes {
+			switch x := &c.Causes[i]; x.Kind {
+			case "lan":
+				x.Fix = LanFix
+			case "traffic":
+				x.Fix = model.FirstOf(d.FixFor(x.App), TrafficFix)
+			}
+		}
+		c.Aside = o.aside(d, c.Causes[0])
 	}
 	return &c
 }

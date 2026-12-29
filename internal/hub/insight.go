@@ -163,14 +163,14 @@ func (h *Hub) Insights() []Insight {
 	}
 	blame, hangs, worst, last := map[string]int{}, map[string]int{}, map[string]float32{}, map[string]int64{}
 	for _, i := range h.incs {
-		if i.T0 < now-7*86400_000 {
+		if i.T0 < now-7*86400_000 || !i.Counts() {
 			continue
 		}
 		if i.Kind == "hang" {
 			hangs[i.App]++
 			last[i.App+"|hang"] = max(last[i.App+"|hang"], i.T0)
 		}
-		if len(i.Causes) > 0 && i.Causes[0].App != "" && i.Causes[0].App != i.App && i.Causes[0].Score >= .55 && i.Vote >= 0 {
+		if len(i.Causes) > 0 && i.Causes[0].App != "" && i.Causes[0].App != i.App && i.Causes[0].Score >= .55 {
 			blame[i.Causes[0].App]++
 			last[i.Causes[0].App+"|blame"] = max(last[i.Causes[0].App+"|blame"], i.T0)
 			worst[i.Causes[0].App] = max(worst[i.Causes[0].App], i.Worst)
@@ -335,7 +335,7 @@ func (h *Hub) About(id string) any {
 	lag, last := 0, int64(0)
 	h.mu.RLock()
 	for _, i := range h.incs {
-		if i.T0 > now-7*86400_000 && len(i.Causes) > 0 && i.Causes[0].App == id && i.Causes[0].Score >= .5 {
+		if i.T0 > now-7*86400_000 && i.Counts() && len(i.Causes) > 0 && i.Causes[0].App == id && i.Causes[0].Score >= .5 {
 			lag++
 			last = i.T0
 		}

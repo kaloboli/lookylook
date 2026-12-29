@@ -3,6 +3,7 @@ package detect
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -313,6 +314,7 @@ func (d *Detector) finish(in *model.Incident) {
 	}
 	in.Causes = d.Causes(in, w)
 	d.describe(in, w)
+	in.V, in.Aside = Rules, d.aside(in)
 	if d.Frames != nil && in.App != "" && (in.Kind == "stutter" || in.Kind == "freeze") {
 		in.FT = thin(d.Frames(in.App, in.T0-2000, in.T1+2000), 900)
 	}
@@ -343,6 +345,9 @@ func (d *Detector) finish(in *model.Incident) {
 			o.Lost += in.Lost
 			o.Count += in.Count
 			o.Sev = max(o.Sev, in.Sev)
+			if in.Aside == "" {
+				o.Aside = ""
+			}
 			o.FT = thin(append(o.FT, in.FT...), 900)
 			if len(in.Causes) > 0 && in.Causes[0].Score > o.Causes[0].Score {
 				o.Causes, o.Conf = in.Causes, in.Conf
@@ -583,6 +588,9 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 			if p.start {
 				s += .06
 			}
+			if m.CPUp < fullAt { // there was processor to spare, so nobody waited for this one
+				s = min(s, .33)
+			}
 			add(model.Cause{Kind: "cpu", App: p.K, Lane: "cpu", Text: fmt.Sprintf("%s jumped to %.0f%% of the processor", d.nm(p.K), p.P),
 				Fix: d.FixFor(p.K), Score: s,
 				Ev: append([]string{fmt.Sprintf("Normally around %.0f%%", p.base.cpu), fmt.Sprintf("Processor peaked at %.0f%% overall", m.CPUp)}, started(p)...)})
@@ -609,10 +617,16 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 	// Disk
 	if m.DLat >= 40 {
 		s := .46 + .34*model.Clamp(float64(m.DLat)/300, 0, 1) + .14*model.Clamp(float64(m.DAct)/100, 0, 1)
-		for i, p := range sorted(pk, func(p *peak) float64 { return p.bytes }) {
-			if i > 0 || p.bytes < 2e6 {
-				break
+		by, sys := sorted(pk, func(p *peak) float64 { return p.bytes }), 0.0
+		by = slices.DeleteFunc(by, func(p *peak) bool {
+			if d.kernel(p.K) {
+				sys = p.bytes
+				return true
 			}
+			return false
+		})
+		if len(by) > 0 && by[0].bytes >= 2e6 && by[0].bytes >= sys/4 {
+			p := by[0]
 			ev := append([]string{fmt.Sprintf("One disk request took %s, normally a few ms at most", model.FmtMs(float64(m.DLat))),
 				fmt.Sprintf("Moved %s in those seconds", model.FmtBytes(p.bytes))}, started(p)...)
 			if p.K == vic {
@@ -624,6 +638,8 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 				}
 				add(model.Cause{Kind: "disk", App: p.K, Lane: "disk", Text: d.nm(p.K) + " kept the disk busy", Score: s, Ev: ev, Fix: d.FixFor(p.K)})
 			}
+		} else if sys >= 2e6 {
+			add(slowDrive(&m, s))
 		}
 		if len(pk) > 0 && m.DLat >= 400 && m.DR+m.DW < 5e6 {
 			add(model.Cause{Kind: "drive", Lane: "disk", Text: "The drive itself was slow to answer", Score: .8,
@@ -669,7 +685,7 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 			t, what = m.CpuT, "processor"
 		}
 		add(model.Cause{Kind: "heat", Lane: "gpu", Text: fmt.Sprintf("The %s got too hot and slowed down", what), Score: .85,
-			Ev: []string{fmt.Sprintf("%.0f °C", t)}, Fix: "Clean dust, check the fans and case airflow."})
+			Ev: []string{fmt.Sprintf("%.0f °C", t)}, Fix: HeatFix})
 	}
 	if m.VTot > 0 && m.VMem/m.VTot >= .95 {
 		c := model.Cause{Kind: "vram", Lane: "gpu", Text: "Graphics memory was full", Score: .74,

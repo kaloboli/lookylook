@@ -40,7 +40,7 @@ func TestRejudgesThePastWeek(t *testing.T) {
 		t.Fatalf("%d connection events, %d in all", len(nets), len(h.incs))
 	}
 	n := nets[1]
-	if n.Causes[0].Kind != "isp" || n.Count != lost || n.Vote != 1 || n.V != 3 || slices.ContainsFunc(n.Causes, func(c model.Cause) bool { return c.Kind == "lan" }) {
+	if n.Causes[0].Kind != "isp" || n.Count != lost || n.Vote != 1 || n.V != detect.NetRules || slices.ContainsFunc(n.Causes, func(c model.Cause) bool { return c.Kind == "lan" }) {
 		t.Fatalf("%+v", n)
 	}
 	if nets[0].ID != long.ID || nets[0].Sig == "net||lan|" {
@@ -112,7 +112,7 @@ func TestReviewKeepsWhatItCorrects(t *testing.T) {
 	h.incs = []*model.Incident{
 		{ID: "000000000001", Kind: "net", V: 2, T0: at + 100_000, T1: at + 700_999, Lost: 570_000, Sig: "net||traffic|fox", Causes: causes()},
 		{ID: "000000000002", Kind: "net", V: 2, T0: at + 900_000, T1: at + 959_999, Lost: 60_000, Sig: "net||traffic|fox", Causes: causes()},
-		{ID: "000000000003", Kind: "stutter", T0: at, T1: at + 1, Causes: []model.Cause{{Kind: "cpu", App: "wow", Fix: detect.PlayFix}}},
+		{ID: "000000000003", Kind: "stutter", App: "wow", T0: at - 7200_000, T1: at - 7199_999, Causes: []model.Cause{{Kind: "cpu", App: "wow", Fix: detect.PlayFix}}},
 	}
 	h.Rejudge(at + 3600_000)
 	if len(h.incs) != 3 {

@@ -61,13 +61,14 @@ func (h *Hub) Rejudge(now int64) {
 
 // review goes over what earlier rules got wrong and corrects what it says.
 // Nothing is taken off the record: an outage that wasn't one is archived under
-// its right name, and no longer counts against anyone.
+// its right name, ordinary use is set aside with the reason, and neither counts
+// against anyone.
 func (h *Hub) review(top float64) {
 	h.mu.RLock()
 	var old []*model.Incident
 	fixes := map[string]bool{}
 	for _, i := range h.incs {
-		if i.Kind == "net" && i.V == 2 {
+		if i.V < detect.Rules && !i.Open && (i.Kind != "net" || i.V >= 2) {
 			old = append(old, i)
 		}
 		for _, c := range i.Causes {
@@ -79,11 +80,24 @@ func (h *Hub) review(top float64) {
 	h.mu.RUnlock()
 	better := map[string]*model.Incident{}
 	for _, i := range old {
-		c := detect.Review(i, top, func(fn func(*model.Tick)) { h.store.Each(i.T0, i.T1, fn) })
+		d := detect.New()
+		d.Name, d.Info, d.Events = h.AppName, h.App, h.ev.Between
+		var c *model.Incident
+		switch {
+		case i.Kind == "restart": // judged by its last seconds, which say the same today
+		case i.Kind == "net":
+			c = d.Review(i, top, func(fn func(*model.Tick)) { h.store.Each(i.T0, i.T1, fn) })
+		case i.Vote != 0: // the person answered this verdict, so it stays the one they saw
+			c = d.Settle(i)
+		default:
+			if c = d.Again(i, h.store.Each); c == nil {
+				c = d.Settle(i)
+			}
+		}
 		if c == nil {
-			d := *i
-			d.V = detect.NetRules
-			c = &d
+			k := *i
+			k.V = detect.Rules
+			c = &k
 		}
 		better[i.ID] = c
 		time.Sleep(5 * time.Millisecond) // stay out of the way
@@ -102,7 +116,7 @@ func (h *Hub) review(top float64) {
 			d := *i
 			c = &d
 		}
-		c.Vote, c.Arch = i.Vote, i.Arch || c.Causes != nil && len(c.Causes) > 0 && c.Causes[0].Kind == detect.Unanswered
+		c.Vote, c.Arch = i.Vote, i.Arch || unanswered(c) && !unanswered(i)
 		if fixes[i.ID] {
 			c.Causes = slices.Clone(c.Causes)
 			for k := range c.Causes {
@@ -119,6 +133,10 @@ func (h *Hub) review(top float64) {
 	for _, c := range out {
 		h.Cast("incident", c)
 	}
+}
+
+func unanswered(i *model.Incident) bool {
+	return len(i.Causes) > 0 && i.Causes[0].Kind == detect.Unanswered
 }
 
 // replaceNet swaps the old verdicts in a stretch for the new ones. Where the

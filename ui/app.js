@@ -99,7 +99,7 @@ function headline() {
     h.textContent = a; p.textContent = b; box.title = a + '\n' + b; box.lag = id; box.className = lag ? 'lag' : S.live ? '' : 'then'; callout(); placeHeadline();
   };
   const cause = why;
-  if (S.open && S.inc.get(S.open)) { const i = S.inc.get(S.open); if (!believed(i)) return put('You called this a false alarm', i.title + ' at ' + clock(i.t0) + '. It no longer counts.'); return put(cause(i), i.title + ' at ' + clock(i.t0) + '. ' + i.what + '.', true, i.id); }
+  if (S.open && S.inc.get(S.open)) { const i = S.inc.get(S.open); if (!believed(i)) return put('You called this a false alarm', i.title + ' at ' + clock(i.t0) + '. It no longer counts.'); if (normal(i)) return put('Normal use at ' + clock(i.t0), i.aside + '.'); return put(cause(i), i.title + ' at ' + clock(i.t0) + '. ' + i.what + '.', true, i.id); }
   if (S.sel) return put(clock(S.sel[0]) + ' to ' + clock(S.sel[1]), 'Averages over this stretch of ' + dur(S.sel[1] - S.sel[0]) + '.');
   if (S.pin != null) return put('Rewound to ' + clock(S.pin) + (sameDay(S.pin, Date.now()) ? '' : ', ' + new Date(S.pin).toLocaleDateString('en-GB', { weekday: 'long' })), 'The whole board shows that second. Arrow keys step.');
   if (!S.live) return put(clock(S.view[0], false) + ' to ' + clock(S.view[1], false) + (sameDay(S.view[0], Date.now()) ? '' : ', ' + new Date(S.view[0]).toLocaleDateString('en-GB', { weekday: 'long' })), 'Click a moment to see what every program was doing.');
@@ -134,13 +134,13 @@ function lagRow(i) {
 function fill(box, rows, empty) { const t = box.scrollTop; box.replaceChildren(...(rows.length ? rows : [el('p', 'empty', empty)])); box.scrollTop = t; }
 function lagList() { for (const p of on('lag')) lagPanel(p); }
 function lagPanel(p) {
-  if (!p.seen || p.casing) return; const got = given(p), mine = i => !got || blamed(i, got.app), all = [...S.inc.values()].filter(mine), live = all.filter(i => !i.arch).sort((a, b) => b.t0 - a.t0), row = i => { const r = lagRow(i); r.addEventListener('click', () => pick(p, { app: (i.causes[0] || {}).app, time: [i.t0, i.t1] })); r.classList.toggle('picked', picked(p, 'time', i.t0)); return r; };
+  if (!p.seen || p.casing) return; const got = given(p), mine = i => !got || blamed(i, got.app), all = [...S.inc.values()].filter(mine), live = all.filter(i => !i.arch && !normal(i)).sort((a, b) => b.t0 - a.t0), row = i => { const r = lagRow(i); r.addEventListener('click', () => pick(p, { app: (i.causes[0] || {}).app, time: [i.t0, i.t1] })); r.classList.toggle('picked', picked(p, 'time', i.t0)); return r; };
   p.clear.hidden = !live.length || p.tab !== 'recent'; p.clear.onclick = () => archive('lag', live.filter(i => !i.open).map(i => i.id));
   const none = got ? `${app(got.app).name} hasn’t been blamed for any.` : '';
-  if (p.tab === 'recent') return fill(p.list, live.slice(0, 40).map(row), none || (S.inc.size ? 'All archived. The next stutter or freeze shows up here with its cause.' : 'Nothing yet. The next stutter or freeze shows up here with its cause.'));
+  if (p.tab === 'recent') return fill(p.list, live.slice(0, 40).map(row), none || (all.some(i => i.arch) ? 'All archived. The next stutter or freeze shows up here with its cause.' : 'Nothing yet. The next stutter or freeze shows up here with its cause.'));
   fill(p.list, offenders().filter(o => !got || o.c.app === got.app).map(o => {
-    const r = el('button', 'row lagrow'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', `${o.n} ${o.n > 1 ? 'times' : 'time'} this week, ${ms(o.lost)} of lag`)), el('span', 'w', when(o.last))); r.onclick = () => { pick(p, { app: o.c.app }); openIncident(newest(o)); }; return r;
-  }), none || 'No repeat offenders this week.');
+    const r = el('button', 'row lagrow'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', `${harm(o)}, ${o.n} ${o.n > 1 ? 'times' : 'time'} this week`)), el('span', 'w', when(o.last))); r.onclick = () => { pick(p, { app: o.c.app }); openIncident(newest(o)); }; return r;
+  }), none || 'Nothing got in your way more than once this week.');
 }
 
 // One row per program, however many addresses it talks to. The services are one click away.

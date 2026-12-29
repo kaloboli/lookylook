@@ -270,7 +270,7 @@ var plainNames = map[string]string{
 	"tiworker.exe": "Windows Update installer", "trustedinstaller.exe": "Windows Update installer", "searchindexer.exe": "Windows Search indexing",
 	"searchprotocolhost.exe": "Windows Search indexing", "searchfilterhost.exe": "Windows Search indexing", "audiodg.exe": "Windows audio",
 	"wmiprvse.exe": "Windows system queries (WMI)", "compattelrunner.exe": "Windows compatibility check", "ntoskrnl.exe": "Windows kernel and drivers",
-	"conhost.exe": "Console window", "runtimebroker.exe": "Windows app permissions", "lookylook.exe": "LookyLook", "blackbox.exe": "Blackbox",
+	"conhost.exe": "Console window", "backgroundtaskhost.exe": "A Windows app's background task", "runtimebroker.exe": "Windows app permissions", "lookylook.exe": "LookyLook", "blackbox.exe": "Blackbox",
 }
 
 // family notes who started each new program, and since when it has been running.
@@ -362,6 +362,12 @@ func (t *procTable) identify(p *proc) {
 		inf.Name, inf.Kind = "Windows service", "service"
 	default:
 		inf.Name = plainNames[low]
+		if job := hosts[low]; job != "" {
+			if full := packageOf(p.pid); full != "" {
+				inf.Name = packageTitle(full) + ", " + job
+				key += "|" + packageFamily(full)
+			}
+		}
 		if inf.Name == "" {
 			inf.Name = t.rec.describe(path)
 		}

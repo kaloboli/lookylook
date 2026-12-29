@@ -168,11 +168,15 @@ type Incident struct {
 	FT     []FramePt `json:"ft,omitempty"`
 	Sig    string    `json:"sig"` // same kind + same culprit
 	Open   bool      `json:"open,omitempty"`
-	V      int       `json:"v,omitempty"`    // which generation of rules judged it
-	Vote   int       `json:"vote,omitempty"` // 1 the person said it was right, -1 wrong
-	Arch   bool      `json:"arch,omitempty"` // off the lists, still on record
-	Old    bool      `json:"old,omitempty"`  // so old that it lives in a file, never written as such
+	V      int       `json:"v,omitempty"`     // which generation of rules judged it
+	Vote   int       `json:"vote,omitempty"`  // 1 the person said it was right, -1 wrong
+	Arch   bool      `json:"arch,omitempty"`  // off the lists, still on record
+	Aside  string    `json:"aside,omitempty"` // why it is no lag after all: on record, but raised nowhere
+	Old    bool      `json:"old,omitempty"`   // so old that it lives in a file, never written as such
 }
+
+// Counts says whether a moment is held against anyone. The person's word goes first.
+func (i *Incident) Counts() bool { return i.Vote > 0 || i.Vote == 0 && i.Aside == "" }
 
 type FramePt struct {
 	T  int64   `json:"t"` // unix ms

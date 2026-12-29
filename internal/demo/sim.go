@@ -118,7 +118,7 @@ func (s *Sim) w(i int, step, lo, hi float64) float64 {
 var simPlan = []struct {
 	at, n int
 	what  string
-}{{70, 7, "defender"}, {250, 1, "driver"}, {420, 22, "download"}, {640, 8, "vram"}, {830, 1, "unknown"}, {895, 46, "provider"}, {1010, 2, "freeze"}, {1230, 9, "update"}, {1420, 5, "router"}, {1610, 6, "defender"}, {1700, 1, "driver"}}
+}{{70, 7, "defender"}, {250, 1, "driver"}, {420, 22, "download"}, {640, 8, "vram"}, {830, 1, "unknown"}, {895, 46, "provider"}, {1010, 2, "freeze"}, {1230, 9, "update"}, {1420, 5, "router"}, {1500, 8, "render"}, {1610, 6, "defender"}, {1700, 1, "driver"}}
 
 const Cycle = 1800
 
@@ -226,6 +226,8 @@ func (s *Sim) Tick(t int64) *model.Tick {
 		if phase%3 == 1 {
 			hit(1, 50, 85)
 		}
+	case "render": // hard work that nobody feels
+		apps["chrome.exe"].C, apps["chrome.exe"].P = 81+n(1), 84+n(1)
 	case "router":
 		k.PG = 160 + n(60)
 		k.PN = k.PG + 26

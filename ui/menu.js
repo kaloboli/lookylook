@@ -157,7 +157,7 @@ addEventListener('popstate', e => { const b = e.state && e.state.bb; if (!b) ret
 
 function zoomSel() { if (!S.sel) return; const [a, b] = S.sel, p = Math.max(5e3, (b - a) * .06); S.sel = null; goTo(a - p, b + p); side(); netList(); }
 function stepLag(d) {
-  const l = [...S.inc.values()].sort((a, b) => a.t0 - b.t0); if (!l.length) return toast('No lag recorded yet'); const at = S.open && S.inc.get(S.open) ? S.inc.get(S.open).t0 : S.pin ?? (S.live ? Infinity : (S.view[0] + S.view[1]) / 2);
+  const l = [...S.inc.values()].filter(isLag).sort((a, b) => a.t0 - b.t0); if (!l.length) return toast('No lag recorded yet'); const at = S.open && S.inc.get(S.open) ? S.inc.get(S.open).t0 : S.pin ?? (S.live ? Infinity : (S.view[0] + S.view[1]) / 2);
   const n = d < 0 ? l.filter(i => i.t0 < at).pop() : l.find(i => i.t0 > at); if (!n) return toast(d < 0 ? 'That was the first one recorded' : 'That was the latest one'); openIncident(n.id);
 }
 

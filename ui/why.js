@@ -2,8 +2,9 @@
 // ---------- from anything orange to why, and whether to believe it ----------
 // Orange on any chart can be pointed at and clicked, and leads to one place: the
 // explanation. That ends in a check, so that a wrong verdict can be caught and
-// put away. A moment called a false alarm is no longer drawn or counted.
-const believed = i => !(i.vote < 0), isLag = i => believed(i) && !unanswered(i), LEN = i => i.t1 - i.t0;
+// put away. A moment called a false alarm is no longer drawn or counted, and
+// neither is one that nobody could feel: internal/detect/judge.go says which.
+const believed = i => !(i.vote < 0), normal = i => !!i.aside && !(i.vote > 0), isLag = i => believed(i) && !unanswered(i) && !normal(i), LEN = i => i.t1 - i.t0;
 // What is orange at a time, the shortest first: that's the one that was aimed at.
 const lagAt = (t, slack = 0) => [...S.inc.values()].filter(i => isLag(i) && t >= i.t0 - slack && t <= i.t1 + slack).sort((a, b) => LEN(a) - LEN(b));
 const said = new Map(); // what the check found instead, so that lists and the callout don't go on blaming someone it ruled out
@@ -60,6 +61,7 @@ async function checkOf(i) {
 function verdictOn(i, c) {
   const names = c.kept.slice(0, 2).map(a => app(a.k).name).join(' and '), top = i.causes[0] || {}, up = 'Your internet kept working', brief = c.busy != null && c.secs > 60 && c.busy < c.secs * .2, who = c.app ? app(c.app).name : '', gone = brief ? ` ${who} was downloading for ${dur(c.busy * 1000)} of the ${dur(c.secs * 1000)}, so it isn’t the cause either.` : '';
   if (unanswered(i)) return ['bad', up, (names || 'Programs') + ' kept receiving from the internet. Only the test pings went unanswered, so it isn’t counted as lag.'];
+  if (normal(i)) return ['calm', i.aside, 'It’s kept on record under Normal use, and isn’t orange or counted as lag. If you did notice something, say it was real.'];
   if (c.net) {
     if (c.lost >= 80 && c.secs >= 20 && names) return ['bad', up, `${names} kept receiving from the internet all the way through, and a real outage stops everything. Only the test pings got lost.${gone}`];
     if (brief && top.app === c.app) { const next = i.causes[1]; return names && c.lost > 50 ? ['bad', up, `${names} kept receiving from the internet throughout.${gone}`] : next ? ['mid', next.text, `${who} was downloading for only ${dur(c.busy * 1000)} of the ${dur(c.secs * 1000)}, so the next cause is likelier.`] : ['mid', `It wasn’t ${who}`, `It was downloading for only ${dur(c.busy * 1000)} of the ${dur(c.secs * 1000)}.`]; }
@@ -71,7 +73,7 @@ function verdictOn(i, c) {
   if (c.jump) { const [n, a, b, f] = c.jump; return b > a * 1.5 && b > a + 1 || f === pct && b >= 95 && b > a + 10 ? ['ok', top.text, `${n} went from ${f(a)} to ${f(b)} at that moment.`] : top.score >= .9 ? ['ok', top.text, (top.ev || [])[0] || ''] : ['mid', top.text, `${n} was ${f(a)} before and ${f(b)} at most during it, so take the cause as a guess.`]; }
   return top.score >= .9 ? ['ok', top.text, (top.ev || [])[0] || ''] : ['mid', top.text || i.title, 'No reading belongs to this cause. Go by what you noticed.'];
 }
-const SURE = { bad: 'Looks like a false alarm', mid: 'Not certain', ok: 'The recording agrees' };
+const SURE = { calm: 'Normal use', bad: 'Looks like a false alarm', mid: 'Not certain', ok: 'The recording agrees' };
 // How often it came back. A steady beat points at something on a schedule.
 function beatOf(i) {
   const l = [...S.inc.values()].filter(x => x.sig === i.sig && x.t0 <= i.t0).map(x => x.t0).sort((a, b) => a - b).slice(-9); if (l.length < 2) return null;
@@ -113,12 +115,14 @@ function folds(l) {
 }
 async function judgeLag(l, v) { // one or many, with a way back
   const old = l.map(i => i.vote || 0), put = f => Promise.all(l.map((i, n) => api('/api/vote', { id: i.id, vote: f(n) }).then(() => { i.vote = f(n); }))).then(() => { paint(); drawDay(); lagList(); if (S.open) casePanel(); });
+  lastChk = null; // a yes can turn normal use back into lag, so it's checked again
   try { await put(() => v); } catch (e) { return toast(e.message); }
-  if (v) toast(v > 0 ? 'Kept as real' : (l.length > 1 ? l.length + ' dismissed' : 'Dismissed, no longer orange'), () => put(n => old[n]).catch(e => toast(e.message)));
+  if (v) toast(v > 0 ? 'Kept as real' : (l.length > 1 ? l.length + ' dismissed' : 'Dismissed, no longer orange'), () => { lastChk = null; put(n => old[n]).catch(e => toast(e.message)); });
 }
 function rateBox(i, k) {
   const d = el('div', 'rate'), same = [...S.inc.values()].filter(x => x.sig === i.sig && x.id !== i.id && !x.vote && !x.open);
   if (unanswered(i)) return d; // already judged, nothing left to ask
+  if (normal(i)) return add(d, btn('ghost', 'It was real', () => judgeLag([i], 1)));
   if (i.vote) return add(d, el('span', '', i.vote > 0 ? 'You kept it as real.' : 'You dismissed it.'), i.vote < 0 && same.length ? link(`Dismiss the ${same.length} like it`, () => judgeLag(same, -1)) : null, link('Undo', () => judgeLag([i], 0)));
   return add(d, btn(k === 'bad' ? 'solid' : 'ghost', 'False alarm, dismiss it', () => judgeLag([i], -1)), btn('ghost', 'It was real', () => judgeLag([i], 1)));
 }

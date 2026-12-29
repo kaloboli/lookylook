@@ -52,10 +52,10 @@ function line(i, top) {
   const end = Math.floor(last.t / CELL), vs = Array.from({ length: CELLS }, (_, k) => (past.get(end - CELLS + 1 + k) || [])[i]), max = top || Math.max(1e-9, ...vs.map(v => v || 0));
   return vs.map(v => v == null ? ' ' : v < 0 ? 'x' : Math.max(v > 0 ? 1 : 0, Math.min(8, Math.round(v / max * 8)))).join('');
 }
-const lags = () => [...lag.values()].sort((a, b) => b.t0 - a.t0), cause = i => i.causes && i.causes[0] ? i.causes[0].text : i.title;
+const lags = () => [...lag.values()].sort((a, b) => b.t0 - a.t0), calm = i => i.aside && !(i.vote > 0), cause = i => i.causes && i.causes[0] ? i.causes[0].text : i.title;
 const FELT = new Set(['stutter', 'freeze', 'hang', 'net', 'restart']);
 function head() {
-  if (!last) return; const l = lags(), i = l.find(x => !x.arch), hot = i && last.t - i.t1 < 60000, f = l.find(x => FELT.has(x.kind)), h = $('#head'), text = hot ? `${cause(i)}. ${i.title}, ${last.t - i.t1 < 3000 ? 'just now' : ago(last.t - i.t1) + ' ago'}` : 'Smooth for ' + ago(last.t - Math.max(f ? f.t1 : 0, since));
+  if (!last) return; const l = lags().filter(x => !calm(x)), i = l.find(x => !x.arch), hot = i && last.t - i.t1 < 60000, f = l.find(x => FELT.has(x.kind)), h = $('#head'), text = hot ? `${cause(i)}. ${i.title}, ${last.t - i.t1 < 3000 ? 'just now' : ago(last.t - i.t1) + ' ago'}` : 'Smooth for ' + ago(last.t - Math.max(f ? f.t1 : 0, since));
   if (h.textContent !== text) { h.textContent = text; h.className = hot ? 'lag' : ''; document.title = text + ' · LookyLook'; }
 }
 const USES = { use: ['Program'], c: ['Processor', a => a.c, pct], g: ['Graphics', a => a.g, pct], e: ['Power', a => a.e, watt], d: ['Disk', a => (a.r || 0) + (a.w || 0), rate], n: ['Network', a => (a.i || 0) + (a.o || 0), rate], m: ['Memory', a => a.m, mb] };
@@ -68,14 +68,14 @@ function programs() {
 function draw() {
   if (!last || document.hidden) return; head(); const c = $('#clock'), at = clock(Date.now()); if (c.textContent !== at) c.textContent = at;
   const mine = (last.a || []).find(a => /^lookylook/i.test((apps[a.k] || {}).exe || '')), cost = mine ? `LookyLook ${boot.version || ''} uses ${pct(mine.c)}, ${mb(mine.m)}` : 'LookyLook ' + (boot.version || ''); if ($('#cost').textContent !== cost) $('#cost').textContent = cost;
-  const end = Math.floor(last.t / CELL), marks = Array.from({ length: CELLS }, (_, k) => { const a = (end - CELLS + 1 + k) * CELL; return lags().some(i => i.t0 < a + CELL && i.t1 >= a) ? '8' : ' '; }).join('');
+  const end = Math.floor(last.t / CELL), marks = Array.from({ length: CELLS }, (_, k) => { const a = (end - CELLS + 1 + k) * CELL; return lags().some(i => !calm(i) && i.t0 < a + CELL && i.t1 >= a) ? '8' : ' '; }).join('');
   put($('#now'), [...LANES.map((l, i) => [l, i]).filter(([l]) => !l[4] || l[4](last)).map(([l, i]) => [[l[0](last)], [l[2](l[1](last) || 0), 'n'], [line(i, l[3]), 's']]), [['Lag'], [''], [marks, 's lag']]]);
   programs();
   put($('#net'), (last.n || []).slice().sort((a, b) => (b.i || 0) + (b.o || 0) - (a.i || 0) - (a.o || 0)).slice(0, 25).map(x => [[nameOf(x.k), 't', '/#program/' + x.k + '/n'], [x.s || x.h || x.a, 't'], [rate((x.i || 0) + (x.o || 0)), 'n']]));
 }
 const none = t => [[[t, 'dim']]];
 function lists() {
-  const l = lags().filter(i => !i.arch).slice(0, 10); put($('#lag'), l.length ? l.map(i => [[clock(i.t0), 'dim'], [cause(i), 't', '/#lag'], [i.what, 't dim'], i.open ? ['', 'dim'] : ['Archive', '', () => away('lag', i.id, i)]]) : none(lag.size ? 'All archived.' : 'Nothing yet.'));
+  const l = lags().filter(i => !i.arch && !calm(i)).slice(0, 10); put($('#lag'), l.length ? l.map(i => [[clock(i.t0), 'dim'], [cause(i), 't', '/#lag'], [i.what, 't dim'], i.open ? ['', 'dim'] : ['Archive', '', () => away('lag', i.id, i)]]) : none(lag.size ? 'All archived.' : 'Nothing yet.'));
   const f = [...flags.values()].filter(x => !x.arch && !x.known).map(x => ({ w: x.sev, t: x.t, row: [[clock(x.t), 'dim'], [x.title, 't' + (x.sev === 3 ? ' hot' : ''), '/#flags/' + encodeURIComponent(x.id)], ['Archive', '', () => away('flag', x.id, x)]] })), e = [...events.values()].filter(x => x.rank >= 2 && !x.arch).map(x => ({ w: x.rank, t: x.last, row: [[clock(x.last), 'dim'], [x.title, 't', '/#log/' + encodeURIComponent(x.key)], ['Archive', '', () => away('event', x.key, x)]] }));
   const all = [...f, ...e].sort((a, b) => b.w - a.w || b.t - a.t).slice(0, 12).map(x => x.row); put($('#look'), all.length ? all : none('Nothing suspicious, nothing broken.')); head();
 }

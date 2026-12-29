@@ -453,6 +453,9 @@ func (h *Hub) Brief(a Ask) string {
 			}
 			p("  - Possible cause (%s): %s. %s\n", sure, sc.text(c.Text, 160), strings.Join(ev, "; "))
 		}
+		if !i.Counts() && i.Aside != "" {
+			p("  - Not counted as lag: %s.\n", sc.text(i.Aside, 160))
+		}
 		if i.Vote > 0 {
 			p("  - The owner said this verdict was right.\n")
 		} else if i.Vote < 0 {

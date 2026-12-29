@@ -186,7 +186,7 @@ function used() { if (hints > 0) store('hints', --hints); }
 
 function rail() {
   const box = $('#rail'), out = [], w = box.clientWidth, [v0, v1] = S.view;
-  const list = [...S.inc.values()].filter(i => i.t1 >= v0 && i.t0 <= v1 && ((!i.arch && believed(i)) || i.id === S.open)).sort((a, b) => a.t0 - b.t0);
+  const list = [...S.inc.values()].filter(i => i.t1 >= v0 && i.t0 <= v1 && ((!i.arch && believed(i) && !normal(i)) || i.id === S.open)).sort((a, b) => a.t0 - b.t0);
   for (const i of list) {
     const x = Math.max(12, Math.min(w - 12, ((i.t0 + i.t1) / 2 - v0) / (v1 - v0) * w)), l = out[out.length - 1];
     if (l && x - l.x < 31) { l.n++; if (i.sev > l.i.sev || i.id === S.open) l.i = i; continue; }

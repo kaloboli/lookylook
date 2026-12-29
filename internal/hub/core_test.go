@@ -36,6 +36,7 @@ func TestVerdicts(t *testing.T) {
 		{"freeze", "SSD stopped answering", "strong"},
 		{"stutter", "Windows Update installer", "likely"},
 		{"net", "between this PC and your router", "strong"},
+		{"cpu", "Chrome used 8", "strong"}, // on record, but nobody felt it
 		{"stutter", "Microsoft Defender", "strong"},
 		{"stutter", "NVIDIA graphics driver", "strong"},
 	}
@@ -55,6 +56,9 @@ func TestVerdicts(t *testing.T) {
 		in := h.incs[i]
 		if in.Kind != w.kind || !strings.Contains(in.Causes[0].Text, w.top) || in.Conf != w.conf {
 			t.Errorf("%d: got %s/%s/%q want %+v", i, in.Kind, in.Conf, in.Causes[0].Text, w)
+		}
+		if in.Counts() != (w.kind != "cpu") {
+			t.Errorf("%d: counts %v, set aside for %q", i, in.Counts(), in.Aside)
 		}
 	}
 }

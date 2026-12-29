@@ -57,7 +57,7 @@ function programs(p, fresh) {
     p.order = order; p.orderAt = now; ptab.wo = p.winOpen;
   }
   const seq = p.order.filter(k => k.startsWith('#g') || by.has(k)).slice(0, 150);
-  const cur = new Set([...S.inc.values()].filter(i => i.t1 >= t.t - 5000 && i.t0 <= t.t + 5000).map(i => i.causes[0] && i.causes[0].app));
+  const cur = new Set([...S.inc.values()].filter(i => isLag(i) && i.t1 >= t.t - 5000 && i.t0 <= t.t + 5000).map(i => i.causes[0] && i.causes[0].app));
   const full = Object.fromEntries(RK.map(r => [r, Math.max(RES[r].full(t), ...list.map(RES[r].of))])); full.p = Math.max((t.cw || 0) + (t.gw || 0), full.p === 120 ? 1 : 0, ...list.map(RES.p.of)) || 1;
   const want = new Set(seq); for (const [k, r] of ptab.rows) if (!want.has(k)) { r.remove(); r.card && r.card.remove(); ptab.rows.delete(k); } ptab.heads.forEach((h, i) => { if (!want.has('#g' + i)) h.remove(); });
   if (!seq.length && got) { ptab.body.replaceChildren(el('p', 'empty', got.app ? `${app(got.app).name} isn’t running ${live ? 'right now' : 'at that moment'}.` : `No program is talking to ${got.name} ${live ? 'right now' : 'at that moment'}.`)); ptab.rows.clear(); return; }
@@ -136,7 +136,7 @@ async function casePanel() {
   const i = S.inc.get(S.open); if (!i) { S.open = null; return side(); }
   const h = el('header'), c = el('div', 'case'), top = i.causes[0] || {}, more = btn('ghost', 'More', e => { const r = more.getBoundingClientRect(), m = lagMenu(i); openMenu(r.left, r.bottom + 4, null, [{ t: 'Programs at that second', fn: () => pin((i.t0 + i.t1) / 2) }, ...m.items.slice(1)], more); });
   more.setAttribute('aria-haspopup', 'menu'); add(h, add(el('div', 'when1'), el('b', '', when(i.t0).replace(/\d\d:\d\d$/, '') + clock(i.t0)), el('span', '', i.t1 - i.t0 < 1000 ? '' : dur(i.t1 - i.t0 + 1))), more, S.from ? btn('ghost', 'Back to ' + S.from[1], () => { const [to] = S.from; goLive(); location.hash = to; }) : btn('ghost', 'Close', () => goLive())); ctx(h, () => lagMenu(i));
-  const tell = el('div', 'check'), numbers = el('div', 'check'), fc = el('div'), det = el('div', 'det'), todo = top.fix ? el('p', 'det', top.fix) : null;
+  const tell = el('div', 'check'), numbers = el('div', 'check'), fc = el('div'), det = el('div', 'det'), todo = top.fix && !normal(i) ? el('p', 'det', top.fix) : null;
   det.append(numbers, fc, el('div', 'sub', 'What LookyLook went by'));
   for (const x of i.causes) {
     const d = el('div', 'cause'), ul = el('ul'); for (const e of x.ev || []) ul.append(el('li', '', e));
@@ -263,7 +263,7 @@ function bigStack(box, v, res) {
   c.onpointerleave = () => { tip.hidden = true; paint(); };
 }
 
-const blamed = (i, id) => i.causes[0] && i.causes[0].app === id && i.causes[0].score >= .5;
+const blamed = (i, id) => isLag(i) && i.causes[0] && i.causes[0].app === id && i.causes[0].score >= .5;
 
 // ---------- one program, its whole story ----------
 async function programPage(id, res, keep) {
@@ -336,56 +336,63 @@ function heat(h, res) {
 }
 
 // ---------- lag, flags, log, settings ----------
+// Who got in the way this week: it was felt, it came back, and there's something to do about it. A fault that
+// Windows itself logged counts the first time. A game is never one, since it's what the PC is there for.
+const FAULT = new Set(['gpudrv', 'drive', 'hw']);
 function offenders(days = 7) {
   const m = new Map(), from = Date.now() - days * 864e5;
   for (const i of allLag()) {
-    const c = i.causes[0]; if (!c || i.t1 < from || c.score < .5 || i.vote < 0) continue;
+    const c = i.causes[0]; if (!c || i.t1 < from || c.score < .55 || !isLag(i) || !c.fix || c.app && (c.app === i.app || app(c.app).tag === 'game')) continue;
     const k = c.app || c.kind; let o = m.get(k); if (!o) m.set(k, o = { c, n: 0, lost: 0, last: 0, ids: [] });
     o.n++; if (!i.arch) o.live = true; o.lost += i.lost || 0; o.ids.push(i); if (i.t0 > o.last) { o.last = i.t0; o.c = c; }
   }
-  return [...m.values()].filter(o => o.live).sort((a, b) => b.lost - a.lost || b.n - a.n);
+  return [...m.values()].filter(o => o.live && (o.n > 1 || FAULT.has(o.c.kind))).sort((a, b) => b.lost - a.lost || b.n - a.n);
 }
-const NOUN = { drive: 'A drive that stops answering', vram: 'Full graphics memory', lan: 'The link to your router', isp: 'Your internet provider', gpudrv: 'The graphics driver', hw: 'A hardware fault', clock: 'A slowed-down processor', heat: 'Heat' };
+// what it did to you, in the words of the moments themselves
+function harm(o) { const m = new Map(); for (const i of o.ids) m.set(i.title, (m.get(i.title) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1])[0][0]; }
+const NOUN = { slowdrive: 'A slow drive', drive: 'A drive that stops answering', vram: 'Full graphics memory', lan: 'The link to your router', isp: 'Your internet provider', gpudrv: 'The graphics driver', hw: 'A hardware fault', clock: 'A slowed-down processor', heat: 'Heat' };
 const culprit = c => c.app ? app(c.app).name : NOUN[c.kind] || c.text.replace(/ (blocked everything else|and slowed down)$/, '');
 const srcBad = k => { const s = S.src.get(k); return s && s.ok === 2 ? 'Not available: ' + s.note : ''; };
 const srcNote = k => { const s = S.src.get(k); return s ? s.note : ''; };
 const newest = o => o.ids.sort((a, b) => b.t0 - a.t0)[0].id;
 
 S.lagShelf = false; S.lagFind = ''; S.lagOpen = new Set(); S.lagMost = 300;
-const shelfSeg = (on, live, away, fn) => seg([[false, `Current${live ? ', ' + live : ''}`], [true, `Archived${away ? ', ' + away : ''}`]], on, fn, 'Which ones');
+const shelfSeg = (on, live, away, fn, calm) => seg([[false, `Current${live ? ', ' + live : ''}`], ...(calm ? [['normal', `Normal use, ${calm}`]] : []), [true, `Archived${away ? ', ' + away : ''}`]], on, fn, 'Which ones');
 function finder(what, value, fn) { const f = el('input', 'filter'); f.type = 'search'; f.placeholder = what; f.setAttribute('aria-label', what); f.value = value; f.dataset.find = what; f.oninput = () => { fn(f.value); const n = $('#page .filter'); if (n && n !== f) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }; return f; }
 function lagPage() {
-  loadLags(); const typing = document.activeElement && document.activeElement.dataset.find, of = S.lagOf, q = S.lagFind.trim().toLowerCase(), every = allLag().filter(i => !of || blamed(i, of)).sort((a, b) => b.t0 - a.t0), nLive = every.filter(i => !i.arch).length, shelf = of ? null : S.lagShelf;
-  const all = every.filter(i => (of || !!i.arch === shelf) && (!q || [i.title, i.what, ...i.causes.map(c => c.text + ' ' + (c.app ? app(c.app).name : ''))].join(' ').toLowerCase().includes(q))), off = of || shelf || q ? [] : offenders(), rated = every.filter(i => i.vote), right = rated.filter(i => i.vote > 0).length;
-  const w = frame('Lag', every.length ? `${every.length.toLocaleString('en-GB')} moments on record.` + (rated.length ? ` You rated ${rated.length}, and ${right} ${right === 1 ? 'was' : 'were'} right.` : ' Open one and say whether the verdict was right, to learn how far to trust it.') : 'Nothing recorded yet. Stutters, freezes and dropouts show up here with their cause.');
+  loadLags(); const typing = document.activeElement && document.activeElement.dataset.find, of = S.lagOf, q = S.lagFind.trim().toLowerCase(), every = allLag().filter(i => !of || blamed(i, of)).sort((a, b) => b.t0 - a.t0), shelfOf = i => i.arch ? true : normal(i) ? 'normal' : false, count = k => every.filter(i => shelfOf(i) === k).length, nCalm = count('normal'), nLive = count(false), shelf = of ? null : S.lagShelf === 'normal' && !nCalm ? false : S.lagShelf, away = shelf === true;
+  const all = every.filter(i => (of || shelfOf(i) === shelf) && (!q || [i.title, i.what, ...i.causes.map(c => c.text + ' ' + (c.app ? app(c.app).name : ''))].join(' ').toLowerCase().includes(q))), off = of || shelf || q ? [] : offenders(), rated = every.filter(i => i.vote), right = rated.filter(i => i.vote > 0).length;
+  const w = frame('Lag', every.length ? `${(every.length - nCalm).toLocaleString('en-GB')} moments on record.` + (rated.length ? ` You rated ${rated.length}, and ${right} ${right === 1 ? 'was' : 'were'} right.` : ' Open one and say whether the verdict was right, to learn how far to trust it.') : 'Nothing recorded yet. Stutters, freezes and dropouts show up here with their cause.');
   const redo = () => { const y = $('#page').scrollTop; lagPage(); $('#page').scrollTop = y; }, bar = el('div', 'bar'), ids = l => l.filter(i => !i.old && !i.open).map(i => i.id);
   if (of) add(bar, el('span', '', 'Every moment blamed on ' + app(of).name + ', archived ones too'), btn('ghost', 'Show all', () => { S.lagOf = null; lagPage(); }));
-  else if (every.length) { add(bar, shelfSeg(shelf, nLive, every.length - nLive, v => { S.lagShelf = v; S.lagMost = 300; lagPage(); }), finder('Find a cause or program', S.lagFind, v => { S.lagFind = v; redo(); })); if (ids(all).length > 1) { const b = btn('ghost', shelf ? 'Put all back' : 'Archive all', () => archive('lag', ids(all), !shelf)); b.title = shelf ? 'Every moment shown here' : 'Off this list, still on record'; bar.append(b); } }
+  else if (every.length) { add(bar, shelfSeg(shelf, nLive, count(true), v => { S.lagShelf = v; S.lagMost = 300; lagPage(); }, nCalm), finder('Find a cause or program', S.lagFind, v => { S.lagFind = v; redo(); })); if (ids(all).length > 1) { const b = btn('ghost', away ? 'Put all back' : 'Archive all', () => archive('lag', ids(all), !away)); b.title = away ? 'Every moment shown here' : 'Off this list, still on record'; bar.append(b); } }
   w.append(bar);
+  if (shelf === 'normal' && all.length) w.append(el('p', 'fine', 'The PC was busy here, and nothing you did was held up. None of it counts as lag. Open one and press “It was real” if you did notice it.'));
+  if (!off.length && shelf === false && !q && nLive) w.append(el('p', 'fine', 'Nothing got in your way more than once this week. Single moments are below.'));
   if (off.length) {
     const cols = [{ k: 'who', t: 'Cause', kind: 'text', of: o => culprit(o.c) }, { t: 'What to do' }, { k: 'n', t: 'Times', kind: 'num', cls: 'r', of: o => o.n }, { k: 'lost', t: 'Lag', kind: 'num', cls: 'r', of: o => o.lost }, { k: 'last', t: 'Last', kind: 'time', cls: 'r', of: o => o.last }];
-    const b = el('div', 'box'); b.append(el('h2', '', 'Repeat offenders this week'), sortHead('offenders', cols, 'row off hd', redo));
-    for (const o of sorted('offenders', cols, off.slice(0, 8))) { const r = el('button', 'row off'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', o.c.app ? o.c.text : o.ids[o.ids.length - 1].title)), el('span', 'fix', o.c.fix || '')); cells(r, String(o.n), ms(o.lost), when(o.last)); r.append(chev(false)); r.onclick = () => openIncident(newest(o)); ctx(r, () => lagMenu(o.ids[0])); b.append(r); }
+    const b = el('div', 'box'); b.append(el('h2', '', 'What got in your way this week'), sortHead('offenders', cols, 'row off hd', redo));
+    for (const o of sorted('offenders', cols, off.slice(0, 8))) { const r = el('button', 'row off'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', harm(o))), el('span', 'fix', o.c.fix || '')); cells(r, String(o.n), ms(o.lost), when(o.last)); r.append(chev(false)); r.onclick = () => openIncident(newest(o)); ctx(r, () => lagMenu(o.ids[0])); b.append(r); }
     w.append(b);
   }
   // By time, the days stay apart and one cause that struck five times in a day is one line. By anything else it's a plain list.
   const cols = [{ k: 'cause', t: 'Cause', kind: 'text', of: i => (i.causes[0] || {}).text }, { k: 'what', t: 'What happened', kind: 'text', of: i => i.title + ', ' + i.what }, { k: 'match', t: 'Match', kind: 'num', of: i => i.vote ? (i.vote > 0 ? 4 : 0) : { strong: 3, likely: 2, guess: 1 }[i.conf] || 1 }, { k: 'when', t: 'When', kind: 'time', cls: 'r', of: i => i.t0 }];
   const by = sortOf('lag'), days = !by || by[0] === 'when', box = el('div', 'box'), list = sorted('lag', cols, all); let left = S.lagMost;
   const row = (i, part) => {
-    const c = i.causes[0] || {}, r = el('button', 'row inc' + (part ? ' part' : '')); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', i.title + ', ' + low(i.what))), i.vote ? el('span', 'conf', i.vote > 0 ? 'You: right' : 'You: wrong') : conf(i.conf), el('span', 'w', days ? clock(i.t0) : when(i.t0)), chev(false));
+    const c = i.causes[0] || {}, r = el('button', 'row inc' + (part ? ' part' : '')); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', normal(i) ? i.aside : i.title + ', ' + low(i.what))), i.vote ? el('span', 'conf', i.vote > 0 ? 'You: right' : 'You: wrong') : conf(i.conf), el('span', 'w', days ? clock(i.t0) : when(i.t0)), chev(false));
     r.onclick = () => openIncident(i.id); if (!i.old && !i.open) tuck(r, 'lag', [i.id], !i.arch); box.append(ctx(r, () => lagMenu(i))); left--;
   };
   const many = (l, key) => {
     const i = l[0], c = i.causes[0] || {}, open = S.lagOpen.has(key), r = el('button', 'row inc'), t = l.map(x => x.t0), a = Math.min(...t), b = Math.max(...t); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', `${l.length} times between ${clock(a, false)} and ${clock(b, false)}`)), conf(i.conf), el('span', 'w', clock(i.t0)), chev(open));
     r.setAttribute('aria-expanded', String(open)); r.dataset.key = key; r.onclick = () => { open ? S.lagOpen.delete(key) : S.lagOpen.add(key); redo(); const n = $(`#page [data-key="${CSS.escape(key)}"]`); n && n.focus({ preventScroll: true }); }; const can = ids(l);
-    if (can.length) tuck(r, 'lag', can, !shelf); box.append(ctx(r, () => ({ title: { icon: icon(c.app, c.lane), text: c.text || i.title, sub: l.length + ' times' }, items: [{ t: open ? 'Fold away' : 'Show each one', fn: () => r.onclick() }, { t: 'Open the latest', fn: () => openIncident(i.id) }, SEP, { t: `${shelf ? 'Put back' : 'Archive'} these ${l.length}`, k: shelf ? '' : 'Delete', off: can.length ? '' : 'They’re too far back for that', fn: () => archive('lag', can, !shelf) }] }))); left--; if (open) for (const x of l) if (left > 0) row(x, true);
+    if (can.length) tuck(r, 'lag', can, !away); box.append(ctx(r, () => ({ title: { icon: icon(c.app, c.lane), text: c.text || i.title, sub: l.length + ' times' }, items: [{ t: open ? 'Fold away' : 'Show each one', fn: () => r.onclick() }, { t: 'Open the latest', fn: () => openIncident(i.id) }, SEP, { t: `${away ? 'Put back' : 'Archive'} these ${l.length}`, k: away ? '' : 'Delete', off: can.length ? '' : 'They’re too far back for that', fn: () => archive('lag', can, !away) }] }))); left--; if (open) for (const x of l) if (left > 0) row(x, true);
   };
   if (list.length) box.append(sortHead('lag', cols, 'row inc hd', redo)); w.append(box);
   if (!days) { for (const i of list) if (left > 0) row(i); } else {
     const m = new Map(); for (const i of list) { const d = new Date(i.t0).toDateString(); m.has(d) ? m.get(d).push(i) : m.set(d, [i]); }
     for (const [d, l] of m) {
       if (left <= 0) break; const can = ids(l), name = sameDay(l[0].t0, Date.now()) ? 'Today' : sameDay(l[0].t0, Date.now() - 864e5) ? 'Yesterday' : new Date(l[0].t0).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: new Date(l[0].t0).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-      box.append(add(el('div', 'hgrp'), name, el('small', '', String(l.length)), can.length > 1 && !of && m.size > 1 ? link(shelf ? 'Put this day back' : 'Archive this day', () => archive('lag', can, !shelf)) : null));
+      box.append(add(el('div', 'hgrp'), name, el('small', '', String(l.length)), can.length > 1 && !of && m.size > 1 ? link(away ? 'Put this day back' : 'Archive this day', () => archive('lag', can, !away)) : null));
       const g = new Map(); for (const i of l) { const k = of ? i.id : i.sig || i.id; g.has(k) ? g.get(k).push(i) : g.set(k, [i]); } for (const [k, x] of g) if (left > 0) x.length > 1 ? many(x, d + '|' + k) : row(x[0]);
     }
   }
