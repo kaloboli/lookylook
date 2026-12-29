@@ -34,7 +34,7 @@ func TestReach(t *testing.T) {
 	})
 	mute := listen(t, func(c net.Conn) { time.Sleep(3 * time.Second); c.Close() }) // opens, and then nothing, like a filter on this PC
 	hangs := listen(t, func(c net.Conn) { c.Close() })
-	if ms, by := reachAny(time.Second, mute, hangs, answers); by != answers || ms < 15 || ms > 500 {
+	if ms, by := reachAny(time.Second, mute, hangs, answers); by != answers || ms <= 0 || ms > 500 {
 		t.Fatalf("%.1f ms from %q", ms, by)
 	}
 	t0 := time.Now()
@@ -43,6 +43,17 @@ func TestReach(t *testing.T) {
 	}
 	if d := time.Since(t0); d > 900*time.Millisecond {
 		t.Fatalf("took %s", d)
+	}
+}
+
+func TestTrip(t *testing.T) {
+	for _, c := range []struct {
+		open, answer time.Duration
+		want         float32
+	}{{12 * time.Millisecond, 30 * time.Millisecond, 12}, {200 * time.Microsecond, 20 * time.Millisecond, 20}, {0, 0, .1}} {
+		if got := trip(c.open, c.answer); got != c.want {
+			t.Errorf("opened in %s, answered in %s: %.1f ms, not %.1f", c.open, c.answer, got, c.want)
+		}
 	}
 }
 

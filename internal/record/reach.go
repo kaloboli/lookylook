@@ -62,11 +62,17 @@ func reach(ctx context.Context, addr string) float32 {
 	if o.heard.IsZero() {
 		return -1
 	}
-	took := opened.Sub(t0) // one trip there and back, like a ping
-	if took < time.Millisecond {
-		took = o.heard.Sub(opened) // opened on this PC, so the answer is the real trip
+	return trip(opened.Sub(t0), o.heard.Sub(opened))
+}
+
+// trip is the time there and back in ms, like a ping's. Opening the connection
+// takes one trip, unless something on this PC opened it: that takes no time, and
+// then the answer is the real trip.
+func trip(open, answer time.Duration) float32 {
+	if open < time.Millisecond {
+		open = answer
 	}
-	return max(model.R1(float32(took.Seconds()*1000)), .1)
+	return max(model.R1(float32(open.Seconds()*1000)), .1)
 }
 
 // reachAny asks all of them at once and takes the first answer.
