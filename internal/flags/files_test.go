@@ -32,12 +32,15 @@ func TestOwnIsNotAboutTheName(t *testing.T) {
 	if !movedAside(self+".17.old", self, pf) {
 		t.Error("the one an update moved aside")
 	}
-	for _, p := range []string{`C:\Users\g\LookyLook.exe.17.old`, self + `.x\bad.old`, self + ".17.exe"} {
+	if !movedAside(pf+`\LookyLook\update\previous.exe`, self, pf) {
+		t.Error("the copy that watches over an update")
+	}
+	for _, p := range []string{pf + `\Other\update\previous.exe`, pf + `\LookyLook\previous.exe`, pf + `\LookyLook\update\next.exe`, `C:\Users\g\update\previous.exe`, `C:\Users\g\LookyLook.exe.17.old`, self + `.x\bad.old`, self + ".17.exe"} {
 		if movedAside(p, self, pf) {
 			t.Error("trusted", p)
 		}
 	}
-	if u := `C:\Users\g\LookyLook.exe`; movedAside(u+".17.old", u, pf) {
+	if u := `C:\Users\g\LookyLook.exe`; movedAside(u+".17.old", u, pf) || movedAside(`C:\Users\g\update\previous.exe`, u, pf) {
 		t.Error("trusted outside the protected folder")
 	}
 }

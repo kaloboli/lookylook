@@ -27,7 +27,7 @@ func Own(path string) bool {
 	if path == "" || OwnPath == "" {
 		return false
 	}
-	if strings.EqualFold(path, OwnPath) || movedAside(path, OwnPath, os.Getenv("ProgramFiles")) {
+	if strings.EqualFold(path, OwnPath) || LeftByUpdate(path) {
 		return true
 	}
 	a, err := os.Stat(path)
@@ -55,11 +55,22 @@ func Own(path string) bool {
 	return own.same[k]
 }
 
-// movedAside recognises what an update leaves behind for a moment. Only
-// administrators can put a file there, so in that folder the name is enough.
+// LeftByUpdate says whether a file is the older LookyLook that an update keeps
+// going for a moment: the program it renamed, or the copy that watches over the
+// switch (see switchTo in internal/app/win_update.go).
+func LeftByUpdate(path string) bool { return movedAside(path, OwnPath, os.Getenv("ProgramFiles")) }
+
+// movedAside goes by the full path. Only administrators can put a file in that
+// folder, so there it is enough.
 func movedAside(path, self, programs string) bool {
 	l, s := strings.ToLower(path), strings.ToLower(self)
-	return under(path, programs) && strings.HasPrefix(l, s+".") && strings.HasSuffix(l, ".old") && !strings.ContainsAny(l[len(s):], `\/`)
+	if !under(path, programs) {
+		return false
+	}
+	if i := strings.LastIndex(s, `\`); i > 0 && l == s[:i]+`\update\previous.exe` {
+		return true
+	}
+	return strings.HasPrefix(l, s+".") && strings.HasSuffix(l, ".old") && !strings.ContainsAny(l[len(s):], `\/`)
 }
 
 // StoreApp says whether a file was installed by the Microsoft Store or like it.
