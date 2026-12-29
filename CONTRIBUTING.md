@@ -36,6 +36,7 @@ The program starts in `cmd/lookylook`. The Go code is in `internal`, one folder 
 | `internal/claude`, `internal/update` | Talking to Claude; finding, fetching and checking a new version |
 | `internal/demo` | The demo, which is also the test bench |
 | `ui/` | The page. Plain JavaScript and CSS, no build step |
+| `ui/restyle.js` | Changing the looks beside the real Board. `ui/looks.js` applies them, `ui/style.js` works the colours out |
 | `tools/standin/` | Pretends to be the parts of Windows that Wine lacks |
 | `tools/` | Scripts for measuring and taking pictures. `tools/release` signs releases |
 

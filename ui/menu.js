@@ -52,7 +52,7 @@ function general() {
   if (S.page === 'board') out.push({ t: 'Explain what’s shown with Claude', k: 'E', fn: () => explain(scope()) }, past ? { t: 'Back to live', k: 'Space', fn: () => goLive() } : { t: 'Pause here', k: 'Space', fn: () => pin(S.last.t) }, SEP, { t: 'Arrange the Board', k: 'A', off: stacked() ? 'Make the window wider first' : '', fn: () => arrange(true) }, B.list.length > 1 ? { t: 'Next board', k: 'B', fn: () => toBoard((B.at + 1) % B.list.length) } : SEP, SEP);
   else out.push({ t: 'Go to the board', k: 'Esc', fn: () => go('board') }, SEP);
   out.push({ t: 'Back', k: 'side button', fn: () => history.back() }, { t: 'Forward', k: 'side button', fn: () => history.forward() }, SEP,
-    { t: isDark() ? 'Switch to light' : 'Switch to dark', k: 'D', fn: flipMode }, { t: 'Next style', k: 'T', fn: () => nextLook(1) }, { t: 'Next chart colours', k: 'C', fn: () => nextCharts(1) }, { t: 'Styles, chart colours, fonts and icons', fn: () => go('settings', 'look') },
+    { t: isDark() ? 'Switch to light' : 'Switch to dark', k: 'D', fn: flipMode }, { t: 'Next style', k: 'T', fn: () => nextLook(1) }, { t: 'Next chart colours', k: 'C', fn: () => nextCharts(1) }, { t: 'Change the looks', fn: () => restyle() },
     { t: 'Mouse and keyboard', k: '?', fn: help }, { t: 'Settings', fn: () => go('settings') });
   return out;
 }
@@ -168,7 +168,7 @@ function help() { const h = $('#help'); if (!h.hidden) { h.hidden = true; return
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    if (closeMenu() || closePick()) return; if (S.arranging) return arrange(false); if (!$('#help').hidden) { $('#help').hidden = true; return; } if (closeExplain()) return;
+    if (closeMenu() || closePick()) return; if (S.arranging) return arrange(false); if (!$('#help').hidden) { $('#help').hidden = true; return; } if (closeExplain() || S.page === 'board' && !/INPUT|SELECT/.test(e.target.tagName) && restyle(null)) return;
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return e.target.blur();
     if (S.page !== 'board') go('board'); else if (S.pin != null || S.sel || S.open || !S.live) goLive(); else if (S.lens) setLens(null); else for (const p of panels.values()) if (p.pick) { pick(p, null); if (p.cards) p.cards.clear(); if (p.open) p.open.clear(); renew(p); } return;
   }

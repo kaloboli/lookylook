@@ -192,7 +192,7 @@ function go(page, ...a) {
 }
 function route(keep) {
   const [page, a, b] = (location.hash.slice(1) || 'board').split('/').map(decodeURIComponent), known = ['board', 'programs', 'program', 'network', 'lag', 'devices', 'tuning', 'flags', 'log', 'settings'].includes(page) ? page : 'board';
-  S.page = known; S.token = null; if (known !== 'board') { arrange(false); closeCase(); } $('#board').hidden = known !== 'board'; $('#page').hidden = known === 'board'; $('#card').hidden = true; closePick();
+  S.page = known; S.token = null; if (known !== 'board') { restyle(null); arrange(false); closeCase(); } $('#board').hidden = known !== 'board'; $('#page').hidden = known === 'board'; $('#card').hidden = true; closePick();
   $$('#nav a').forEach(x => { if (x.dataset.page === known || (known === 'program' && x.dataset.page === 'programs')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   boardButton(); if (known === 'board') { place(); const rs = S.restore; S.restore = null; if (rs) { lookList(); drawDay(); return restore(rs); } mode(); load(true); side(); lagList(); netList(); lookList(); drawDay(); if (S.openNext) { const n = S.openNext; S.openNext = null; openIncident(n); } return; }
   if (!keep) $('#page').scrollTop = 0;
