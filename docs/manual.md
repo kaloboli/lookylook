@@ -85,7 +85,7 @@ The same page has the font (any on this PC, each sized so that nothing gets cut 
 
 ### Bare
 
-Bare, the switch at the top of the same page, is for the lowest cost. The Board becomes one page of plain text: the readings with their last five minutes, the latest lag and its cause, the flags, the Windows log, the programs and the network. It redraws every two seconds and leaves the graphics card alone. Nothing is recorded any less, and every other page is a click away in your own style, only without the bending of Liquid glass. On our Windows test machine the window went from about 90 MB to about 70 MB. Turning Bare on or off closes the window and opens it again. An opened page costs what it always did until you go back to the Board.
+Bare, the switch at the top of the same page, is for the lowest cost. The Board becomes one page of plain text: the readings with their last five minutes, the latest lag and its cause, the flags, the Windows log, the programs and the network. It redraws every two seconds and leaves the graphics card alone. Nothing is recorded any less, and every other page is a click away in your own style, only without the bending of Liquid glass. On our Windows test machine the window went from about 91 MB to about 73 MB. Turning Bare on or off closes the window and opens it again. An opened page costs what it always did until you go back to the Board.
 
 ## Browser extensions
 
