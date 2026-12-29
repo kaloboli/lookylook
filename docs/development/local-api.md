@@ -32,7 +32,7 @@ The Firefox add-on posts to `/addon` with a key of its own instead of the cookie
 | `/api/browser` | Browser extensions, and whether the add-on is connected |
 | `/api/tune` | Suggestions, changes and results |
 | `/api/fonts` | Fonts on this PC |
-| `/api/brief`, `/api/asked` | The text Claude would get, and earlier conversations |
+| `/api/brief` | A stretch written out as text, for Copy the recording as text. Takes from and to, at most 40 days apart |
 | `/api/report` | The text behind Copy report |
 | `/icon/<id>.png` | A program's icon |
 | `/api/lags` | Every lag moment on record, the oldest from their files, for the Lag page |
@@ -50,7 +50,6 @@ The Firefox add-on posts to `/addon` with a key of its own instead of the cookie
 | `/api/net` | Everything on Devices at home: look, rename, known, tell, forget, wipe |
 | `/api/tune` | Everything in Tuning, with `air` for looking at the Wi-Fi networks nearby: `begin`, `switch`, `own`, `done`, `undo`, `keep`, `forget`, `hide`, `show`, `router`, `look` |
 | `/api/open` | Opens a listed Windows page, file place or link |
-| `/api/claude/key`, `/hand`, `/text`, `/ask` | The API key, the hand-over to the Claude app, the plain text, and an answer streamed line by line |
 | `/api/archive` | Archives a list of lag moments, flags, log entries or findings, or puts them back. Open pages hear of it through an arch event on the stream |
 | `/api/mark` | Marks findings, flags or log entries: 1 a real problem, -1 a false alarm, 0 neither. Open pages hear of it through a mark event on the stream |
 | `/api/update` | Looks for a new version (check) or installs it (install). Open pages hear of it through an update event on the stream |

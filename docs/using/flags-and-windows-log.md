@@ -23,7 +23,7 @@ Each flag says what happened, why it stands out, what the innocent reason might 
 
 An upload counts as large when it passes 150 MB in 10 minutes and is at least 6 times that program's previous best.
 
-Microsoft Store apps are not called unsigned, because Windows checks the signature of their whole package. LookyLook doesn't flag itself either. It knows itself by the file's contents, so a changed file with its name is still flagged.
+Microsoft Store apps are not called unsigned, because Windows checks the signature of their whole package. LookyLook doesn't flag itself either. It knows itself by the file's contents, so a changed file with its name is still flagged. The copy that it keeps running for a moment during an update isn't flagged either.
 
 ### Order, archiving and marks
 
@@ -49,6 +49,6 @@ Each flag and log entry can also be marked **Real problem** or **False alarm**, 
 
 The page covers the past 7 days. Repeats are grouped into one entry with a count, and about 100 known entries have a plain title and an explanation. **What matters** hides the routine noise, and **Everything** shows it all.
 
-Entries are sorted into power, hardware, programs, services, security, updates and network. From an entry you can go to the last time it happened on the Board, or ask Claude what it means.
+Entries are sorted into power, hardware, programs, services, security, updates and network. From an entry you can go to the last time it happened on the Board, or search the web for it.
 
 The log also feeds the lag detector: an entry written within 8 seconds of a lag moment can become its cause.

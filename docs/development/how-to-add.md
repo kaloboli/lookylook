@@ -100,4 +100,4 @@ A new kind also goes into `HUES`, and `shades()` and `bars()` say how it is made
 
 ## A new platform
 
-Write the four interfaces listed under [Architecture](architecture.md) and a set of collectors, in files of their own beside `win_*.go`. Start from the `other_*.go` files. A reading the system doesn't offer stays empty and is reported as a source that isn't available.
+Write the three interfaces listed under [Architecture](architecture.md) and a set of collectors, in files of their own beside `win_*.go`. Start from the `other_*.go` files. A reading the system doesn't offer stays empty and is reported as a source that isn't available.

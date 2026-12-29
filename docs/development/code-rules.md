@@ -38,7 +38,7 @@ These rules keep LookyLook light, safe and consistent. A change that breaks one 
 ## Behaviour
 
 - Suspicious things are flagged and explained, never blocked or closed.
-- Nothing is sent anywhere unless the user presses for it or said yes to it. Pings, and the short test connection beside a lost one, are the exception, and one switch turns them off. Names and addresses are taken out before Claude sees a recording.
+- Nothing is sent anywhere unless the user presses for it or said yes to it. Pings, and the short test connection beside a lost one, are the exception, and one switch turns them off. Names, addresses and websites are taken out of a recording that is copied as text.
 - Never ask for, store or use router credentials.
 - A Tuning suggestion is a setting with a value, in a named program or page, with a source, and judged by something `compare.go` measures. The source stands next to it in `tune_items.go` or `tune_parts.go`. No cleaning, no buying, no cables. The risk is low or medium and always named. Tuning by the maker's own app or by a lower voltage is fine, memory timings by hand are not.
 - Anything that leads into the BIOS starts with the BitLocker recovery key.

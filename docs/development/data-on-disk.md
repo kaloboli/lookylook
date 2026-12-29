@@ -18,7 +18,6 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 | `hour/` | A line an hour for each program | 120 days |
 | `tune/YYYYMMDD.jsonl` | The numbers Tuning compares, a line a minute | 45 days |
 | `inc/<id>.json` | The frames around a lag moment | With its moment |
-| `claude/` | Recordings handed to the Claude app | The last 20 |
 | `icons/<id>.png` | Program icons | Until the folder is deleted |
 | `lag/<time>.jsonl.gz` | The oldest lag moments, 500 to a file, without their frames. A thousand take about 100 KB. Since 1.5.1 | Never deleted. The Lag page reads back the newest 5,000 or so |
 
@@ -28,15 +27,14 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 | --- | --- |
 | `settings.json` | Choices made in Settings, apart from the looks. Bare is here too, because the window has to know it before it opens |
 | `apps.json` | Every program seen, with what is known about it |
-| `incidents.json` | Lag moments, the yes or no given to each, and whether it is archived. Past 3,000 the oldest 500 move to lag/ |
+| `incidents.json` | Lag moments, the yes or no given to each, whether it is archived, and since 0.6.7 why it was set aside as normal use (`aside`). Past 3,000 the oldest 500 move to lag/ |
 | `flags.json`, `baseline.json` | Warnings, when each was archived and how it was marked, and what is normal on this PC |
 | `habits.json`, `links.json` | Usual ranges and busy hours, and what moves together |
 | `signatures.json` | Results of signature checks |
 | `devices.json` | Hardware and drivers |
 | `net.json` | Devices at home, per network |
 | `tune.json` | Changes being measured, results, and how each setting was |
-| `asked.json` | The last 80 conversations with Claude |
-| `session.key`, `claude.key` | The page's session and the encrypted API key |
+| `session.key` | The page's session |
 | `lookylook.log` | What the program noted about itself. It starts afresh at 1 MB and keeps one older file |
 | `archived.json` | Which Windows log entries are archived, and up to when. Since 1.5.1 |
 | `window/` | The window's place and colour, and the storage of the page in it. Since 0.5.6 |
@@ -46,6 +44,8 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 | `browser.json` | What the Firefox add-on reported, up to 400 pairs of extension and destination, and a fingerprint of its key. Since 0.6.1 |
 | `findings.json` | Which findings on Programs are archived or marked, and how things stood then. Up to 1,000. Since 0.6.2 |
 | `logmarks.json` | Which Windows log entries are marked as a real problem or a false alarm. Since 0.6.2 |
+
+Versions up to 0.6.6 also kept `claude.key`, `asked.json` and a `claude/` folder. The key is deleted at the first start of a newer version. The other two are no longer read or written, and stay until you delete them.
 
 The chosen style, chart colours, dark or light, lanes and table sorting are kept in the page's own storage, which is inside `window/`. An Edge window has a separate one.
 

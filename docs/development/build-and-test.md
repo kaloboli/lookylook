@@ -26,7 +26,7 @@ This runs the demo with 3 hours of scripted history and prints a link to open. O
 
 | Layer | How | Covers |
 | --- | --- | --- |
-| Logic | `go test ./...` | Detector verdicts, false alarms, dropouts, statistics, storage, home network, Tuning, Claude |
+| Logic | `go test ./...` | Detector verdicts, false alarms, dropouts, statistics, storage, home network, Tuning |
 | Windows code | The `win_*_test.go` files, run in Wine or on Windows | Structures and calls that Linux can't check |
 | Whole program in Wine | A build with `-tags standin` and `standin.dll` | Traces, counters, NVIDIA, pings and network cards that Wine lacks |
 | Page | Scripts in `tools/` | Memory, styles and contrast, mouse, screenshots |

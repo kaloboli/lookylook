@@ -58,8 +58,8 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `win` | Calls into Windows | `win_api.go`, `win_reg.go` |
 | `decode` | Reads what Windows and Core Temp give back. Runs anywhere, and so do its tests | `decode.go`, `heat.go` |
 | `store` | Keeps ticks on disk and packed in memory, a line a minute for Tuning, and gives memory back | `store.go`, `ring.go`, `minutes.go`, `mem.go` |
-| `hub` | The centre. Passes ticks on and answers the page: history per program, what stands out, archiving and marks, averages and percentiles, boards, the text Claude gets | `hub.go`, `api.go`, `apphist.go`, `insight.go`, `archive.go`, `marks.go`, `calm.go`, `boards.go`, `brief.go` |
-| `detect` | Finds lag and judges causes. `dropout.go` is the internet part | `detect.go`, `dropout.go` |
+| `hub` | The centre. Passes ticks on and answers the page: history per program, what stands out, archiving and marks, averages and percentiles, boards, a stretch written out as text | `hub.go`, `api.go`, `apphist.go`, `insight.go`, `archive.go`, `marks.go`, `calm.go`, `boards.go`, `brief.go` |
+| `detect` | Finds lag and judges causes. `dropout.go` is the internet part. `judge.go` says what is normal use and no lag, and judges recorded moments again | `detect.go`, `dropout.go`, `judge.go` |
 | `power` | Watts per program, measured or estimated | `power.go` |
 | `flags`, `events` | Suspicious changes, and the Windows log in plain words | `flags.go`, `files.go`, `events.go` |
 | `know` | What a program is, and names for addresses | `know.go`, `sites.go` |
@@ -67,7 +67,6 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `browser` | Browser extensions: what Firefox's own files say, and what the add-on reports | `browser.go`, `firefox.go` |
 | `devices` | Hardware and drivers | `devices.go` |
 | `tune` | Tuning: the suggestions, router guides, before and after | `tune.go`, `tune_items.go`, `tune_parts.go`, `tune_router.go`, `compare.go`, `win_tune.go` |
-| `claude` | Talking to Claude | `claude.go` |
 | `update` | Finding, fetching and checking a new version | `update.go` |
 | `demo` | The demo, which is also the test bench | `sim.go`, `dropouts.go` |
 
@@ -84,7 +83,7 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `calm.js` | The average while Ctrl is held, and the percentile while Alt is |
 | `bare.html`, `bare.js`, `bare.css` | Bare, the Board as text. A page of its own that loads none of the other files, which is where the saving comes from |
 | `pages.js` | Programs, Lag, Flags, Windows log, Settings |
-| `devices.js`, `homenet.js`, `tune.js`, `claude.js` | Hardware, Devices at home, Tuning, Explain with Claude |
+| `devices.js`, `homenet.js`, `tune.js` | Hardware, Devices at home, Tuning |
 | `extensions.js` | Browser extensions, on the Network page |
 | `names.js` | What each service in Network is, in a few plain words |
 | `restyle.js`, `restyle.css` | The panel that changes the looks beside the real Board, with its Undo |
@@ -98,13 +97,12 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 
 ## Where a platform plugs in
 
-The shared code reaches the operating system through four interfaces. A version for another system implements these, plus its own collectors that feed `agg.go`.
+The shared code reaches the operating system through three interfaces. A version for another system implements these, plus its own collectors that feed `agg.go`.
 
 | Interface | In | Covers |
 | --- | --- | --- |
 | `hub.Control` | `internal/hub/hub.go` | Autostart, opening the window, icons, applying settings |
 | `home.IO` | `internal/home/net.go` | The home network: link, pings, address checks, names, router status |
 | `tune.IO` | `internal/tune/tune.go` | Reading, switching and restoring settings, and listening for Wi-Fi networks nearby |
-| `claude.Sealer` | `internal/claude/claude.go` | Encrypting the API key |
 
 The `other_*.go` files are the stand-ins for systems that aren't Windows. With them the demo runs on Linux and on a Mac today.

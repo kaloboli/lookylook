@@ -23,7 +23,7 @@ It is off until you press **Look for devices**, and it works only on the network
 
 It recognises routers, network boxes, computers, laptops, phones, tablets, watches, TVs, consoles, speakers, printers, cameras, network drives and smart home devices.
 
-For each device you can give it a name, mark it as known, ask to be told when it drops off, open its own page, ask Claude about it, or forget it.
+For each device you can give it a name, mark it as known, ask to be told when it drops off, open its own page, or forget it.
 
 ### How it works
 

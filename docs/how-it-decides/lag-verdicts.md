@@ -2,7 +2,7 @@
 
 # Lag verdicts
 
-The detector rests on one idea: lag is always something waiting in a queue. It notices the wait, looks at every queue in that same moment, and ranks which one was backed up and by whom. The code is in `detect.go` and, for the internet, `dropout.go`.
+The detector rests on one idea: lag is always something waiting in a queue. It notices the wait, looks at every queue in that same moment, and ranks which one was backed up and by whom. Then it asks whether anyone could feel it. The code is in `detect.go`, for the internet in `dropout.go`, and for that last question in `judge.go`.
 
 ## When a moment begins and ends
 
@@ -43,6 +43,8 @@ Up to four causes are kept, each with its evidence.
 
 If nothing fits, the verdict says that no cause was found.
 
+A program that jumped in processor use stays a best guess, with 0.33 at most, unless the processor reached 90% in its busiest quarter of a second. Below that, nobody had to wait for it. When only Windows itself wrote to the disk, the cause is a slow drive, not Windows.
+
 ## Which part of the internet failed
 
 Losses less than 60 seconds apart are one event. While something gets lost, LookyLook also pings a second address (9.9.9.9) and the first box past the router, and tries an ordinary secure connection to both internet addresses.
@@ -68,7 +70,23 @@ A lost ping shows that nobody answered a ping, not that the internet is gone. Tw
 
 **What it is called:** “Internet dropped out” takes at least 95% of the pings lost, and “Nothing came back” is said only when nothing did. Less than that is an unstable connection.
 
-When the rules improve, internet moments whose seconds are still on record are judged again on update. One that turns out to be no outage is renamed and archived, never deleted.
+A moment on record that turns out to be no outage is renamed and archived, never deleted.
+
+## What is set aside as normal use
+
+These moments stay on record with their reason, but aren't orange, counted or held against anyone.
+
+| Moment | Set aside when |
+| --- | --- |
+| Full processor, disk or graphics memory | Nothing stuttered, froze or hung with it |
+| Stutter of a game | The game itself was loading |
+| Stutter of another program | It is known as something other than a game, the pause was 3 seconds or longer, or it hadn't drawn at 20 frames a second or more without a gap for the 10 seconds before. Browsers and editors draw only when something changes |
+| Slow pings | No game was in front for at least a quarter of the bad seconds, and fewer than 2 pings got lost |
+| A program using the connection | No game was in front for that long, and less than half of the pings got lost |
+
+A hardware, drive or graphics driver fault that Windows logged is never set aside.
+
+When the rules improve, moments on record are judged again after the update, from their seconds if those are still there. One you rated keeps its verdict. None are deleted.
 
 ## Does it hold up?
 
@@ -84,6 +102,8 @@ Opening a moment compares the verdict with the rest of the recording. This happe
 ## Your yes or no
 
 The answer, **It was real** or **False alarm, dismiss it**, is stored with the moment. A false alarm is no longer drawn in orange or counted. It does not change the rules by itself. It is there to show which rule needs work.
+
+Your answer goes first. **It was real** on a moment under Normal use turns it back into lag.
 
 ## How it is tested
 

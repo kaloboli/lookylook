@@ -2,13 +2,12 @@
 
 # Settings and looks
 
-Settings has five tabs: what gets recorded, how it looks, Claude, mouse and keyboard, and where the data comes from.
+Settings has four tabs: what gets recorded, how it looks, mouse and keyboard, and where the data comes from.
 
 | Tab | Holds |
 | --- | --- |
 | Recording | When it runs, what it keeps, and what it measures |
 | Looks | Dark or light, what is on now, the way into the panel that changes it, and Bare |
-| Claude | The API key, the model, and what Claude gets |
 | Mouse and keyboard | Everything the mouse and the keys can do, and what holding Ctrl or Alt shows |
 | Data sources | Every source, whether it works, Copy report, and the licences |
 
@@ -27,7 +26,6 @@ Settings has five tabs: what gets recorded, how it looks, Claude, mouse and keyb
 | Electricity price and currency | Your price per kWh | None, € |
 | Keep every second for | 3, 7, 14 or 30 days | 7 days |
 | Never use more than | 500 MB, 1, 2 or 5 GB | 1 GB |
-| Claude | API key and model | No key, Sonnet 5.6 |
 
 Data sources lists where every reading comes from, whether that source is working, and why not. A yellow dot next to Settings means that one of them has trouble. **Copy report** puts the details on the clipboard, which is how to report a problem.
 

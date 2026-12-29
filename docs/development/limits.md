@@ -21,7 +21,7 @@ The largest limit is testing: most readings were built and tested with stand-ins
 
 ## Not yet tried for real
 
-- Answers inside LookyLook with a real Claude API key
+- What 0.6.7 sets aside as normal use. Check first: whether anything you did feel ends up there
 - Processor watts from the Windows energy counters
 - Router recognition across many models
 - The readings and switches of the rebuilt Tuning. Check first: the SSD's link speed, the power limit, the network card's settings, and Undo of the two power plan switches

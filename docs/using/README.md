@@ -2,7 +2,7 @@
 
 # Using LookyLook
 
-One page here for each page of the app, in the order you meet them. They describe version 0.6.6. In the app, the tabs run from the Board, through what is in the PC (Programs, Network, Hardware) and what happened (Lag, Flags, Windows log), to what to do about it (Tuning), and then Settings.
+One page here for each page of the app, in the order you meet them. They describe version 0.6.7. In the app, the tabs run from the Board, through what is in the PC (Programs, Network, Hardware) and what happened (Lag, Flags, Windows log), to what to do about it (Tuning), and then Settings.
 
 | When you want to | Read |
 | --- | --- |
@@ -14,7 +14,6 @@ One page here for each page of the app, in the order you meet them. They describ
 | Check drivers and parts | [Hardware](hardware.md) |
 | Change a setting and measure whether it helped | [Tuning](tuning.md) |
 | Check something suspicious | [Flags and Windows log](flags-and-windows-log.md) |
-| Ask about a stretch of the recording | [Explain with Claude](explain-with-claude.md) |
 | Change what is recorded or how it looks | [Settings and looks](settings-and-looks.md) |
 
 ## Three habits worth having

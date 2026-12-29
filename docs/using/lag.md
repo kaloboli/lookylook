@@ -11,9 +11,9 @@ LookyLook notices lag by itself, writes down the moment, and names the most like
 | Stutter | The game in front skipped frames |
 | Freeze | The whole PC stood still for at least 0.2 seconds |
 | Hang | A window stopped responding |
-| Processor, memory, graphics memory or disk full | One of them ran out of room or could not keep up |
+| Processor, memory, graphics memory or disk full | One of them ran out of room or could not keep up. A full processor, disk or graphics memory counts only if something stuttered or froze with it |
 | Heat | The graphics card or processor slowed down because it was too hot |
-| Internet | The connection dropped, lost data or answered slowly |
+| Internet | The connection dropped or lost data, or it answered slowly while a game was in front |
 | Hard restart | The PC went off without shutting down |
 
 The exact limits are on the [Lag verdicts](../how-it-decides/lag-verdicts.md) page, under How it decides.
@@ -22,7 +22,7 @@ The exact limits are on the [Lag verdicts](../how-it-decides/lag-verdicts.md) pa
 
 Click anything orange on a chart, a marker or a line on the Lag page. The side panel then gives one answer, with a small picture of why:
 
-1. **How sure it is:** The recording agrees, Not certain, or Looks like a false alarm.
+1. **How sure it is:** The recording agrees, Not certain, Looks like a false alarm, or Normal use.
 2. **The answer** in one line.
 3. **Bars** on one clock: when it went wrong, when the blamed program was really busy, what else stayed online, and when the same thing happened before.
 4. **False alarm, dismiss it**, or **It was real**. A dismissed moment is no longer orange and no longer counts. There is an Undo, and a way to dismiss the others like it.
@@ -33,7 +33,13 @@ Meanwhile the rest of the Board fades a little and shows that second too, so you
 
 ## The Lag page
 
-Repeat offenders of this week come first, then every moment, grouped by day. A cause that struck several times in one day is one line, and a click opens each one. You can search for a cause or program, and sorting by any column other than time turns the grouping off. What to do about a cause is in its moments.
+Repeat offenders of this week come first, then every moment, grouped by day. A cause that struck several times in one day is one line, and a click opens each one. You can search for a cause or program, and sorting by any column other than time turns the grouping off.
+
+A repeat offender is a cause that came back within the week, is at least likely, and has something you can do about it. A hardware or driver fault that Windows logged counts the first time. A game is never one, since playing it is what the PC is there for.
+
+## Normal use
+
+A PC that works hard is a PC being used. A moment that nobody could feel is under **Normal use** at the top of the Lag page, with the reason, such as a busy processor while nothing stuttered. It isn't orange, isn't counted, and isn't held against any program. If you did notice something, open it and press **It was real**, and it is lag again. What is set aside, and when, is on the [Lag verdicts](../how-it-decides/lag-verdicts.md) page.
 
 ## Archiving
 

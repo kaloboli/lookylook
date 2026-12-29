@@ -34,7 +34,7 @@ Estimated numbers are marked with ≈. Processor watts are estimated from its lo
 - A second is closed about 0.85 seconds after it ends, so late readings still land in the right one.
 - Pings start just after the second turns and give up after 950 ms, for the same reason.
 - While pings go unanswered but the internet works, it is asked every 5 seconds. The page shows the last answer in between.
-- Windows services are matched to programs every 20 seconds.
+- Windows services are matched to programs every 20 seconds. Windows' background task host carries the name of the app it works for, if Windows knows it.
 - When seconds are folded into one point, every temperature keeps its highest.
 
 ## A hitch, a stall and a delay

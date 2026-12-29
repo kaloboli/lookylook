@@ -14,7 +14,6 @@ Recordings stay on this PC. By itself LookyLook sends only pings and, when one g
 | A handful of pings | Along the way to the internet, to find that first box | Every 6 hours |
 | Questions to devices | Your home network only | Only after Look for devices, only on that network |
 | Your graphics card, chipset and driver versions | NVIDIA, AMD, Windows Update | When you press Check for newer drivers |
-| Part of the recording, cleaned | The Claude app or `api.anthropic.com` | When you press Explain with Claude |
 | A question for the latest version, with nothing about you or this PC. GitHub sees your internet address, as any website does | GitHub | After each start and once a day, only after you said yes. The new version is fetched only when you press Update |
 
 ## What it never does
@@ -59,6 +58,6 @@ LookyLook runs with administrator rights, so a false update would be serious. Si
 | It is fetched into Program Files | Someone without administrator rights changing it after the check |
 | The old version watches the new one for up to a minute, and goes back if it doesn't come up | A version that doesn't start |
 
-## The Claude key
+## A stretch copied as text
 
-It is checked once, encrypted with Windows' own protection for your account (DPAPI), and sent to `api.anthropic.com` only. Redirects are not followed. The instructions to Claude tell it to treat the recording as data, since program and site names come from outside.
+Select a stretch, right-click it and choose **Copy the recording as text** to show it to somebody. User names, the PC's name, network addresses, mail addresses, account ids and websites are always taken out first. LookyLook only puts the text on the clipboard. Where it goes from there is up to you.
