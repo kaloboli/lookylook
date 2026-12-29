@@ -10,13 +10,15 @@ This is the standard board, which a new installation starts with.
 
 | Part | Shows |
 | --- | --- |
-| Headline | One sentence on how the PC is doing, or on the moment you went back to. The taskbar shows it too |
+| Headline | One sentence on how the PC is doing, or on the moment you went back to. The taskbar shows it too. When it names lag, dismiss it with its cross, and it stays away until something new happens |
 | Timeline | Up to 17 readings, called lanes, on one clock |
 | Programs | Each program's use of the six resources, grouped as Your programs, Helpers in the background and Windows itself |
 | Lag | The latest moments, or the repeat offenders |
 | Network | Which program is talking to which service |
 | Flags and Windows log | What needs a look, and what Windows wrote down |
 | Last 24 hours | A strip of the whole day. Click it to jump there |
+
+The menu with all pages floats at the bottom of the window, in the middle.
 
 Quiet Windows programs are folded into one row, The small parts.
 
@@ -139,7 +141,7 @@ With Bare on, the Board is one page of plain text, and most of what this page de
 | Hold the wheel and drag | Pull the timeline along |
 | Click the wheel | Back to live |
 | Right-click anything | Everything you can do with it |
-| Click an orange marker | See what caused that lag |
+| Click anything orange on a chart, or its marker | See what caused that lag |
 
 ## Keys
 

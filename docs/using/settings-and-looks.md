@@ -19,6 +19,7 @@ Settings has five tabs: what gets recorded, how it looks, Claude, mouse and keyb
 | Start with Windows | On or off | Off |
 | Open this board at sign-in | On or off, needs Start with Windows | On |
 | Updates | On or off, and Look now | Off until you say yes |
+| Callout at the top | Always, only when something goes wrong, or never | Always |
 | Driver delays | On or off | On |
 | Ping | On or off | On |
 | Address to ping | Any IPv4 address | 1.1.1.1 |

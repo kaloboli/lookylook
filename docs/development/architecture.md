@@ -88,6 +88,7 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `extensions.js` | Browser extensions, on the Network page |
 | `names.js` | What each service in Network is, in a few plain words |
 | `restyle.js`, `restyle.css` | The panel that changes the looks beside the real Board, with its Undo |
+| `why.js` | From anything orange to its explanation, and the check whether that holds up |
 | `menu.js` | Right-click menus, keys and mouse |
 | `sort.js`, `icons.js`, `looks.js` | Sorting, icons, dark or light, styles, chart colours and fonts |
 | `style.css`, `themes.css`, `icons.css` | Layout, colours of each preset in dark and light, icon styles |

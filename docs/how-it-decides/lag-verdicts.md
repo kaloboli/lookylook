@@ -70,9 +70,20 @@ A lost ping shows that nobody answered a ping, not that the internet is gone. Tw
 
 When the rules improve, internet moments whose seconds are still on record are judged again on update. One that turns out to be no outage is renamed and archived, never deleted.
 
+## Does it hold up?
+
+Opening a moment compares the verdict with the rest of the recording. This happens in the page, and the stored verdict stays as it was.
+
+| What it finds | What it says |
+| --- | --- |
+| At least 80% of the pings lost over 20 seconds or more, while a program kept receiving from outside the home network for at least 60% of that time | Looks like a false alarm: your internet kept working |
+| The blamed program was busy for less than a fifth of a moment longer than a minute | It is no longer named, and the next cause takes its place |
+| The reading behind the cause rose by more than half, or a percentage went up by more than 10 points to at least 95% | The recording agrees |
+| None of these, or a cause that was only a best guess | Not certain |
+
 ## Your yes or no
 
-The answer to **Does this match what you noticed?** is stored with the moment. It does not change the rules by itself. It is there to show which rule needs work.
+The answer, **It was real** or **False alarm, dismiss it**, is stored with the moment. A false alarm is no longer drawn in orange or counted. It does not change the rules by itself. It is there to show which rule needs work.
 
 ## How it is tested
 

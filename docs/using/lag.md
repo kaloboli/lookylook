@@ -20,15 +20,16 @@ The exact limits are on the [Lag verdicts](../how-it-decides/lag-verdicts.md) pa
 
 ## A lag moment
 
-Opening one turns the side panel into a case file:
+Click anything orange on a chart, a marker or a line on the Lag page. The side panel then gives one answer, with a small picture of why:
 
-1. **What to do** about it, first.
-2. **The frames** of the game around that second, if there was a game.
-3. **The causes**, up to four, ranked, each marked strong, likely or a best guess, with the evidence behind it.
-4. **Does this match what you noticed?** Your yes or no is kept with the moment.
-5. **Same cause**, the other times it happened.
+1. **How sure it is:** The recording agrees, Not certain, or Looks like a false alarm.
+2. **The answer** in one line.
+3. **Bars** on one clock: when it went wrong, when the blamed program was really busy, what else stayed online, and when the same thing happened before.
+4. **False alarm, dismiss it**, or **It was real**. A dismissed moment is no longer orange and no longer counts. There is an Undo, and a way to dismiss the others like it.
+5. **What to do** about it, one click away.
+6. **Details:** the numbers from before, during and now, the frames of a game, the causes with their evidence, and the other times.
 
-Meanwhile the rest of the Board shows that second too, so you see what every program was doing.
+Meanwhile the rest of the Board fades a little and shows that second too, so you see what every program was doing.
 
 ## The Lag page
 
