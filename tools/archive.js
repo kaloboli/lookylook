@@ -1,6 +1,6 @@
 (async () => {
   const nap = t => new Promise(r => setTimeout(r, t)), out = [], ok = (n, v) => out.push((v ? 'ok   ' : 'FAIL ') + n), say = () => ($('#toast') || {}).textContent, at = async h => { location.hash = '#' + h; await nap(900); };
-  const live = () => [...S.inc.values()].filter(i => !i.arch).length;
+  const live = () => [...S.inc.values()].filter(i => !i.arch && !normal(i)).length;
   await at('lag'); const n0 = live(), rows = () => $$('#page .inc:not(.hd)');
   const g = rows()[0]; g.click(); await nap(200); ok('group opens', $$('#page .part').length >= 2);
   const p = $('#page .part'); ok('mark hidden until hover', getComputedStyle(p.querySelector('.tuck')).display === 'none'); p.focus(); p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })); await nap(700); ok('Delete key archives one: ' + (n0 - live()), live() === n0 - 1); out.push('toast: ' + say() + ' | focus on ' + document.activeElement.className);
