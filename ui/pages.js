@@ -129,29 +129,25 @@ async function openIncident(id) {
   if (S.look === 'flow' || S.look === 'dial') setLook('lanes');
   S.open = id; S.pin = null; S.sel = null; S.pinTick = null;
   const mid = (i.t0 + i.t1) / 2, half = Math.max(45e3, (i.t1 - i.t0) * 1.6);
-  goTo(mid - half, mid + half); side(); lagList();
+  goTo(mid - half, mid + half); side(); lagList(); if (stacked()) $('.casebox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   try { const k = await api('/api/at?t=' + Math.round(mid)); if (S.open === id) S.pinTick = k; } catch { } netList();
 }
 async function casePanel() {
   const i = S.inc.get(S.open); if (!i) { S.open = null; return side(); }
-  const h = el('header'), c = el('div', 'case'), top = i.causes[0];
-  const all = btn('ghost', 'Programs at that second', () => pin((i.t0 + i.t1) / 2)); all.style.marginLeft = 'auto';
-  add(h, el('h2', '', i.title), all, btn('ghost', 'Explain with Claude', () => explain(aboutLag(i))), S.from ? btn('ghost', 'Back to ' + S.from[1], () => { const [to] = S.from; goLive(); location.hash = to; }) : btn('ghost', 'Close', () => goLive())); ctx(h, () => lagMenu(i));
-  c.append(add(el('div', 'meta'), el('span', '', when(i.t0).replace(/\d\d:\d\d$/, '') + clock(i.t0)), el('span', '', i.what), conf(i.conf), i.old || i.open ? null : link(i.arch ? 'Archived. Put back' : 'Archive', () => { archive('lag', [i.id], !i.arch).then(() => S.open === i.id && casePanel()); })));
-  const tell = el('div', 'check'), numbers = el('div', 'check'); c.append(tell);
-  if (top.fix) c.append(add(el('div', 'do'), el('b', '', 'What to do'), document.createTextNode(top.fix)));
-  const fc = el('div'); c.append(fc);
-  c.append(el('div', 'sub', i.causes.length > 1 ? 'Why LookyLook thinks so, strongest first' : 'Why LookyLook thinks so'));
+  const h = el('header'), c = el('div', 'case'), top = i.causes[0] || {}, more = btn('ghost', 'More', e => { const r = more.getBoundingClientRect(), m = lagMenu(i); openMenu(r.left, r.bottom + 4, null, [{ t: 'Programs at that second', fn: () => pin((i.t0 + i.t1) / 2) }, ...m.items.slice(1)], more); });
+  more.setAttribute('aria-haspopup', 'menu'); add(h, add(el('div', 'when1'), el('b', '', when(i.t0).replace(/\d\d:\d\d$/, '') + clock(i.t0)), el('span', '', i.t1 - i.t0 < 1000 ? '' : dur(i.t1 - i.t0 + 1))), more, S.from ? btn('ghost', 'Back to ' + S.from[1], () => { const [to] = S.from; goLive(); location.hash = to; }) : btn('ghost', 'Close', () => goLive())); ctx(h, () => lagMenu(i));
+  const tell = el('div', 'check'), numbers = el('div', 'check'), fc = el('div'), det = el('div', 'det'), todo = top.fix ? el('p', 'det', top.fix) : null;
+  det.append(numbers, fc, el('div', 'sub', 'What LookyLook went by'));
   for (const x of i.causes) {
     const d = el('div', 'cause'), ul = el('ul'); for (const e of x.ev || []) ul.append(el('li', '', e));
-    if (x.app) ul.append(add(el('li'), link('See its history', () => go('program', x.app, { cpu: 'c', gpu: 'g', disk: 'd', net: 'n', mem: 'm' }[x.lane] || 'c'))));
-    add(d, icon(x.app, x.lane), el('b', '', x.text), conf(x.score >= .78 ? 'strong' : x.score >= .55 ? 'likely' : 'guess'), ul); c.append(d);
+    if (x.app) ul.append(add(el('li'), link('Open ' + app(x.app).name, () => go('program', x.app, { cpu: 'c', gpu: 'g', disk: 'd', net: 'n', mem: 'm' }[x.lane] || 'c'))));
+    add(d, icon(x.app, x.lane), el('b', '', x.text), conf(x.score >= .78 ? 'strong' : x.score >= .55 ? 'likely' : 'guess'), ul); det.append(d);
   }
-  c.append(numbers);
   const like = [...S.inc.values()].filter(x => x.sig === i.sig && x.id !== i.id).sort((a, b) => b.t0 - a.t0);
-  if (like.length) { c.append(el('div', 'sub', `Same cause ${like.length} other ${like.length > 1 ? 'times' : 'time'}`)); for (const x of like.slice(0, 8)) c.append(lagRow(x)); }
-  caseBox().replaceChildren(h, c); checkBox(i, tell, numbers);
-  if (i.kind === 'stutter' || i.kind === 'freeze') { try { const r = await api('/api/incident?id=' + i.id); if (S.open === i.id && r.ft && r.ft.length > 5) frameChart(fc, r.ft); } catch { } }
+  if (like.length) { det.append(el('div', 'sub', `Same cause ${like.length} other ${like.length > 1 ? 'times' : 'time'}`)); for (const x of like.slice(0, 8)) det.append(lagRow(x)); }
+  let ft = null; const chart = () => { if (ft && !fc.firstChild) frameChart(fc, ft); };
+  c.append(tell, ...folds([['What to do', todo, null, null, 'todo'], ['Details', det, chart]])); caseBox().replaceChildren(h, c); checkBox(i, tell, numbers);
+  if (i.kind === 'stutter' || i.kind === 'freeze') { try { const r = await api('/api/incident?id=' + i.id); if (S.open === i.id && r.ft && r.ft.length > 5) { ft = r.ft; if (!det.hidden) chart(); } } catch { } }
 }
 function link(t, fn) { const b = btn('lnk', t, e => { e.stopPropagation(); fn(); }); return b; }
 function frameChart(box, ft) {

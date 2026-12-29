@@ -98,7 +98,7 @@ function headline() {
     const name = a + ' · LookyLook'; if (document.title !== name) document.title = name; if (h.textContent === a && p.textContent === b && box.lag === id) return;
     h.textContent = a; p.textContent = b; box.title = a + '\n' + b; box.lag = id; box.className = lag ? 'lag' : S.live ? '' : 'then'; callout(); placeHeadline();
   };
-  const cause = i => i.causes[0] ? i.causes[0].text : i.title;
+  const cause = why;
   if (S.open && S.inc.get(S.open)) { const i = S.inc.get(S.open); if (!believed(i)) return put('You called this a false alarm', i.title + ' at ' + clock(i.t0) + '. It no longer counts.'); return put(cause(i), i.title + ' at ' + clock(i.t0) + '. ' + i.what + '.', true, i.id); }
   if (S.sel) return put(clock(S.sel[0]) + ' to ' + clock(S.sel[1]), 'Averages over this stretch of ' + dur(S.sel[1] - S.sel[0]) + '.');
   if (S.pin != null) return put('Rewound to ' + clock(S.pin) + (sameDay(S.pin, Date.now()) ? '' : ', ' + new Date(S.pin).toLocaleDateString('en-GB', { weekday: 'long' })), 'The whole board shows that second. Arrow keys step.');
@@ -118,7 +118,7 @@ function placeHeadline() {
 // What the callout may show is a choice: everything, only trouble, or nothing. Dismissed, it stays away until the next thing happens.
 const CALLOUT = [['all', 'Always'], ['lag', 'Only when something goes wrong'], ['off', 'Never']];
 let hushed = null;
-function callout() { const box = $('#headline'), as = store('callout') || 'all', id = box.lag; if (id && id !== hushed) hushed = null; box.hidden = as === 'off' || (id ? id === hushed && id !== S.open : S.live && (hushed !== null || as === 'lag')); $('#headline .hx').hidden = !id; }
+function callout() { const box = $('#headline'), as = store('callout') || 'all', id = box.lag; if (id && id !== hushed) hushed = null; box.hidden = as === 'off' || (S.open && S.page === 'board') || (id ? id === hushed && id !== S.open : S.live && (hushed !== null || as === 'lag')); $('#headline .hx').hidden = !id; }
 function hush() { hushed = $('#headline').lag; callout(); toast('Dismissed until something new happens', () => { hushed = null; callout(); }); }
 $('#headline .hx').append(svg('M4 4l8 8M12 4l-8 8', 1.8)); $('#headline .hx').onclick = hush;
 $('#headline').ctx = () => { const i = S.inc.get($('#headline').lag), as = store('callout') || 'all'; return { title: { text: 'This callout' }, items: [...(i ? [{ t: 'See why', fn: () => openIncident(i.id) }, { t: 'Dismiss', fn: hush }, { t: 'It’s a false alarm', fn: () => judgeLag([i], -1) }, SEP] : []), ...CALLOUT.map(([v, t]) => ({ t: 'Show it: ' + low(t), on: v === as, fn: () => { store('callout', v); hushed = null; callout(); } }))] }; };
@@ -128,7 +128,7 @@ new ResizeObserver(placeHeadline).observe($('#top')); new ResizeObserver(placeHe
 // ---------- the three lists along the bottom ----------
 function lagRow(i) {
   const c = i.causes[0] || {}, r = el('button', 'row lagrow' + (i.id === S.open ? ' on' : ''));
-  add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text || i.title), el('small', '', i.title + ', ' + low(i.what))), el('span', 'w', when(i.t0)));
+  add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', why(i)), el('small', '', i.title + ', ' + low(i.what))), el('span', 'w', when(i.t0)));
   r.onclick = () => openIncident(i.id); if (!i.old && !i.open) tuck(r, 'lag', [i.id], !i.arch); return ctx(r, () => lagMenu(i));
 }
 function fill(box, rows, empty) { const t = box.scrollTop; box.replaceChildren(...(rows.length ? rows : [el('p', 'empty', empty)])); box.scrollTop = t; }
