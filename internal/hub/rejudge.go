@@ -28,13 +28,12 @@ func (h *Hub) Rejudge(now int64) {
 		}
 	}
 	h.mu.RUnlock()
-	if len(spans) == 0 {
-		return
-	}
 	top := 0.0
 	for _, t := range h.store.Roll(now-7*86400_000, now) {
 		top = math.Max(top, float64(t.NI+t.NO))
 	}
+	h.det.Carried(top)
+	h.review(top)
 	for _, s := range spans {
 		var found []*model.Incident
 		d := detect.New()
@@ -60,6 +59,68 @@ func (h *Hub) Rejudge(now int64) {
 	h.Flush()
 }
 
+// review goes over what earlier rules got wrong and corrects what it says.
+// Nothing is taken off the record: an outage that wasn't one is archived under
+// its right name, and no longer counts against anyone.
+func (h *Hub) review(top float64) {
+	h.mu.RLock()
+	var old []*model.Incident
+	fixes := map[string]bool{}
+	for _, i := range h.incs {
+		if i.Kind == "net" && i.V == 2 {
+			old = append(old, i)
+		}
+		for _, c := range i.Causes {
+			if a := h.apps[c.App]; c.Fix == detect.PlayFix && a != nil && a.Tag == "game" {
+				fixes[i.ID] = true
+			}
+		}
+	}
+	h.mu.RUnlock()
+	better := map[string]*model.Incident{}
+	for _, i := range old {
+		c := detect.Review(i, top, func(fn func(*model.Tick)) { h.store.Each(i.T0, i.T1, fn) })
+		if c == nil {
+			d := *i
+			d.V = detect.NetRules
+			c = &d
+		}
+		better[i.ID] = c
+		time.Sleep(5 * time.Millisecond) // stay out of the way
+	}
+	if len(better)+len(fixes) == 0 {
+		return
+	}
+	var out []*model.Incident
+	h.mu.Lock()
+	for n, i := range h.incs {
+		c := better[i.ID]
+		if c == nil && !fixes[i.ID] {
+			continue
+		}
+		if c == nil {
+			d := *i
+			c = &d
+		}
+		c.Vote, c.Arch = i.Vote, i.Arch || c.Causes != nil && len(c.Causes) > 0 && c.Causes[0].Kind == detect.Unanswered
+		if fixes[i.ID] {
+			c.Causes = slices.Clone(c.Causes)
+			for k := range c.Causes {
+				if a := h.apps[c.Causes[k].App]; c.Causes[k].Fix == detect.PlayFix && a != nil && a.Tag == "game" {
+					c.Causes[k].Fix = detect.GameFix
+				}
+			}
+		}
+		h.incs[n], h.incDirty = c, true
+		out = append(out, c)
+	}
+	h.mu.Unlock()
+	h.Flush()
+	for _, c := range out {
+		h.Cast("incident", c)
+	}
+}
+
 // replaceNet swaps the old verdicts in a stretch for the new ones. Where the
 // seconds are gone, the old event stays but no longer counts as "the same".
 func (h *Hub) replaceNet(a, b int64, found []*model.Incident, have bool) {
@@ -75,7 +136,7 @@ func (h *Hub) replaceNet(a, b int64, found []*model.Incident, have bool) {
 		}
 		if !have {
 			c := *i
-			c.V, c.Sig = 2, c.Sig+"|before"
+			c.V, c.Sig = detect.NetRules, c.Sig+"|before"
 			keep = append(keep, &c)
 			continue
 		}

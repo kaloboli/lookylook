@@ -23,7 +23,7 @@ function drawDay() {
   g.fillStyle = css('--raise'); g.fillRect(0, 0, w, h);
   const now = Date.now(), x = t => (t - now + 864e5) / 864e5 * w, bw = Math.max(1, w / 700) + .6;
   g.fillStyle = fade(g, css('--r-x'), 0, h, 1, .6); for (const p of S.day) { const q = Math.max(1.5, Math.max(p.c, p.g) / 100 * (h - 4)); g.fillRect(x(p.t), h - q, bw, q); }
-  g.fillStyle = css('--lag'); for (const i of S.inc.values()) if (i.t1 > now - 864e5) g.fillRect(x(i.t0) - .5, 0, Math.max(1.5, x(i.t1) - x(i.t0)), h * .45);
+  g.fillStyle = css('--lag'); for (const i of S.inc.values()) if (i.t1 > now - 864e5 && !unanswered(i)) g.fillRect(x(i.t0) - .5, 0, Math.max(1.5, x(i.t1) - x(i.t0)), h * .45);
 }
 function dayWindow() {
   const e = $('#daywin'), w = $('#daywrap').clientWidth, now = Date.now(), at = S.look === 'flow' || S.look === 'dial', v = at ? [S.pin ?? now, S.pin ?? now] : S.view;

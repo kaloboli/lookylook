@@ -523,7 +523,7 @@ func (h *Hub) Brief(a Ask) string {
 		}
 		p("Pings lost: %d %s %d to the internet, %d %s %d to the router.", toNet.Lost, of, toNet.N, toRouter.Lost, of, toRouter.N)
 		if toSecond.N > 0 {
-			p(" A second internet address, asked only around those losses, missed %d of %d.", toSecond.Lost, toSecond.N)
+			p(" A second internet address, tried only around those losses by ping and by an ordinary connection, stayed silent %d of %d times.", toSecond.Lost, toSecond.N)
 		} else if toNet.Lost > 0 {
 			p(" Only one internet address was asked, so it could also be that address.")
 		}

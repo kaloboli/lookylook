@@ -43,6 +43,7 @@ type Detector struct {
 
 	drop    *dropout // connection trouble going on now
 	AsksTwo bool     // the recorder asks a second address when the first is silent
+	oneLost uint32   // the first address's pings in the same seconds as below
 	twoLost uint32   // the second address's last pings, one bit each, set when lost
 	mute    int      // seconds in a row in which only the first address was silent
 	muted   bool
@@ -117,6 +118,7 @@ func (d *Detector) Push(t *model.Tick) {
 		}
 		d.CloseNet()
 	}
+	t.Heard = t.PN == -1 && t.Outside()
 	d.Ring = append(d.Ring, *t)
 	d.Ring[len(d.Ring)-1].Conns = nil // verdicts never look at single connections
 	if len(d.Ring) > 120 {
@@ -236,6 +238,14 @@ func (d *Detector) Learn(t *model.Tick, busy bool) {
 		ew(&d.clk, t.Clk)
 	}
 	d.MaxNet = math.Max(d.MaxNet*0.99998, float64(t.NI+t.NO))
+}
+
+// Carried tells it what the connection is known to manage, so that a restart
+// doesn't make the first bit of traffic look like a lot.
+func (d *Detector) Carried(most float64) {
+	d.mu.Lock()
+	d.MaxNet = math.Max(d.MaxNet, most)
+	d.mu.Unlock()
 }
 
 func (d *Detector) Window(t0, t1 int64) []model.Tick {
@@ -392,6 +402,11 @@ var appFix = []struct{ match, fix string }{
 	{"dwm.exe", "Windows' own screen drawing. Mixed refresh rates between screens can trigger this."},
 }
 
+const (
+	PlayFix = "Close it while you play, or check its settings for background work."
+	GameFix = "That's the game itself. Lower its settings a step, or limit its frame rate."
+)
+
 func (d *Detector) FixFor(id string) string {
 	i := d.appInfo(id)
 	if i == nil {
@@ -406,7 +421,10 @@ func (d *Detector) FixFor(id string) string {
 	if i.Kind == "windows" || i.Kind == "service" {
 		return ""
 	}
-	return "Close it while you play, or check its settings for background work."
+	if i.Tag == "game" {
+		return GameFix
+	}
+	return PlayFix
 }
 
 func (d *Detector) appInfo(id string) *model.AppInfo {

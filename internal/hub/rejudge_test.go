@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"lookylook/internal/demo"
+	"lookylook/internal/detect"
 	"lookylook/internal/model"
 )
 
@@ -39,7 +40,7 @@ func TestRejudgesThePastWeek(t *testing.T) {
 		t.Fatalf("%d connection events, %d in all", len(nets), len(h.incs))
 	}
 	n := nets[1]
-	if n.Causes[0].Kind != "isp" || n.Count != lost || n.Vote != 1 || n.V != 2 || slices.ContainsFunc(n.Causes, func(c model.Cause) bool { return c.Kind == "lan" }) {
+	if n.Causes[0].Kind != "isp" || n.Count != lost || n.Vote != 1 || n.V != 3 || slices.ContainsFunc(n.Causes, func(c model.Cause) bool { return c.Kind == "lan" }) {
 		t.Fatalf("%+v", n)
 	}
 	if nets[0].ID != long.ID || nets[0].Sig == "net||lan|" {
@@ -77,4 +78,55 @@ func TestExportShowsBothLinks(t *testing.T) {
 	if t.Failed() {
 		t.Log(b)
 	}
+}
+
+func TestReviewKeepsWhatItCorrects(t *testing.T) {
+	h, err := New(t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.PutApp(model.AppInfo{ID: "wow", Name: "World of Warcraft", Tag: "game", First: 1})
+	at := time.Date(2026, 12, 28, 12, 0, 0, 0, demo.CET).UnixMilli()
+	for i := int64(0); i < 1200; i++ {
+		k := model.Tick{T: at + i*1000, PG: 2, PN: 20}
+		if i >= 100 && i < 700 && i%20 != 0 { // unanswered, with a game online
+			k.PN, k.P2 = -1, -1
+		}
+		if i < 800 && i%2 == 0 {
+			k.Conns = []model.ConnS{{K: "wow", A: "37.244.28.10", P: 3724, I: 300}}
+		}
+		if i >= 900 && i < 960 { // a real one
+			k.PN, k.P2 = -1, -1
+		}
+		if i == 120 || i == 905 {
+			k.NI = 3e6
+			k.Apps = []model.AppS{{K: "fox", I: 3e6}}
+		}
+		if err := h.store.Add(&k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	causes := func() []model.Cause {
+		return []model.Cause{{Kind: "traffic", App: "fox", Score: .9, Text: "filled"}, {Kind: "isp", Score: .62}}
+	}
+	h.incs = []*model.Incident{
+		{ID: "000000000001", Kind: "net", V: 2, T0: at + 100_000, T1: at + 700_999, Lost: 570_000, Sig: "net||traffic|fox", Causes: causes()},
+		{ID: "000000000002", Kind: "net", V: 2, T0: at + 900_000, T1: at + 959_999, Lost: 60_000, Sig: "net||traffic|fox", Causes: causes()},
+		{ID: "000000000003", Kind: "stutter", T0: at, T1: at + 1, Causes: []model.Cause{{Kind: "cpu", App: "wow", Fix: detect.PlayFix}}},
+	}
+	h.Rejudge(at + 3600_000)
+	if len(h.incs) != 3 {
+		t.Fatalf("%d left of 3", len(h.incs))
+	}
+	a, b, c := h.incs[0], h.incs[1], h.incs[2]
+	if a.Causes[0].Kind != detect.Unanswered || !a.Arch || a.Lost != 0 || a.Causes[0].Score >= .5 {
+		t.Fatalf("%+v", a)
+	}
+	if b.Causes[0].Kind != "isp" || b.Arch || b.Lost != 60_000 || b.Sig != "net||isp|" {
+		t.Fatalf("%+v", b)
+	}
+	if c.Causes[0].Fix != detect.GameFix {
+		t.Fatalf("%+v", c)
+	}
+	h.Close()
 }

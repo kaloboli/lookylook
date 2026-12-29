@@ -304,3 +304,75 @@ func TestShowsWhileItLasts(t *testing.T) {
 		t.Fatalf("told %d times under %d names, %q", r.sent, len(r.ids), r.last[r.ids[0]].What)
 	}
 }
+
+// As seen on a real PC on 29 December 2026: one ping in twenty got an answer,
+// from either address, while a game and a browser went on as usual.
+func deaf(i int, t *model.Tick) {
+	if i >= 100 && i%20 != 0 {
+		t.PN, t.P2, t.PH = -1, -1, 7
+	}
+	if i%3 != 0 {
+		t.Conns = []model.ConnS{{K: "wow", A: "37.244.28.10", P: 3724, I: 300}}
+	}
+}
+
+func TestUnansweredPingsAreNoOutage(t *testing.T) {
+	r := watch(true)
+	r.Remove = func(id string) { delete(r.last, id) }
+	r.play(line(3000, deaf))
+	if len(r.last) != 0 {
+		t.Fatalf("%+v", r.last)
+	}
+	// The same with an ordinary connection tried beside the ping.
+	if g := watch(true).play(line(3000, func(i int, t *model.Tick) {
+		if deaf(i, t); t.P2 == -1 {
+			t.P2 = 24
+		}
+	})); len(g) != 0 {
+		t.Fatalf("%+v", g)
+	}
+	// Traffic inside the home proves nothing about the internet.
+	g := watch(true).play(line(400, func(i int, t *model.Tick) {
+		t.Conns = []model.ConnS{{K: "nas", A: "192.168.1.9", I: 9e5}}
+		if i >= 100 && i < 160 {
+			t.PN, t.P2 = -1, -1
+		}
+	}))
+	if len(g) != 1 || g[0].Title != "Internet dropped out" {
+		t.Fatalf("%+v", g)
+	}
+	// A real outage in the middle of ordinary use.
+	g = watch(true).play(line(400, func(i int, t *model.Tick) {
+		if deaf(i%100, t); i >= 100 && i < 160 {
+			t.PN, t.P2, t.Conns = -1, -1, nil
+		}
+	}))
+	if len(g) != 1 || g[0].What != "Nothing came back for 1 min" {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestOneBurstIsNotAFullLine(t *testing.T) {
+	run := func(busy int) model.Incident {
+		w := watch(true)
+		w.MaxNet = 2e6
+		g := w.play(line(500, func(i int, t *model.Tick) {
+			if i >= 100 && i < 300 && i%4 != 0 {
+				t.PN, t.P2 = -1, -1
+			}
+			if i >= 110 && i < 110+busy {
+				t.NI, t.Apps = 1.8e6, []model.AppS{{K: "firefox", I: 1.8e6}}
+			}
+		}))
+		if len(g) != 1 {
+			t.Fatalf("%d events", len(g))
+		}
+		return g[0]
+	}
+	if in := run(3); hasCause(in, "traffic") {
+		t.Fatalf("blamed on 3 seconds of 200: %+v", in.Causes)
+	}
+	if in := run(180); in.Causes[0].Kind != "traffic" || in.Causes[0].App != "firefox" {
+		t.Fatalf("%+v", in.Causes)
+	}
+}

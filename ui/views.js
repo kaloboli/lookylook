@@ -16,9 +16,9 @@ const LANES = {
   gpuw: { name: 'Graphics power', res: 'p', max: 100, fmt: watt, a: t => t.gw || null, an: 'watts it draws', v: t => t.gw ? watt(t.gw) : '–', s: t => t.gw ? 'measured' : 'no reading' },
   mem: { name: 'Memory', res: 'm', fix: 100, fmt: pct, a: t => t.mt ? t.m / t.mt * 100 : 0, b: t => t.cl ? t.cc / t.cl * 100 : null, an: 'in use', bn: 'promised', v: t => mb(t.m), s: t => 'of ' + Math.round((t.mt || 0) / 1024) + ' GB, promised ' + mb(t.cc) },
   disk: { name: 'Disk', res: 'd', fix: 100, fmt: pct, a: t => t.da, an: 'time busy', v: t => pct(t.da), s: t => rate(t.ds ?? t.dr + t.dw) },
-  net: { name: 'Network', res: 'n', max: 1e5, fmt: rate, a: t => t.ni, an: 'download, with your ping over it', v: t => rate(t.ni), s: t => (inet(t) === -1 ? 'ping lost' : inet(t) > 0 ? 'ping ' + ms(inet(t)) : 'no ping') + ', up ' + rate(t.no),
+  net: { name: 'Network', res: 'n', max: 1e5, fmt: rate, a: t => t.ni, an: 'download, with your ping over it', v: t => rate(t.ni), s: t => { const p = lately(t); return (p === -1 ? 'ping lost' : p > 0 ? 'ping ' + ms(p) : 'no ping') + ', up ' + rate(t.no); },
     over: { max: 100, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, lost: t => inet(t) === -1 } }, // a second reading on a scale of its own
-  ping: { name: 'Ping', max: 60, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, b: t => t.pg > 0 ? t.pg : null, an: 'internet', bn: 'your router', lost: t => inet(t) === -1, v: t => inet(t) === -1 ? 'Lost' : inet(t) > 0 ? ms(inet(t)) : 'Off', s: t => t.pg === -1 ? 'router lost' : t.pg > 0 ? 'your router ' + ms(t.pg) : '' },
+  ping: { name: 'Ping', max: 60, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, b: t => t.pg > 0 ? t.pg : null, an: 'internet', bn: 'your router', lost: t => inet(t) === -1, v: t => { const p = lately(t); return p === -1 ? 'Lost' : p > 0 ? ms(p) : 'Off'; }, every5: true, s: t => t.pg === -1 ? 'router lost' : t.pg > 0 ? 'your router ' + ms(t.pg) : '' },
   intr: { name: 'Driver delays', max: 4, fmt: ms, a: t => Math.max(t.dm, t.st || 0), an: 'longest hold-up', v: t => t.st >= 60 ? 'Froze ' + ms(t.st) : ms(t.dm), s: t => t.dm >= .5 && t.dd ? t.dd : 'drivers behaving' },
   temp: { name: 'Temperature', fix: 100, fmt: temp, each: { g: t => t.gt || null, c: t => t.ct || null, d: t => warmest(t) || null }, an: 'graphics card, processor and hottest drive', v: t => { const h = Math.max(t.gt || 0, t.ct || 0, warmest(t)); return h ? temp(h) : 'No reading'; }, s: t => [['graphics card', t.gt], ['processor', t.ct], ['drive', warmest(t)]].filter(x => x[1]).map(x => x[0] + ' ' + temp(x[1])).join(', ') },
   vram: { name: 'Graphics memory', res: 'g', fix: 100, fmt: pct, a: t => t.vt ? t.v / t.vt * 100 : null, an: 'in use', v: t => mb(t.v || 0), s: t => t.vt ? 'of ' + Math.round(t.vt / 1024) + ' GB' : '' },
@@ -85,10 +85,10 @@ function draw() {
   const wide = 4.6, unit = (H - AX) / shown.reduce((s, k) => s + (k === S.lens ? wide : 1), 0);
   let y = 0; spots = [];
   for (const k of shown) { const h = unit * (k === S.lens ? wide : 1); spots.push({ k, y, h }); y += h; }
-  lagBands(g, v0, v1, W, 0, H - AX, i => hot && hot.id !== i.id ? .05 : .13);
+  lagBands(g, v0, v1, W, 0, H - AX, i => i.kind === 'net' ? 0 : hot && hot.id !== i.id ? .05 : .13); // trouble with the connection stays in its own lane
   for (const { k, y, h } of spots) {
     const l = LANES[k], top = y + 9, bot = y + h - 3, col = l.res ? css(RES[l.res].col) : C.own;
-    lagBands(g, v0, v1, W, y, y + h, i => i.causes[0] && hotLane(i.causes[0].lane, k) ? (hot && hot.id !== i.id ? .12 : .42) : 0);
+    lagBands(g, v0, v1, W, y, y + h, i => i.causes[0] && hotLane(i.causes[0].lane, k) ? (i.kind === 'net' ? .16 : .42) * (hot && hot.id !== i.id ? .3 : 1) : 0);
     g.fillStyle = C.line; g.fillRect(0, Math.round(y), W, 1);
     if (k === S.lens) { stack(g, l, y, h, C); continue; }
     scaleText(g, laneLines(g, l, pts, X, step, top, bot, col, W * step / (v1 - v0), calm && calm.level, W), W, y);
@@ -102,10 +102,10 @@ function laneLines(g, l, pts, x, step, top, bot, col, wide, level, w) { // level
   const dim = level ? .28 : 1;
   let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
   const Y = v => bot - Math.min(1, v / mx) * (bot - top);
-  const lostAt = f => { g.fillStyle = css('--lag'); for (const p of pts) if (f(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }; let mo;
-  const line = (fn, c, area, thick = 1.3) => {
+  const lostAt = f => { g.fillStyle = css('--lag'); for (const p of pts) if (f(p)) g.fillRect(x(p.t), top - 5, Math.max(2, wide + .5), 4); }; let mo; // a thin mark along the top, so a run of them never hides the lines
+  const line = (fn, c, area, thick = 1.3, ping = false) => {
     let runs = [], cur = null, prev = 0;
-    for (const p of pts) { const v = fn(p); if (v == null || (cur && p.t - prev > step * 2.6)) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(x(p.t + step / 2), Y(v)); }
+    for (const p of pts) { if (ping && inet(p) === -2) continue; const v = fn(p); if (v == null || (cur && p.t - prev > Math.max(step * 2.6, ping ? 8000 : 0))) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(x(p.t + step / 2), Y(v)); }
     for (const r of runs) {
       g.beginPath(); for (let i = 0; i < r.length; i += 2) i ? g.lineTo(r[i], r[i + 1]) : g.moveTo(r[0], r[1]);
       if (r.length === 2) g.lineTo(r[0] + 1.5, r[1]);
@@ -115,8 +115,8 @@ function laneLines(g, l, pts, x, step, top, bot, col, wide, level, w) { // level
   };
   if (l.each) for (const k in l.each) line(l.each[k], css(RES[k].col), false, 2);
   if (l.b) line(l.b, css('--ink3'), false);
-  if (l.a) line(l.a, col, true);
-  if (l.over) { const o = l.over; mo = niceMax(Math.max(o.max, ...pts.map(p => o.a(p) || 0))); if (o.lost) lostAt(o.lost); line(p => { const v = o.a(p); return v == null ? null : v / mo * mx; }, css('--ink'), false, 1.6); }
+  if (l.a) line(l.a, col, true, 1.3, l.every5);
+  if (l.over) { const o = l.over; mo = niceMax(Math.max(o.max, ...pts.map(p => o.a(p) || 0))); if (o.lost) lostAt(o.lost); line(p => { const v = o.a(p); return v == null ? null : v / mo * mx; }, css('--ink'), false, 1.6, true); }
   if (l.lost) lostAt(l.lost);
   const across = (v, c, m, t) => { if (v == null) return; const h = bot - Math.min(1, v / m) * (bot - top); g.fillStyle = c; g.globalAlpha = 1; g.fillRect(0, h - t / 2, w, t); };
   if (level) { if (l.each) for (const k in l.each) across(l.each[k](level), css(RES[k].col), mx, 2.4); else across(l.a(level), col, mx, 2.6); if (l.over) across(l.over.a(level), css('--ink'), mo, 1.8); }
@@ -375,7 +375,7 @@ function drawDial() {
   const pts = S.hour || [], a = t => (t - now + 3600e3) / 3600e3 * Math.PI * 2 - Math.PI / 2;
   g.lineWidth = 12; g.strokeStyle = css('--raise'); g.beginPath(); g.arc(cx, cy, R + 20, 0, Math.PI * 2); g.stroke();
   g.lineWidth = 12; for (const p of pts) { const q = Math.max(p.c, p.g) / 100; g.globalAlpha = .2 + .8 * q; g.strokeStyle = css('--r-x'); g.beginPath(); g.arc(cx, cy, R + 20, a(p.t), a(p.t + (S.hourStep || 6000)) + .002); g.stroke(); } g.globalAlpha = 1;
-  g.strokeStyle = css('--lag'); g.lineWidth = 16; for (const i of S.inc.values()) if (i.t1 > now - 3600e3) { const s = a(Math.max(i.t0, now - 3600e3)); g.beginPath(); g.arc(cx, cy, R + 20, s, Math.max(s + .02, a(i.t1))); g.stroke(); }
+  g.strokeStyle = css('--lag'); g.lineWidth = 16; for (const i of S.inc.values()) if (i.t1 > now - 3600e3 && !unanswered(i)) { const s = a(Math.max(i.t0, now - 3600e3)); g.beginPath(); g.arc(cx, cy, R + 20, s, Math.max(s + .02, a(i.t1))); g.stroke(); }
   g.fillStyle = css('--ink3'); g.font = face(11); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('now', cx, cy - R - 36); g.fillText('30 min ago', cx, cy + R + 37);
   if (S.pin != null) { const s = a(S.pin); g.strokeStyle = css('--ink'); g.lineWidth = 3; g.beginPath(); g.moveTo(cx + Math.cos(s) * (R + 10), cy + Math.sin(s) * (R + 10)); g.lineTo(cx + Math.cos(s) * (R + 32), cy + Math.sin(s) * (R + 32)); g.stroke(); }
