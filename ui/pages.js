@@ -227,7 +227,7 @@ async function usagePage(res, net) {
         x.setAttribute('aria-expanded', String(open)); x.append(chev(open)); x.onclick = () => { open ? S.netOpen.delete(a.k) : S.netOpen.add(a.k); body(); };
         if (open) {
           if (a.k === '#win') for (const z of sorted(net ? 'network' : 'usage', cols, folded)) row(z, true);
-          else { const d = el('div', 'svcs'), mx = sites[0] ? sites[0].i + sites[0].o : 1; for (const s of sites.slice(0, 30)) { const l = ctx(el('div', 'svc'), () => siteMenu(s.s, a.k)), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, el('span', '', s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } add(d, link('Open ' + app(a.k).name + "'s history", () => go('program', a.k, 'n'))); out.push(d); }
+          else { const d = el('div', 'svcs'), mx = sites[0] ? sites[0].i + sites[0].o : 1; for (const s of sites.slice(0, 30)) { const l = ctx(el('div', 'svc'), () => siteMenu(s.s, a.k)), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, siteName(s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } add(d, link('Open ' + app(a.k).name + "'s history", () => go('program', a.k, 'n'))); out.push(d); }
         }
       } else { x.title = 'Open its history'; x.append(chev(false)); x.onclick = () => go('program', a.k, res); }
     };
@@ -300,7 +300,7 @@ async function programPage(id, res, keep) {
 
   // habits
   const hb = el('div', 'box'); add(hb, el('h2', '', 'When it uses ' + low(r.name)), heat(hrs, res)); right.append(hb);
-  if (v.sites && v.sites.length) { const sb = el('div', 'box'), mx = v.sites[0].i + v.sites[0].o; add(sb, el('h2', '', 'Talking to')); const d = el('div', 'svcs flat'); for (const s of v.sites.slice(0, 12)) { const l = el('div', 'svc'), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, el('span', '', s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } sb.append(d); right.append(sb); }
+  if (v.sites && v.sites.length) { const sb = el('div', 'box'), mx = v.sites[0].i + v.sites[0].o; add(sb, el('h2', '', 'Talking to')); const d = el('div', 'svcs flat'); for (const s of v.sites.slice(0, 12)) { const l = el('div', 'svc'), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, siteName(s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } sb.append(d); right.append(sb); }
   const inc = [...S.inc.values()].filter(i => blamed(i, id)).sort((x, y) => y.t0 - x.t0);
   if (inc.length) { const b = el('div', 'box'); add(b, el('h2', '', `Blamed for ${inc.length} lag ${inc.length > 1 ? 'moments' : 'moment'}`)); for (const i of inc.slice(0, 6)) b.append(lagRow(i)); right.append(b); }
 }

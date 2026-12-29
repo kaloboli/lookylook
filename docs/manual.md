@@ -148,6 +148,8 @@ User names, the PC's name and network addresses are always taken out. Websites a
 
 ## Programs in plain words
 
+`ui/names.js` holds what the services in Network are, such as Fastly or Akamai. A name without a line there is a website's own address. For a company that serves many websites, LookyLook can't always tell which one it was.
+
 `assets/programs.txt` holds what common programs and Windows services are. Anything else is described from its own file, and worded as a guess. You can add lines and rebuild.
 
 ## Devices at home
