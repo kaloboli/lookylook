@@ -17,6 +17,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/decode"
+	"lookylook/internal/flags"
 	"lookylook/internal/model"
 	"lookylook/internal/win"
 )
@@ -329,7 +330,7 @@ func (t *procTable) identify(p *proc) {
 		exe = "Unknown"
 	}
 	low := strings.ToLower(exe)
-	if movedAside(path, t.self) { // our window, still open from before an update
+	if movedAside(path, t.self) || flags.LeftByUpdate(path) { // our window, still open from before an update, or the copy that watches over one
 		path = t.self
 	}
 	if low == "msedgewebview2.exe" && t.startedBy(p) == t.own { // these draw our window and nothing else
