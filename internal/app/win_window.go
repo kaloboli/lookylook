@@ -213,7 +213,7 @@ func runWindow(link, dir string) error {
 		})
 		w.fail(comCall(env, 3, w.hwnd, ctl))
 	})
-	if r, _, _ := make1.Call(1, 0, win.At(win.UTF16(dir)), 0, env); int32(r) < 0 {
+	if r, _, _ := make1.Call(1, 0, win.At(win.UTF16(dir)), startOptions(os.Getenv("LOOKYLOOK_BROWSER")), env); int32(r) < 0 {
 		w.fail(fmt.Errorf("WebView2 refused (%#x)", uint32(r)))
 	}
 	m := make([]byte, 48)

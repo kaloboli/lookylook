@@ -139,7 +139,7 @@ func memTest(out string, port string) error {
 	for i, y := range ways {
 		link := "http://127.0.0.1:" + port + "/" + y.path
 		c := exec.Command(self, "-window", link)
-		c.Env = append(os.Environ(), "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="+y.args)
+		c.Env = append(os.Environ(), "LOOKYLOOK_BROWSER="+y.args)
 		if err := c.Start(); err != nil {
 			return err
 		}
