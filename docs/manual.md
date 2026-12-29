@@ -70,6 +70,31 @@ Every style is made for both dark and light, and that's a choice of its own: alw
 
 The same page has the font (any on this PC, each sized so that nothing gets cut off), four styles of icons, and six ways for a number to show how much it is: bars, coloured squares, gauges, a heat map, rings or nothing at all. Liquid glass bends what is behind the header and menus, and turns still when Windows asks for less motion or transparency.
 
+## Browser extensions
+
+Network, Browser extensions shows what the extensions in Firefox send out, so that one that copies the pages you open stands out. It works in two ways.
+
+**Without the add-on.** Firefox is one program from outside, so LookyLook works it out: it reads from Firefox's own files which extensions may read every site, looks up which addresses only one extension's code names, and compares them with where Firefox sent data in the last 24 hours. That gives a "probably". It can't tell when Firefox looks up site names privately (DNS over HTTPS), and the page says so.
+
+**With the add-on.** Firefox itself says which extension is behind each request. To add it:
+
+1. Get `lookylook-firefox.xpi`, or zip the files in [addon/firefox](../addon/firefox).
+2. Type `about:debugging#/runtime/this-firefox` in Firefox's address bar, press **Load Temporary Add-on** and pick the file. It stays until Firefox closes. Firefox only keeps add-ons that Mozilla has signed, and this one isn't yet.
+3. Click its icon and press **Connect to LookyLook**, then press **Allow** on the Browser extensions page. The codes should match.
+
+What it raises:
+
+| It says | When |
+|---|---|
+| Important: sends a page's worth of data when you open a site | An extension sent 8 KB or more after at least half of the sites you opened, and at least four |
+| Take a look: reports to its maker when you open a site | The same, but smaller: enough for an address |
+| Take a look: tells someone which sites you visit | The site's name was in the address it called, on three sites or more |
+| Take a look: sent a lot | More than 5 MB to one place since Firefox started |
+
+Everything else, such as update checks, lists of ads and sync, is listed as normal and never raised. **I know this** silences one extension for one destination. If it starts sending somewhere else, that's raised again.
+
+**What it can't do.** What was in the data stays unknown: the add-on reads sizes and addresses, never contents. A live connection (WebSocket) can't be measured. A script that an extension puts in a page can look like the page itself. Private windows are only seen if you allow it for the add-on in Firefox. The add-on asks for access to every site and to proxy settings, because that's the only place where Firefox shows other extensions' requests; it changes neither. The names of the sites you open never leave Firefox, and are forgotten when it closes.
+
 ## Archiving
 
 Lag moments, flags and Windows log entries can be archived, so that they stop filling the lists. Nothing is lost: everything archived is under Archived on its own page, can be put back, and still counts when LookyLook works out repeat offenders and tuning.

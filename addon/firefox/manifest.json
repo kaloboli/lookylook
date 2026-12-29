@@ -1,0 +1,18 @@
+{
+  "manifest_version": 2,
+  "name": "LookyLook for Firefox",
+  "version": "0.1.1",
+  "description": "Shows which extensions send data out of Firefox, where to, and whether they do it on the pages you open.",
+  "homepage_url": "https://github.com/kaloboli/lookylook",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "firefox@lookylook.kaloboli",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": ["proxy", "management", "storage", "<all_urls>"],
+  "background": { "scripts": ["watch.js", "background.js"] },
+  "browser_action": { "default_title": "LookyLook", "default_popup": "popup.html", "default_icon": "icon.png" },
+  "icons": { "256": "icon.png" }
+}

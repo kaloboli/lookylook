@@ -686,3 +686,20 @@ nav .gap{width:1px;height:18px;align-self:center;background:var(--line2);margin:
 .lic summary{cursor:pointer}
 .lic pre{white-space:pre-wrap;max-height:260px;overflow:auto;font-size:12px;color:var(--ink2);margin-top:8px}
 .upd{display:flex;align-items:center;gap:10px}
+.xt{grid-template-columns:18px minmax(0,1fr) minmax(0,1.6fr) 130px 14px;gap:14px;align-items:center}
+.xt .r{text-align:right}
+.xt small,.xt .t b{white-space:normal}
+.box .xopen{padding:2px 22px 16px 54px;max-width:none;display:block}
+.xto{display:flex;align-items:flex-start;gap:16px;padding:10px 0;border-top:1px solid var(--line)}
+.xto:first-child{border-top:0}
+.xto .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.xto .t *{white-space:normal}
+.xto p{margin:2px 0 4px;max-width:86ch}
+.xto small{color:var(--ink2)}
+.xto .w{white-space:nowrap;font-variant-numeric:tabular-nums}
+.xadd{display:flex;align-items:center;gap:22px;padding:18px 22px}
+.box.xadd h2{padding:0 0 4px}
+.xadd p{max-width:86ch;color:var(--ink2)}
+.xadd div{flex:1}
+.xadd .solid{flex:none}
+@media (max-width:760px){.xt{grid-template-columns:18px minmax(0,1fr) 90px 14px}.xt>:nth-child(3){display:none}.xt.hd>:nth-child(3){display:none}.xto,.xadd{flex-wrap:wrap}.xopen{padding-left:22px}}

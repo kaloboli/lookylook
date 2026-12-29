@@ -62,6 +62,17 @@ func (h *Hub) rows(from, to int64) []AppRow {
 	return out
 }
 
+// Sites adds up what one program got from and sent to each service, in bytes.
+func (h *Hub) Sites(id string, from, to int64) map[string][2]float64 {
+	m := map[string]map[string][2]float64{}
+	h.eachRow(from, to, func(r *AppRow) {
+		if n := r.N[id]; n != nil {
+			collectSites(m, map[string]map[string][2]float32{id: n})
+		}
+	})
+	return m[id]
+}
+
 type grid struct {
 	From int64 `json:"from"`
 	Step int64 `json:"step"`

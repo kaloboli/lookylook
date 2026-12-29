@@ -182,6 +182,20 @@ func (h *Hub) App(id string) *model.AppInfo {
 	return nil
 }
 
+// AppByExe finds a program by its file name. With several copies, the one seen
+// in front last.
+func (h *Hub) AppByExe(exe string) (id string) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	at := int64(-1)
+	for k, a := range h.apps {
+		if strings.EqualFold(a.Exe, exe) && (a.Front > at || a.Front == at && k < id) {
+			id, at = k, a.Front
+		}
+	}
+	return id
+}
+
 func (h *Hub) AppName(id string) string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()

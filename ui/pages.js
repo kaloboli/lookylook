@@ -418,7 +418,7 @@ function flagsPage() {
     add(dl, el('dt', '', 'Why'), el('dd', '', f.why), el('dt', '', 'Innocent reasons'), el('dd', '', f.benign), el('dt', '', 'Next'), el('dd', '', f.next)); if (f.detail) add(dl, el('dt', '', 'Seen'), add(el('dd'), el('pre', '', f.detail)));
     const k = btn('ghost', f.known ? 'Warn me again' : 'I know this', () => set(f, !f.known).then(() => toast(f.known ? "Marked as known. It won't be raised again." : 'Back on the list', () => set(f, !f.known))).catch(e => toast(e.message))); k.title = f.known ? 'Put it back on the list' : 'Take it off the list and never raise it again';
     add(acts, k); if (!f.known) { const x = btn('ghost', f.arch ? 'Put back on the list' : 'Archive', () => archive('flag', [f.id], !f.arch)); x.title = f.arch ? '' : 'Off the list for now. It comes back if it happens again.'; acts.append(x); }
-    if (f.app && S.apps[f.app]) acts.append(btn('ghost', 'Its program’s history', () => go('program', f.app, 'n'))); if (f.rule.startsWith('home-')) acts.append(btn('ghost', 'See it on the Network page', () => go('network', 'home')));
+    if (f.app && S.apps[f.app]) acts.append(btn('ghost', 'Its program’s history', () => go('program', f.app, 'n'))); if (f.rule.startsWith('home-')) acts.append(btn('ghost', 'See it on the Network page', () => go('network', 'home'))); if (f.rule === 'browser-ext') acts.append(btn('ghost', 'See what it sends', () => go('network', 'extensions')));
     b.append(ctx(add(d, dl, acts), () => flagMenu(f)));
   };
   if (S.flagNew || shelf) l.forEach(one); else for (const [n, name] of LEVELS) { const g = l.filter(f => f.sev === n); if (g.length) { b.append(add(el('div', 'hgrp'), name, el('small', '', String(g.length)))); g.forEach(one); } }
