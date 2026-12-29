@@ -17,7 +17,7 @@ table{border-collapse:collapse}
 td,th{padding:1px 14px 1px 0;text-align:left;font-weight:400;white-space:nowrap;vertical-align:top}
 td.t{max-width:420px;overflow:hidden;text-overflow:ellipsis}
 .n{text-align:right;font-variant-numeric:tabular-nums}
-.s{font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:-.5px}
+.s{white-space:pre;font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:-.5px}
 td a{color:inherit;text-decoration-color:var(--dim)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 th button{color:var(--dim);text-decoration:underline}th button[aria-pressed=true]{color:var(--ink);font-weight:700}
