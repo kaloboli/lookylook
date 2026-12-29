@@ -56,6 +56,7 @@ Put it in `C:\standin`. The first letter in `C:\standin\ping.txt` steers the pin
 | `layout.js` | Tries thousands of random moves on the Board's arranging rules, without a page |
 | `addon.js` | Replays browsing through the add-on's rules, with leaking and well-behaved extensions |
 | `verdicts.js` | A script for look.sh: Real problem, False alarm and archiving on Programs, Flags and the Windows log |
+| `dial.js` | A script for look.sh: draws the Dial at 46 panel sizes and checks that every text on it is whole and covers no other |
 
 The scripts run from any folder.
 

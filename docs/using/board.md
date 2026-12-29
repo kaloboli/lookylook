@@ -80,6 +80,8 @@ A panel that follows another shows only what you pick there. Pick a browser in N
 
 The stretch in view can be 5 minutes, 30 minutes, 2 hours, 24 hours or 7 days, or any stretch you zoom to.
 
+On the Dial, each of the six readings sits inside its own slice. Point at a slice, and the middle shows its usual range. In a very low panel the readings stand beside the Dial, with their usual range under them.
+
 ## Lanes
 
 | Group | Lanes |

@@ -2,7 +2,7 @@
 
 # Versions and decisions
 
-The current version is 0.6.7. The count went from 1.5.5 to 0.5.6 with the first public release, when Blackbox became LookyLook. Small changes raise the last number, and the middle number goes up only for a net new feature.
+The current version is 0.6.8. The count went from 1.5.5 to 0.5.6 with the first public release, when Blackbox became LookyLook. Small changes raise the last number, and the middle number goes up only for a net new feature.
 
 ## So far
 
@@ -31,6 +31,7 @@ From 0.6.2 on, [changes](../changes) has the full text for each version.
 | 0.6.5 | Changing the looks in one small panel beside the Board, with Undo |
 | 0.6.6 | Click anything orange for a one-line answer with a picture of why, a check whether it holds up, and a way to dismiss a false alarm. The menu at the bottom |
 | 0.6.7 | Only what got in your way counts as lag, and ordinary use is set aside with the reason. The Claude features removed. The copy kept during an update is no longer flagged |
+| 0.6.8 | A smaller Dial with each reading inside its slice, and nothing cut off |
 
 ## Decisions that stand
 
