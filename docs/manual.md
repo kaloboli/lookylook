@@ -29,7 +29,7 @@ Before it switches, LookyLook checks that the file was signed with the maker's k
 | Click the wheel, or Space | Back to live |
 | Right-click anything | Everything you can do with it |
 | Click a column name | Sort by it. Click again to turn it round. The arrow on the left goes back to the usual order |
-| Click an orange marker | See what caused that lag |
+| Click anything orange on a chart, or its marker | See what caused that lag |
 | Click a program | What it is, why it runs, whether you need it, and what stands out |
 | Hold Ctrl | See everything as a lagging average |
 | Hold Alt | See everything as a percentile |
@@ -71,7 +71,7 @@ Press A, or the Arrange button beside the clock. The window has to be more than 
 
 ## The window
 
-LookyLook has a window without a title bar: drag it by the menu row, pull the top edge to resize it, and use the three buttons in the corner. The line beside the clock says what matters right now. It's also in the taskbar, so you can read it without opening the window. Closing the window doesn't stop the recording. The page is shown by WebView2, which comes with Windows. If that's missing, an Edge window opens instead.
+LookyLook has a window without a title bar: drag it by the top row, pull the top edge to resize it, and use the three buttons in the corner. The menu floats at the bottom. The line beside the clock says what matters right now. Dismiss it with its cross, and it stays away until something new happens. Settings, Recording has a choice for when it shows: always, only when something goes wrong, or never. It's also in the taskbar, so you can read it without opening the window. Closing the window doesn't stop the recording. The page is shown by WebView2, which comes with Windows. If that's missing, an Edge window opens instead.
 
 ## Looks
 
@@ -122,6 +122,12 @@ Lag moments, flags, Windows log entries and the findings on top of Programs can 
 - An archived **lag moment** loses its marker on the timeline. It still shows in the Last 24 h strip and on the Dial. It stays archived: the next one like it is a new moment.
 - An archived **flag or log entry** comes back by itself if it happens again. **I know this** on a flag is the stronger one: it is never raised again.
 - An archived **finding** on Programs comes back when there's something new: another lag moment, a changed file, or, for a reading such as memory or disk use, when it's still so a day later. **Archived** under the findings shows what was put away.
+
+### Does a lag moment hold up?
+
+Opening one shows a single answer with bars under it: when it went wrong, when the blamed program was really busy, what else was online, and when the same thing happened before. LookyLook compares its verdict with the rest of the recording and says how sure it is: **The recording agrees**, **Not certain** or **Looks like a false alarm**. If a program was blamed but was hardly busy, it is no longer named.
+
+**False alarm, dismiss it** takes the orange off the charts, and the moment no longer counts. There's an Undo, and a way to dismiss the others like it. What to do and Details hold the advice, the evidence and the numbers from before, during and now.
 
 ### Real problem or false alarm
 
