@@ -346,45 +346,46 @@ function drawFlow() {
 }
 
 // ---------- dial: the whole PC as one shape, with the last hour around it ----------
-function buildDial() { const c = el('canvas'); c.id = 'dial'; $('#alt').append(c); c.onclick = e => { const p = dialAt(e); if (p != null) { used(); pin(p); } }; c.onpointermove = e => { c.style.cursor = dialAt(e) != null ? 'pointer' : ''; }; }
-let dg = null;
+function buildDial() { const c = el('canvas'); c.id = 'dial'; $('#alt').append(c); c.onclick = e => { const p = dialAt(e); if (p != null) { used(); pin(p); } }; c.onpointermove = e => { c.style.cursor = dialAt(e) != null ? 'pointer' : ''; const k = sliceAt(e); if (k !== dialOn) { dialOn = k; drawDial(); } }; c.onpointerleave = () => { if (dialOn) { dialOn = null; drawDial(); } }; }
+let dg = null, dialOn = null; // the slice under the pointer: the middle tells its usual range
+function sliceAt(e) { if (!dg) return null; const r = $('#dial').getBoundingClientRect(), x = e.clientX - r.left - dg.x, y = e.clientY - r.top - dg.y, d = Math.hypot(x, y); return d < dg.r * .34 || d > dg.r ? null : RK[Math.floor((Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2) / (Math.PI / 3)) % 6]; }
 function dialAt(e) { if (!dg) return null; const r = $('#dial').getBoundingClientRect(), x = e.clientX - r.left - dg.x, y = e.clientY - r.top - dg.y, d = Math.hypot(x, y); if (d < dg.r + 6 || d > dg.r + 40) return null; const a = (Math.atan2(y, x) + Math.PI * 2.5) % (Math.PI * 2); return dg.t1 - 3600e3 + a / (Math.PI * 2) * 3600e3; }
 function quant(a, q) { a = a.filter(v => v > 0).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * q))] : 0; }
-// where the names go: beside the dial if that leaves it larger, else in a row above and a row below, with the first sector straight up. room is the widest name a side needs
+// the readings sit inside their slices; only in a panel too low for that do they stand beside the dial
 function dialPlan(w, h, room) {
-  const beside = Math.min(h / 2 - 46, w / 2 - 62 - room), rows = Math.min(h / 2 - 116, w / 2 - 46);
-  return rows > beside ? { rows: true, R: Math.max(rows, 24), turn: -Math.PI / 6, room: w / 3 - 12 } : { rows: false, R: Math.max(beside, 24), turn: 0, room: Math.min(room, w / 2 - 94) };
+  const inside = Math.min(h / 2 - 46, w / 2 - 46, 250);
+  if (inside >= 110 || w < 740) return { inside: true, R: Math.max(inside, 24) };
+  return { inside: false, R: Math.max(Math.min(h / 2 - 46, w / 2 - 62 - room), 24), room };
 }
 function drawDial() {
   const c = $('#dial'), t = moment(); if (!c) return; const f = fit(c); if (!f || !t) return; const { g, w, h } = f;
-  g.font = face(12); const most = g.measureText('usually 88.8 MB/s to 88.8 MB/s').width, plan = dialPlan(w, h, most), cx = w / 2, cy = h / 2, R = plan.R, r0 = R * .34, day = S.day, now = S.last ? S.last.t + 1000 : Date.now(); dg = { x: cx, y: cy, r: R, t1: now };
+  g.font = face(12); const plan = dialPlan(w, h, g.measureText('usually 88.8 MB/s to 88.8 MB/s').width), range = {}, cx = w / 2, cy = h / 2, R = plan.R, r0 = R * .34, day = S.day, now = S.last ? S.last.t + 1000 : Date.now(); dg = { x: cx, y: cy, r: R, t1: now };
   const peak = f => Math.max(1, ...day.map(f)), sys = {
     c: [t.c, 100, p => p.c, pct], g: [t.g, 100, p => p.g, pct], p: [t.pw || (t.cw || 0) + (t.gw || 0), peak(p => (p.cw || 0) + (p.gw || 0)) * 1.15, p => (p.cw || 0) + (p.gw || 0), watt], d: [t.da, 100, p => p.da, pct],
     n: [t.nt ?? (t.ni || 0) + (t.no || 0), peak(p => p.ni + p.no) * 1.1, p => p.ni + p.no, rate], m: [t.mt ? t.m / t.mt * 100 : 0, 100, p => p.mt ? p.m / p.mt * 100 : 0, () => mb(t.m)] };
   const arc = Math.PI * 2 / 6, soft = (v, m, k) => r0 + (R - r0) * Math.min(1, k === 'n' ? Math.pow(v / m, .4) : v / m);
   RK.forEach((k, i) => {
-    const a0 = i * arc - Math.PI / 2 + plan.turn + .03, a1 = a0 + arc - .06, [v, m, hist] = sys[k], col = css(RES[k].col), sec = (ri, ro) => { g.beginPath(); g.arc(cx, cy, ro, a0, a1); g.arc(cx, cy, ri, a1, a0, true); g.closePath(); };
+    const a0 = i * arc - Math.PI / 2 + .03, a1 = a0 + arc - .06, [v, m, hist] = sys[k], col = css(RES[k].col), sec = (ri, ro) => { g.beginPath(); g.arc(cx, cy, ro, a0, a1); g.arc(cx, cy, ri, a1, a0, true); g.closePath(); };
     g.fillStyle = css('--raise'); g.globalAlpha = .55; sec(r0, R); g.fill();
     const lo = soft(quant(day.map(hist), .25), m, k), hi = soft(quant(day.map(hist), .9), m, k);
-    g.globalAlpha = 1; { const f = g.createRadialGradient(cx, cy, r0, cx, cy, R); f.addColorStop(0, `color-mix(in srgb,${col} 45%,transparent)`); f.addColorStop(1, col); g.fillStyle = f; } sec(r0, Math.max(r0 + 2, soft(v, m, k))); g.fill();
-    if (hi - r0 > 2) { g.strokeStyle = css('--ink'); g.lineWidth = 1.4; g.globalAlpha = .75; for (const q of [lo, hi]) { g.beginPath(); g.arc(cx, cy, q, a0, a1); g.stroke(); } g.globalAlpha = 1; }
-    // the name, joined to its sector by a line
-    const am = (a0 + a1) / 2, cos = Math.cos(am), sin = Math.sin(am), side = Math.abs(cos) < .1 ? 0 : Math.sign(cos), text = sys[k][3](v), out = R + 34; let tx, ly, left; // left: where a text of this width starts
-    g.strokeStyle = css('--line2'); g.lineWidth = 1; g.beginPath();
-    if (plan.rows) {
-      const up = i < 2 || i === 5 ? -1 : 1; tx = cx + side * Math.min(w / 3, Math.max(out, most + 14)); ly = cy + up * (R + 80); left = n => tx - n / 2;
-      if (side) { const x = Math.min(Math.abs(tx - cx), out * .97); g.moveTo(tx, ly - up * 38); g.lineTo(cx + side * x, cy + up * Math.sqrt(out * out - x * x)); }
-    } else {
-      tx = cx + side * Math.max(cos * side * (R + 44) + 10, R * .9 + 60); ly = Math.max(34, Math.min(h - 32, cy + sin * (R + 44))); left = n => side > 0 ? tx : tx - n;
-      g.moveTo(cx + cos * out, cy + sin * out); g.lineTo(tx - side * 6, ly);
+    g.globalAlpha = 1; { const f = g.createRadialGradient(cx, cy, r0, cx, cy, R); f.addColorStop(0, `color-mix(in srgb,${col} ${plan.inside ? 22 : 45}%,transparent)`); f.addColorStop(1, plan.inside ? `color-mix(in srgb,${col} 48%,transparent)` : col); g.fillStyle = f; } const at = Math.max(r0 + 2, soft(v, m, k)); sec(r0, at); g.fill();
+    if (plan.inside) { g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, Math.max(r0 + 2, at - 2), a0, a1); g.stroke(); }
+    if (hi - r0 > 2) { g.strokeStyle = css('--ink'); g.lineWidth = 1.4; g.globalAlpha = plan.inside ? .4 : .75; for (const q of [lo, hi]) { g.beginPath(); g.arc(cx, cy, q, a0, a1); g.stroke(); } g.globalAlpha = 1; }
+    const am = (a0 + a1) / 2, cos = Math.cos(am), sin = Math.sin(am), text = sys[k][3](v), fm = z => k === 'm' ? mb(z / 100 * t.mt) : sys[k][3](z), a = quant(day.map(hist), .25), b = quant(day.map(hist), .9);
+    range[k] = !b ? '' : fm(a) === fm(b) ? fm(a) : fm(a) + ' to ' + fm(b); g.textBaseline = 'middle';
+    const tint = (x, y, n, z) => { g.fillStyle = col; g.globalAlpha = .22; g.beginPath(); g.roundRect(x - 7, y - z * .6, n + 14, z * 1.18, 8); g.fill(); g.globalAlpha = 1; };
+    if (plan.inside) {
+      const far = R * (Math.abs(sin) < .1 ? .7 : .76), x = cx + cos * far, y = cy + sin * far, z = Math.min(25, R * .13), z2 = Math.max(11, Math.min(13, R * .06)), most = R * .62; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = css('--halo'); g.fillStyle = css('--ink');
+      const put = (s, y, px, w) => { g.font = face(px, w); const n = g.measureText(s).width; if (n > most) g.font = face(px * most / n, w); if (w === 700 && CALM.mode) tint(x - Math.min(n, most) / 2, y, Math.min(n, most), px); else { g.globalAlpha = .55; g.strokeText(s, x, y); g.globalAlpha = 1; } g.fillStyle = css('--ink'); g.fillText(s, x, y); };
+      put(RES[k].name, y - z * .72, z2, 400); put(text, y + z2 * .62, z, 700); return;
     }
-    g.stroke(); g.textAlign = 'left'; g.textBaseline = 'middle';
-    const put = (s, y) => { const n = Math.min(plan.room, g.measureText(s).width); g.fillText(s, left(n), y, plan.room); return n; };
-    g.font = face(13); { const n = g.measureText(RES[k].name).width + 16, x = left(n), dot = !plan.rows && side < 0 ? x + n - 5 : x + 5; g.fillStyle = col; g.beginPath(); g.arc(dot, ly - 25, 5, 0, 7); g.fill(); g.fillStyle = css('--ink2'); g.fillText(RES[k].name, dot > x + 5 ? x : x + 16, ly - 25); }
-    g.font = face(28, 700); if (CALM.mode) { const n = Math.min(plan.room, g.measureText(text).width); g.fillStyle = col; g.globalAlpha = .22; g.beginPath(); g.roundRect(left(n) - 7, ly - 17, n + 14, 33, 8); g.fill(); g.globalAlpha = 1; }
-    g.fillStyle = tone(col); put(text, ly);
-    g.fillStyle = css('--ink3'); g.font = face(12); const a = quant(day.map(hist), .25), b = quant(day.map(hist), .9), fm = z => k === 'm' ? mb(z / 100 * t.mt) : sys[k][3](z), range = fm(a) === fm(b) ? fm(a) : fm(a) + ' to ' + fm(b);
-    if (b) put(g.measureText('usually ' + range).width > plan.room ? range : 'usually ' + range, ly + 23);
+    // beside the dial, joined to its slice by a line
+    const side = Math.sign(cos), tx = cx + side * Math.max(cos * side * (R + 44) + 10, R * .9 + 60), ly = Math.max(34, Math.min(h - 32, cy + sin * (R + 44)));
+    g.strokeStyle = css('--line2'); g.lineWidth = 1; g.beginPath(); g.moveTo(cx + cos * (R + 34), cy + sin * (R + 34)); g.lineTo(tx - side * 6, ly); g.stroke();
+    g.textAlign = side > 0 ? 'left' : 'right'; g.fillStyle = col; g.beginPath(); g.arc(tx + side * 5, ly - 25, 5, 0, 7); g.fill(); g.fillStyle = css('--ink2'); g.font = face(13); g.fillText(RES[k].name, tx + side * 16, ly - 25);
+    g.font = face(28, 700); if (CALM.mode) { const n = g.measureText(text).width; tint(side > 0 ? tx : tx - n, ly, n, 28); }
+    g.fillStyle = tone(col); g.fillText(text, tx, ly);
+    g.fillStyle = css('--ink3'); g.font = face(12); if (b) { const all = 'usually ' + range[k]; g.fillText(g.measureText(all).width > plan.room ? range[k] : all, tx, ly + 23); }
   });
   // the last hour, clockwise, ending at the top
   const pts = S.hour || [], a = t => (t - now + 3600e3) / 3600e3 * Math.PI * 2 - Math.PI / 2;
@@ -396,8 +397,12 @@ function drawDial() {
   if (S.pin != null) { const s = a(S.pin); g.strokeStyle = css('--ink'); g.lineWidth = 3; g.beginPath(); g.moveTo(cx + Math.cos(s) * (R + 10), cy + Math.sin(s) * (R + 10)); g.lineTo(cx + Math.cos(s) * (R + 32), cy + Math.sin(s) * (R + 32)); g.stroke(); }
   // the middle says how it feels
   g.fillStyle = css('--halo'); g.beginPath(); g.arc(cx, cy, r0 - 5, 0, Math.PI * 2); g.fill(); g.fillStyle = css('--ink'); g.textAlign = 'center';
+  if (dialOn && plan.inside) {
+    const s = range[dialOn] || 'not known yet'; let z = Math.min(20, r0 * .3); g.font = face(z, 700); z *= Math.min(1, r0 * 1.66 / g.measureText(s).width); g.font = face(z, 700); g.fillText(s, cx, cy + r0 * .2);
+    g.fillStyle = css('--ink2'); g.font = face(Math.min(13, r0 * .2)); g.fillText(RES[dialOn].name, cx, cy - r0 * .34); g.fillText('usually', cx, cy - r0 * .08); return;
+  }
   const big = t.fp ? String(Math.round(t.fp)) : inet(t) > 0 ? String(Math.round(inet(t))) : pct(t.c); g.font = face(r0 * .62, 700); g.fillText(big, cx, cy - r0 * .1);
-  if (r0 > 22) { g.fillStyle = css('--ink2'); g.font = face(13); g.fillText(t.fp ? 'frames a second' : inet(t) > 0 ? 'ms ping' : 'processor', cx, cy + r0 * .38); }
+  if (r0 > 22) { const s = t.fp ? 'frames a second' : inet(t) > 0 ? 'ms ping' : 'processor'; g.fillStyle = css('--ink2'); g.font = face(13); g.font = face(13 * Math.min(1, r0 * 1.6 / g.measureText(s).width)); g.fillText(s, cx, cy + r0 * .38); }
 }
 async function loadHour() { if (S.look !== 'dial') return; const now = Date.now(); try { S.hour = await api(`/api/range?from=${now - 3600e3}&to=${now}&n=360`); S.hourStep = 10e3; } catch { } }
 
