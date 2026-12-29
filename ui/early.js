@@ -18,3 +18,5 @@ try {
   const i = get('icons'), a = get('amounts'), f = get('font'); if (i) d.dataset.icons = i; if (a) d.dataset.amounts = a;
   if (f) { d.dataset.font = ''; for (const [k, v] of [['--font', f.css], ['--fs', f.fs], ['--fsa', f.fsa]]) d.style.setProperty(k, v); }
 } catch { }
+// ROUGH TRIAL of a bare-bones style: ?lean=1 flat, 2 also without icons and at a 2 s pace, 3 also numbers instead of charts and a 5 s pace
+{ const n = +new URLSearchParams(location.search).get('lean') || 0; window.LEAN = n; if (n) { document.documentElement.dataset.lean = n; const e = document.createElement('style'); e.textContent = `*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;background-image:none!important;backdrop-filter:none!important;filter:none!important;transition:none!important;animation:none!important;border-radius:0!important}:root{--font:"Segoe UI",system-ui,sans-serif!important}` + (n > 1 ? '.ic,.swatch{display:none!important}' : '') + (n > 2 ? 'canvas{display:none!important}' : ''); addEventListener('DOMContentLoaded', () => document.head.append(e)); } }

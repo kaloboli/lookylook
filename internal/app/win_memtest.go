@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -106,15 +107,18 @@ func family(root uint32) []part {
 
 func memTest(out string, port string) error {
 	ways := []struct{ name, args, path string }{
-		{"as it is", "", ""},
-		{"as it is, again", "", ""},
-		{"empty page", "", "ping"},
-		{"drawn by the processor, put together by the graphics card", "--disable-gpu-rasterization --disable-accelerated-2d-canvas", ""},
-		{"only charts drawn by the processor", "--disable-accelerated-2d-canvas", ""},
-		{"no graphics card", "--disable-gpu", ""},
-		{"graphics part inside the manager", "--in-process-gpu", ""},
-		{"older graphics interface", "--use-angle=d3d9", ""},
-		{"fewer Edge services", "--disable-extensions --disable-component-update --disable-background-networking", ""},
+		{"today's style", "", ""},
+		{"today's style, no graphics card", "--disable-gpu", ""},
+		{"flat", "", "?lean=1"},
+		{"flat, no icons, every 2 s", "", "?lean=2"},
+		{"numbers only, every 5 s", "", "?lean=3"},
+		{"flat, no icons, every 2 s, no graphics card", "--disable-gpu --in-process-gpu", "?lean=2"},
+		{"numbers only, every 5 s, no graphics card", "--disable-gpu --in-process-gpu", "?lean=3"},
+		{"numbers only, all Edge savings", "--disable-gpu --in-process-gpu --js-flags=--optimize-for-size,--max-semi-space-size=1 --disable-extensions --disable-component-update --disable-background-networking --num-raster-threads=1 --enable-low-end-device-mode", "?lean=3"},
+		{"empty page, no graphics card", "--disable-gpu --in-process-gpu", "ping"},
+	}
+	if n, err := strconv.Atoi(os.Getenv("LOOKYLOOK_WAY")); err == nil {
+		ways = ways[n : n+1]
 	}
 	self, _ := os.Executable()
 	var sb strings.Builder
@@ -159,7 +163,10 @@ func memTest(out string, port string) error {
 		}
 		fmt.Fprintf(&sb, "\r\n%s [%s] taken up: %v\r\n", y.name, y.args, took)
 		line("open", ps, was, time.Since(t0).Seconds())
-		if i == 0 {
+		if os.Getenv("LOOKYLOOK_WAY") != "" {
+			time.Sleep(25 * time.Second)
+			line("half a minute later", family(root), was, time.Since(t0).Seconds())
+		} else if i == 0 {
 			hw, _, _ := pFindWindow.Call(win.At(win.UTF16(windowClass(link))), 0)
 			pShowWin.Call(hw, 6)
 			time.Sleep(15 * time.Second)

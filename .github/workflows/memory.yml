@@ -7,6 +7,11 @@ permissions:
 jobs:
   ways:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        rep: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,6 +22,8 @@ jobs:
           cache: false
       - run: go build -trimpath -ldflags "-s -w -H windowsgui" -o LookyLook.exe ./cmd/lookylook
       - shell: powershell
+        env:
+          LOOKYLOOK_WAY: ${{ matrix.way }}
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
           Start-Process .\LookyLook.exe -ArgumentList '-demo'; Start-Sleep 20

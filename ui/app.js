@@ -201,6 +201,7 @@ function onTick(t) {
   for (const c of t.n || []) { const k = c.k + c.a + c.p, o = S.conns.get(k); if (o) { o.at = now; o.h = c.h || o.h; o.s = c.s || o.s; o.ei += ((c.i || 0) - o.ei) * .35; o.eo += ((c.o || 0) - o.eo) * .35; o.r = c.r || o.r; } else S.conns.set(k, { ...c, at: now, ei: c.i || 0, eo: c.o || 0 }); }
   if (t.t % 60000 === 0) for (const [k, c] of S.conns) if (now - c.at > 60000) S.conns.delete(k);
   if (document.hidden) { if (t.t % 10000 === 0) headline(); return; } // the taskbar still shows it
+  if (LEAN > 1 && t.t / 1000 % (LEAN > 2 ? 5 : 2) >= 1) return;
   $('#clock').textContent = clock(now, false);
   const me = (t.a || []).filter(a => /^lookylook/i.test(app(a.k).exe)), use = f => me.reduce((n, a) => n + (a[f] || 0), 0), all = use('m'), own = t.om || 0;
   $('#cost').textContent = me.length ? `LookyLook uses ${pct(use('c'))}, ${mb(all)}` + (own && all - own > 1 ? ` (${mb(own)} to record)` : '') : ''; $('#clock').title = $('#cost').textContent;

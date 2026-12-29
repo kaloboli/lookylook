@@ -103,7 +103,7 @@ const chev = open => { const s = svg(GLYPH.chev, 1.8, 'chev' + (open ? ' dn' : '
 const noIcon = new Set();
 const letterOf = a => (a.name || '?').replace(/^(Microsoft|Windows|Google|NVIDIA) (?=\w)/, '').charAt(0).toUpperCase();
 function icon(id, lane) {
-  const e = el('span', 'ic');
+  const e = el('span', 'ic'); if (LEAN > 1) return e;
   if (id === '#win') { e.append(art('win')); return e; }
   if (!id) { e.classList.add('lane-ic'); e.append(art(ART[lane] ? lane : 'intr')); return e; }
   const a = app(id);
