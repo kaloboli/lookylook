@@ -15,7 +15,7 @@ const LANES = {
   cpuw: { name: 'Processor power', res: 'p', max: 60, fmt: watt, a: t => t.cw || null, an: 'watts it draws', v: t => t.cw ? cpuW(t) : '–', s: t => t.ce ? 'estimated from load' : t.cw ? 'measured' : 'no reading' },
   gpuw: { name: 'Graphics power', res: 'p', max: 100, fmt: watt, a: t => t.gw || null, an: 'watts it draws', v: t => t.gw ? watt(t.gw) : '–', s: t => t.gw ? 'measured' : 'no reading' },
   mem: { name: 'Memory', res: 'm', fix: 100, fmt: pct, a: t => t.mt ? t.m / t.mt * 100 : 0, b: t => t.cl ? t.cc / t.cl * 100 : null, an: 'in use', bn: 'promised', v: t => mb(t.m), s: t => 'of ' + Math.round((t.mt || 0) / 1024) + ' GB, promised ' + mb(t.cc) },
-  disk: { name: 'Disk', res: 'd', fix: 100, fmt: pct, a: t => t.da, an: 'time busy', v: t => pct(t.da), s: t => rate(t.dr + t.dw) },
+  disk: { name: 'Disk', res: 'd', fix: 100, fmt: pct, a: t => t.da, an: 'time busy', v: t => pct(t.da), s: t => rate(t.ds ?? t.dr + t.dw) },
   net: { name: 'Network', res: 'n', max: 1e5, fmt: rate, a: t => t.ni, an: 'download, with your ping over it', v: t => rate(t.ni), s: t => (inet(t) === -1 ? 'ping lost' : inet(t) > 0 ? 'ping ' + ms(inet(t)) : 'no ping') + ', up ' + rate(t.no),
     over: { max: 100, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, lost: t => inet(t) === -1 } }, // a second reading on a scale of its own
   ping: { name: 'Ping', max: 60, fmt: ms, a: t => inet(t) > 0 ? inet(t) : null, b: t => t.pg > 0 ? t.pg : null, an: 'internet', bn: 'your router', lost: t => inet(t) === -1, v: t => inet(t) === -1 ? 'Lost' : inet(t) > 0 ? ms(inet(t)) : 'Off', s: t => t.pg === -1 ? 'router lost' : t.pg > 0 ? 'your router ' + ms(t.pg) : '' },
@@ -303,7 +303,7 @@ function drawFlow() {
   let use = now;
   if (S.live) { for (const [k, v] of now) S.smooth.set(k, (S.smooth.get(k) ?? v) * .6 + v * .4); for (const [k, v] of S.smooth) if (!now.has(k)) { if (v < .01) S.smooth.delete(k); else S.smooth.set(k, v * .5); } use = S.smooth; }
   const R = {}; for (const r of RK) { const m = new Map(); let sum = 0; for (const [k, v] of use) if (k.endsWith(r)) { m.set(k.slice(0, -1), v); sum += v; } R[r] = { m, sum, full: Math.max(sum, RES[r].full(t)) }; }
-  if (t.cw || t.gw) R.p.full = Math.max(R.p.full, (t.cw || 0) + (t.gw || 0));
+  if (t.cw || t.gw) R.p.full = Math.max(R.p.full, t.pw || (t.cw || 0) + (t.gw || 0));
   const score = new Map(); for (const r of RK) for (const [k, v] of R[r].m) score.set(k, (score.get(k) || 0) + (r === 'm' ? .4 : 1) * v / R[r].full);
   let top = [...score].filter(([k, v]) => !isWin(k) || v >= .12).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]); const setTop = new Set(top);
   const groupOf = k => setTop.has(k) ? k : isWin(k) ? '#win' : '#rest';
@@ -332,16 +332,17 @@ function drawFlow() {
     g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); }; if (o.k[0] !== '#') g.ctx = () => appMenu(o.k, main);
     g.onpointerenter = () => s.setAttribute('data-hi', '1') || s.querySelectorAll('.rib').forEach(p => p.classList.toggle('on', p.dataset.a === o.k)); g.onpointerleave = () => s.removeAttribute('data-hi'); out.push(g);
   }
-  const sys = { c: pct(t.c), g: pct(t.g), p: watt((t.cw || 0) + (t.gw || 0)), d: rate((t.dr || 0) + (t.dw || 0)), n: rate((t.ni || 0) + (t.no || 0)), m: mb(t.m) };
+  const sys = { c: pct(t.c), g: pct(t.g), p: watt(t.pw || (t.cw || 0) + (t.gw || 0)), d: rate(t.ds ?? (t.dr || 0) + (t.dw || 0)), n: rate(t.nt ?? (t.ni || 0) + (t.no || 0)), m: mb(t.m) };
   for (const r of RK) {
     const y = RY[r].y, g = mk('g', { class: 'fnode', tabindex: 0, role: 'button' }), fill = Math.min(rh, RY[r].at - y);
     g.append(mk('rect', { x: x1, y: y - 3, width: W - x1, height: rh + 6, fill: 'transparent' }), mk('rect', { x: x1, y, width: bw, height: rh, rx: 2, fill: `var(${RES[r].col})`, opacity: .22 }), mk('rect', { x: x1, y, width: bw, height: Math.max(1.5, fill), rx: 2, fill: `var(${RES[r].col})` }));
-    g.append(mk('text', { x: x1 + 26, y: y + 18, class: 'fname' }, RES[r].name), mk('text', { x: x1 + 26, y: y + 41, class: 'fval' }, sys[r]));
+    g.append(mk('text', { x: x1 + 26, y: y + 18, class: 'fname' }, RES[r].name), mk('text', { x: x1 + 26, y: y + 41, class: 'fval', style: `--c:var(${RES[r].col})` }, sys[r]));
     if (rh > 62) g.append(mk('text', { x: x1 + 26, y: y + 58, class: 'fsub' }, { c: 'of all cores', g: 'of what it can do', p: t.cw ? 'processor and graphics card' : 'graphics card only', d: 'read and written', n: 'down and up', m: 'of ' + Math.round((t.mt || 0) / 1024) + ' GB' }[r]));
     const open = () => go('programs', r); g.onclick = open; g.onkeydown = e => { if (e.key === 'Enter') open(); };
     g.onpointerenter = () => s.setAttribute('data-hi', '1') || s.querySelectorAll('.rib').forEach(p => p.classList.toggle('on', p.dataset.r === r)); g.onpointerleave = () => s.removeAttribute('data-hi'); out.push(g);
   }
-  if (!s.matches(':hover')) s.replaceChildren(...out);
+  if (s.matches(':hover') && s.was === CALM.mode) return; s.was = CALM.mode; s.replaceChildren(...out);
+  if (CALM.mode) for (const v of s.querySelectorAll('.fval')) { const b = v.getBBox(), r = mk('rect', { x: b.x - 6, y: b.y, width: b.width + 12, height: b.height, rx: 7, class: 'ftint', style: v.getAttribute('style') }); v.before(r); }
 }
 
 // ---------- dial: the whole PC as one shape, with the last hour around it ----------
@@ -353,8 +354,8 @@ function drawDial() {
   const c = $('#dial'), t = moment(); if (!c) return; const f = fit(c); if (!f || !t) return; const { g, w, h } = f;
   const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 46, r0 = R * .34, day = S.day, now = S.last ? S.last.t + 1000 : Date.now(); dg = { x: cx, y: cy, r: R, t1: now };
   const peak = f => Math.max(1, ...day.map(f)), sys = {
-    c: [t.c, 100, p => p.c, pct], g: [t.g, 100, p => p.g, pct], p: [(t.cw || 0) + (t.gw || 0), peak(p => (p.cw || 0) + (p.gw || 0)) * 1.15, p => (p.cw || 0) + (p.gw || 0), watt], d: [t.da, 100, p => p.da, pct],
-    n: [(t.ni || 0) + (t.no || 0), peak(p => p.ni + p.no) * 1.1, p => p.ni + p.no, rate], m: [t.mt ? t.m / t.mt * 100 : 0, 100, p => p.mt ? p.m / p.mt * 100 : 0, () => mb(t.m)] };
+    c: [t.c, 100, p => p.c, pct], g: [t.g, 100, p => p.g, pct], p: [t.pw || (t.cw || 0) + (t.gw || 0), peak(p => (p.cw || 0) + (p.gw || 0)) * 1.15, p => (p.cw || 0) + (p.gw || 0), watt], d: [t.da, 100, p => p.da, pct],
+    n: [t.nt ?? (t.ni || 0) + (t.no || 0), peak(p => p.ni + p.no) * 1.1, p => p.ni + p.no, rate], m: [t.mt ? t.m / t.mt * 100 : 0, 100, p => p.mt ? p.m / p.mt * 100 : 0, () => mb(t.m)] };
   const arc = Math.PI * 2 / 6, soft = (v, m, k) => r0 + (R - r0) * Math.min(1, k === 'n' ? Math.pow(v / m, .4) : v / m);
   RK.forEach((k, i) => {
     const a0 = i * arc - Math.PI / 2 + .03, a1 = a0 + arc - .06, [v, m, hist] = sys[k], col = css(RES[k].col), sec = (ri, ro) => { g.beginPath(); g.arc(cx, cy, ro, a0, a1); g.arc(cx, cy, ri, a1, a0, true); g.closePath(); };
@@ -366,7 +367,8 @@ function drawDial() {
     const am = (a0 + a1) / 2, lx = cx + Math.cos(am) * (R + 44), ly = cy + Math.sin(am) * (R + 44), right = Math.cos(am) > 0, tx = right ? Math.max(lx + 10, cx + R * .9 + 60) : Math.min(lx - 10, cx - R * .9 - 60);
     g.strokeStyle = css('--line2'); g.lineWidth = 1; g.beginPath(); g.moveTo(cx + Math.cos(am) * (R + 34), cy + Math.sin(am) * (R + 34)); g.lineTo(tx - (right ? 6 : -6), ly); g.stroke();
     g.textAlign = right ? 'left' : 'right'; g.textBaseline = 'middle'; g.fillStyle = col; g.beginPath(); g.arc(right ? tx + 5 : tx - 5, ly - 25, 5, 0, 7); g.fill(); g.fillStyle = css('--ink2'); g.font = face(13); g.fillText(RES[k].name, tx + (right ? 16 : -16), ly - 25);
-    g.fillStyle = tone(col); g.font = face(28, 700); g.fillText(sys[k][3](v), tx, ly);
+    g.font = face(28, 700); if (CALM.mode) { const n = g.measureText(sys[k][3](v)).width; g.fillStyle = col; g.globalAlpha = .22; g.beginPath(); g.roundRect((right ? tx : tx - n) - 7, ly - 17, n + 14, 33, 8); g.fill(); g.globalAlpha = 1; }
+    g.fillStyle = tone(col); g.fillText(sys[k][3](v), tx, ly);
     g.fillStyle = css('--ink3'); g.font = face(12); const u = hist, a = quant(day.map(u), .25), b = quant(day.map(u), .9); const fm = z => k === 'm' ? mb(z / 100 * t.mt) : sys[k][3](z); if (b) g.fillText('usually ' + (fm(a) === fm(b) ? fm(a) : fm(a) + ' to ' + fm(b)), tx, ly + 23);
   });
   // the last hour, clockwise, ending at the top

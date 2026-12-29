@@ -724,3 +724,11 @@ b .mine{margin-left:10px}
 @media (max-width:760px){.xt{grid-template-columns:18px minmax(0,1fr) 90px 14px}.xt>:nth-child(3){display:none}.xt.hd>:nth-child(3){display:none}.xto,.xadd{flex-wrap:wrap}.xopen{padding-left:22px}}
 
 .pctl{display:flex;align-items:center;gap:8px}
+
+/* While Ctrl or Alt is held, every number that has changed takes its own colour, and the big ones sit on a tint of it. */
+[data-calm] :is(.lane .v,.sl .v,.cval,.anames b,.netrow .w,.p-net .svc .w:last-of-type,.tr .cell:not(.z)){color:color-mix(in oklab,var(--c,var(--r-n)) 62%,var(--ink));font-weight:750}
+[data-calm] :is(.lane .v,.sl .v,.cval,.anames b,.netrow .w,.p-net .svc .w:last-of-type){--tint:color-mix(in srgb,var(--c,var(--r-n)) 22%,transparent);background-color:var(--tint);box-shadow:0 0 0 4px var(--tint);border-radius:5px}
+[data-calm] .lane .v{padding:0 6px;margin-left:-3px;margin-right:-3px;box-shadow:none;border-radius:7px;line-height:1.25;position:relative;top:-2px}
+[data-calm] .fval{fill:color-mix(in oklab,var(--c) 62%,var(--ink))}.ftint{fill:color-mix(in srgb,var(--c) 22%,transparent)}
+[data-calm] :is(.lane .k .s,.lane .warm){color:var(--ink)}
+[data-calm] .when{color:var(--s1);font-weight:700}

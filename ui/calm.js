@@ -9,8 +9,9 @@ const howFar = s => s < 60 ? s + ' seconds' : s === 60 ? 'minute' : s / 60 + ' m
 
 // Nought means "no reading" for these. For frame rate and clock speed, low is the bad end.
 const NONE0 = new Set(['ct', 'gt', 'gw', 'cw', 'gz', 'ck', 'fp', 'fm', 'fx', 'pw', 'vt', 'mt', 'cl']), LOWBAD = new Set(['fp', 'ck']), PINGS = new Set(['pn', 'pg']);
-const FIELDS = ['c', 'cp', 'cm', 'ck', 'ct', 'd', 'dm', 'st', 'g', 'gt', 'gw', 'cw', 'pw', 'gz', 'v', 'vt', 'm', 'mt', 'cc', 'cl', 'hf', 'dr', 'dw', 'da', 'dl', 'ni', 'no', 'pg', 'pn', 'fp', 'fm', 'fx'];
-const fieldOf = (t, f) => { const v = f === 'pw' ? (t.gw || 0) + (t.cw || 0) : f === 'pn' ? inet(t) : t[f]; return PINGS.has(f) ? (v == null || v === -2 ? null : v) : NONE0.has(f) && !v ? null : v || 0; };
+const FIELDS = ['c', 'cp', 'cm', 'ck', 'ct', 'd', 'dm', 'st', 'g', 'gt', 'gw', 'cw', 'pw', 'nt', 'ds', 'gz', 'v', 'vt', 'm', 'mt', 'cc', 'cl', 'hf', 'dr', 'dw', 'da', 'dl', 'ni', 'no', 'pg', 'pn', 'fp', 'fm', 'fx'];
+// Percentiles of parts don't add up, so what is shown as a sum is summed first: power, both ways of the network, and the disk.
+const fieldOf = (t, f) => { const v = f === 'pw' ? (t.gw || 0) + (t.cw || 0) : f === 'nt' ? (t.ni || 0) + (t.no || 0) : f === 'ds' ? (t.dr || 0) + (t.dw || 0) : f === 'pn' ? inet(t) : t[f]; return PINGS.has(f) ? (v == null || v === -2 ? null : v) : NONE0.has(f) && !v ? null : v || 0; };
 const rank = (l, p) => l[Math.max(0, Math.min(l.length - 1, Math.ceil(p / 100 * l.length - 1e-9) - 1))]; // l is sorted
 
 function rolling(src, from, sec) { // every tick replaced by the average of the seconds before it
