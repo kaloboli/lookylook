@@ -1,5 +1,7 @@
 package model
 
+import "net/netip"
+
 // Tick is one recorded second of the whole PC. Field names are short because
 // one is written to disk every second.
 type Tick struct {
@@ -60,7 +62,8 @@ type Tick struct {
 	Apps  []AppS  `json:"a,omitempty"`
 	Conns []ConnS `json:"n,omitempty"`
 
-	Dt float32 `json:"-"` // real length of the sample, s
+	Dt    float32 `json:"-"` // real length of the sample, s
+	Heard bool    `json:"-"` // a ping got lost, yet a program received something from the internet
 }
 
 // DriveT is one drive's own temperature sensor. Whole ticks share these lists,
@@ -296,4 +299,16 @@ type PCInfo struct {
 	OS    string `json:"os"`
 	Boot  int64  `json:"boot"`
 	Admin bool   `json:"admin"`
+}
+
+// Outside says whether any program received something from beyond this network.
+func (t *Tick) Outside() bool {
+	for i := range t.Conns {
+		if c := &t.Conns[i]; c.I > 0 {
+			if a, err := netip.ParseAddr(c.A); err == nil && a.IsGlobalUnicast() && !a.IsPrivate() {
+				return true
+			}
+		}
+	}
+	return false
 }

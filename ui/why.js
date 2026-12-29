@@ -3,9 +3,9 @@
 // Orange on any chart can be pointed at and clicked, and leads to one place: the
 // explanation. That ends in a check, so that a wrong verdict can be caught and
 // put away. A moment called a false alarm is no longer drawn or counted.
-const believed = i => !(i.vote < 0), LEN = i => i.t1 - i.t0;
+const believed = i => !(i.vote < 0), isLag = i => believed(i) && !unanswered(i), LEN = i => i.t1 - i.t0;
 // What is orange at a time, the shortest first: that's the one that was aimed at.
-const lagAt = (t, slack = 0) => [...S.inc.values()].filter(i => believed(i) && t >= i.t0 - slack && t <= i.t1 + slack).sort((a, b) => LEN(a) - LEN(b));
+const lagAt = (t, slack = 0) => [...S.inc.values()].filter(i => isLag(i) && t >= i.t0 - slack && t <= i.t1 + slack).sort((a, b) => LEN(a) - LEN(b));
 const why = i => (i.causes[0] || {}).text || i.title;
 
 // A click on a chart. It answers whether there was something to open; a second
@@ -21,7 +21,7 @@ function plotLag(x) { // the moment under the pointer on the timeline, outlined
   const i = lagAt(t, slack)[0], a = Math.max(0, X(i.t0)), b = Math.min(W, X(i.t1)); box.style.left = a - 1 + 'px'; box.style.width = Math.max(4, b - a + 2) + 'px';
   tip.style.top = '10px'; tip.style.left = (x + tip.offsetWidth + 24 > W ? x - tip.offsetWidth - 14 : x + 14) + 'px';
 }
-const lagIn = (a, b) => [...S.inc.values()].filter(i => believed(i) && i.t1 >= a && i.t0 <= b).sort((p, q) => LEN(q) - LEN(p));
+const lagIn = (a, b) => [...S.inc.values()].filter(i => isLag(i) && i.t1 >= a && i.t0 <= b).sort((p, q) => LEN(q) - LEN(p));
 function whyMenu(l, at) { const r = at.getBoundingClientRect(); openMenu(r.left, r.bottom + 4, { text: 'What went wrong in there' }, l.slice(0, 10).map(i => ({ t: why(i), sub: `${clock(i.t0)}, ${low(i.title)}, ${low(i.what)}`, fn: () => openIncident(i.id) })), at); }
 
 // ---------- does it hold up? ----------
@@ -50,6 +50,7 @@ async function checkOf(i) {
 // It says so when the recording speaks against the verdict, and when it can't tell.
 function verdictOn(i, c) {
   const names = c.kept.slice(0, 2).map(a => app(a.k).name).join(' and '), top = i.causes[0] || {};
+  if (unanswered(i)) return ['ok', 'This wasn’t lag', (names ? names + ' kept receiving from the internet, so your connection was up.' : 'Programs kept receiving from the internet, so your connection was up.') + ' Only the test pings went unanswered. It’s kept on record but isn’t counted.'];
   if (c.net) {
     if (top.lane === 'net' && c.busy != null && c.secs > 60 && c.busy < c.secs * .2) return ['bad', 'This looks wrong', `${app(top.app).name} was downloading for ${dur(c.busy * 1000)} of the ${dur(c.secs * 1000)}, so it can’t have filled the connection all that time.` + (names && c.lost > 50 ? ` ${names} kept receiving from the internet throughout.` : '')];
     if (c.lost >= 80 && c.secs >= 20 && names) return ['bad', 'This looks like a false alarm', `${names} kept receiving from the internet all the way through. A real dropout stops everything, so it was probably only the test pings that went unanswered.`];
@@ -80,6 +81,7 @@ async function judgeLag(l, v) { // one or many, with a way back
 }
 function rateBox(i) {
   const d = el('div', 'rate'), same = [...S.inc.values()].filter(x => x.sig === i.sig && x.id !== i.id && !x.vote && !x.open);
+  if (unanswered(i)) return d; // already judged, nothing left to ask
   if (i.vote) return add(d, el('span', '', i.vote > 0 ? 'You said this was real.' : 'You called this a false alarm.'), i.vote < 0 && same.length ? link(`Same for the ${same.length} like it`, () => judgeLag(same, -1)) : null, link('Change', () => judgeLag([i], 0)));
   return add(d, el('span', '', 'What do you think?'), btn('ghost', 'It was real', () => judgeLag([i], 1)), btn('ghost', 'False alarm', () => judgeLag([i], -1)));
 }

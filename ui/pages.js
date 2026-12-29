@@ -223,7 +223,7 @@ async function usagePage(res, net) {
         x.setAttribute('aria-expanded', String(open)); x.append(chev(open)); x.onclick = () => { open ? S.netOpen.delete(a.k) : S.netOpen.add(a.k); body(); };
         if (open) {
           if (a.k === '#win') for (const z of sorted(net ? 'network' : 'usage', cols, folded)) row(z, true);
-          else { const d = el('div', 'svcs'), mx = sites[0] ? sites[0].i + sites[0].o : 1; for (const s of sites.slice(0, 30)) { const l = ctx(el('div', 'svc'), () => siteMenu(s.s, a.k)), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, el('span', '', s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } add(d, link('Open ' + app(a.k).name + "'s history", () => go('program', a.k, 'n'))); out.push(d); }
+          else { const d = el('div', 'svcs'), mx = sites[0] ? sites[0].i + sites[0].o : 1; for (const s of sites.slice(0, 30)) { const l = ctx(el('div', 'svc'), () => siteMenu(s.s, a.k)), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, siteName(s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } add(d, link('Open ' + app(a.k).name + "'s history", () => go('program', a.k, 'n'))); out.push(d); }
         }
       } else { x.title = 'Open its history'; x.append(chev(false)); x.onclick = () => go('program', a.k, res); }
     };
@@ -297,7 +297,7 @@ async function programPage(id, res, keep) {
 
   // habits
   const hb = el('div', 'box'); add(hb, el('h2', '', 'When it uses ' + low(r.name)), heat(hrs, res)); right.append(hb);
-  if (v.sites && v.sites.length) { const sb = el('div', 'box'), mx = v.sites[0].i + v.sites[0].o; add(sb, el('h2', '', 'Talking to')); const d = el('div', 'svcs flat'); for (const s of v.sites.slice(0, 12)) { const l = el('div', 'svc'), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, el('span', '', s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } sb.append(d); right.append(sb); }
+  if (v.sites && v.sites.length) { const sb = el('div', 'box'), mx = v.sites[0].i + v.sites[0].o; add(sb, el('h2', '', 'Talking to')); const d = el('div', 'svcs flat'); for (const s of v.sites.slice(0, 12)) { const l = el('div', 'svc'), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, siteName(s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } sb.append(d); right.append(sb); }
   const inc = [...S.inc.values()].filter(i => blamed(i, id)).sort((x, y) => y.t0 - x.t0);
   if (inc.length) { const b = el('div', 'box'); add(b, el('h2', '', `Blamed for ${inc.length} lag ${inc.length > 1 ? 'moments' : 'moment'}`)); for (const i of inc.slice(0, 6)) b.append(lagRow(i)); right.append(b); }
 }
@@ -466,7 +466,7 @@ function settingsPage() {
   row('Never use more than', 'When it gets there, the oldest seconds go first.', pick('Never use more than', [[500, '500 MB'], [1000, '1 GB'], [2000, '2 GB'], [5000, '5 GB']], S.set.cap, v => save({ cap: +v }).then(() => toast('Saved'))));
   b = b2;
   row('Driver delays', 'Names the driver behind a hitch. Turn off to save a little processor time.', sw(S.set.drivers, 'Driver delays', v => save({ drivers: v })));
-  row('Ping', 'One tiny ping a second to your router and the address below. When that address goes silent, 9.9.9.9 and your provider’s first box are asked too, for a minute at a time, to tell which part failed. Nothing else leaves your home unless you ask Claude, check for drivers or look for updates.', sw(S.set.ping, 'Ping', v => save({ ping: v })));
+  row('Ping', 'One tiny ping a second to your router and the address below. When that address goes silent, 9.9.9.9 and your provider’s first box are asked too, and an ordinary secure connection is tried, for a minute at a time, to tell a real outage from pings that something drops. Nothing else leaves your home unless you ask Claude, check for drivers or look for updates.', sw(S.set.ping, 'Ping', v => save({ ping: v })));
   row('Address to ping', '1.1.1.1 is Cloudflare. Any IPv4 address that answers pings works.', field('Address to ping', S.set.pingHost || '', (v, h) => save({ pingHost: v }).then(() => toast('Saved')).catch(e => { toast(e.message); h.value = S.set.pingHost; }), '130px'));
   row('Devices at home', 'Asks every address on this network whether a device is there, without a router login. Off on any other network until you turn it on there.', sw(!!(S.homeSum && S.homeSum.on), 'Devices at home', v => homeDo(v ? 'on' : 'off').then(() => { toast(v ? 'Looking for devices' : 'Stopped. Names are kept.'); settingsPage(); }).catch(e => { toast(e.message); settingsPage(); })));
   const pr = el('span'); add(pr, field('Currency', S.set.money || '€', v => save({ money: v }).then(() => toast('Saved')), '44px'), ' ', field('Price per kilowatt-hour', S.set.price || '', (v, h) => { const n = parseFloat(v.replace(',', '.')) || 0; save({ price: n }).then(() => toast(n ? 'Costs now show under Programs, Power' : 'Costs are off')).catch(e => toast(e.message)); }, '76px')); pr.lastChild.placeholder = '0.25'; row('Electricity price', 'Per kilowatt-hour, from your bill. Turns energy into money.', pr);

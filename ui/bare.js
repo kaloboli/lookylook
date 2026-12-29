@@ -11,7 +11,9 @@ const num = v => v >= 10 ? Math.round(v) : Math.round((v || 0) * 10) / 10, pct =
 const rate = v => v >= 1e6 ? (v / 1e6).toFixed(1) + ' MB/s' : v >= 1e3 ? Math.round(v / 1e3) + ' KB/s' : Math.round(v || 0) + ' B/s', some = (v, f) => v ? f(v) : '–';
 const two = n => String(n).padStart(2, '0'), clock = t => { const d = new Date(t), h = two(d.getHours()) + ':' + two(d.getMinutes()); return d.toDateString() === new Date().toDateString() ? h : d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + h; };
 const ago = v => { const s = Math.max(0, Math.round(v / 1000)); return s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : s < 172800 ? Math.round(s / 3600) + ' h' : Math.round(s / 86400) + ' days'; };
-const ping = t => t.pn === -1 && t.p2 > 0 ? t.p2 : t.pn, warm = v => v ? ` (${Math.round(v)}°)` : '';
+let pinged = null; // while pings go unanswered only every fifth second is asked, so the last answer stands in between
+const ping = t => { if (t.pn !== -2) pinged = t; else if (!pinged || t.t - pinged.t >= 8000 || t.t < pinged.t) return null; const p = t.pn === -2 ? pinged : t; return p.pn === -1 && p.p2 > 0 ? p.p2 : p.pn; };
+const warm = v => v ? ` (${Math.round(v)}°)` : '';
 // name, value, text, top of the scale (0: the highest seen), and what makes the row worth showing
 const LANES = [
   [t => 'Processor' + warm(t.ct), t => t.c, pct, 100], [t => 'Graphics card' + warm(t.gt), t => t.g, pct, 100], [() => 'Frames', t => t.fp, v => Math.round(v) + ' fps', 0, t => t.fp],

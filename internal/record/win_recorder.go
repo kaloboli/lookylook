@@ -764,7 +764,8 @@ func (r *Recorder) pingLoop() error {
 	var boxAt time.Time   // when the first box past the router was last looked for
 	var boxFor netip.Addr // and behind which router
 	var box atomic.Pointer[netip.Addr]
-	var quiet atomic.Int32 // seconds in which only the first address was silent
+	var pc pace
+	var way string // who answered an ordinary connection last
 	for {
 		// Start just after the second turns. A lost ping takes 950 ms to show, and has
 		// to be in before that second is closed, or the next one paints over it.
@@ -807,53 +808,71 @@ func (r *Recorder) pingLoop() error {
 			link = "Wi-Fi"
 		}
 		s := fmt.Sprintf("Router %s over %s, internet %s", ni.gateway, link, to)
-		if quiet.Load() >= 30 {
-			s = fmt.Sprintf("%s doesn't answer, %s does. Your internet is fine: choose another address to ping below.", to, other)
+		slow := pc.slow(began)
+		if slow {
+			s = fmt.Sprintf("%s leaves most pings unanswered, but ordinary connections get through, so your internet is fine. Asking every %d seconds for now, that way", to, slowStep)
 		}
 		if s != state {
 			state = s
 			r.hub.Source("ping", "Ping", 1, s)
 		}
 		now := time.Now().UnixMilli()
-		ask := func(wait uint32) {
+		ways := []string{netip.AddrPortFrom(other, 443).String(), netip.AddrPortFrom(to, 443).String()}
+		if slow && way != "" {
+			ways = []string{way}
+		}
+		// ask finds out whether anything else gets through in the same second.
+		ask := func(wait uint32, pings bool) bool {
 			var wg sync.WaitGroup
-			wg.Add(2)
-			go func() {
-				defer wg.Done()
-				v := win.PingFor(h3, other, wait)
-				r.agg.PingMore(now, false, v)
-				if v < 0 {
-					quiet.Store(0)
-				} else {
-					quiet.Add(1)
-				}
-			}()
-			go func() {
-				defer wg.Done()
-				if b := box.Load(); b != nil && b.IsValid() {
-					r.agg.PingMore(now, true, win.PingFor(h4, *b, wait))
-				}
-			}()
+			var p, c float32 = -1, -1
+			var by string
+			wg.Add(1)
+			go func() { defer wg.Done(); c, by = reachAny(time.Duration(wait)*time.Millisecond, ways...) }()
+			if pings {
+				wg.Add(2)
+				go func() { defer wg.Done(); p = win.PingFor(h3, other, wait) }()
+				go func() {
+					defer wg.Done()
+					if b := box.Load(); b != nil && b.IsValid() {
+						r.agg.PingMore(now, true, win.PingFor(h4, *b, wait))
+					}
+				}()
+			}
 			wg.Wait()
+			if by != "" {
+				way = by
+			}
+			if p < 0 {
+				p = c
+			}
+			r.agg.PingMore(now, false, p)
+			return p > 0
 		}
 		var wg sync.WaitGroup
 		var v float32
-		wg.Add(2)
+		var ok bool
+		wg.Add(1)
 		go func() { defer wg.Done(); r.agg.Ping(now, true, win.Ping(h1, ni.gateway)) }()
+		if slow && n%slowStep != 0 {
+			wg.Wait()
+			continue
+		}
+		wg.Add(1)
 		go func() { defer wg.Done(); v = win.Ping(h2, to); r.agg.Ping(now, false, v) }()
-		watching := !lostAt.IsZero() && time.Since(lostAt) < time.Minute
+		watching := !slow && !lostAt.IsZero() && time.Since(lostAt) < time.Minute
 		if watching { // for a minute after a lost ping, ask both at the same moment
 			wg.Add(1)
-			go func() { defer wg.Done(); ask(950) }()
+			go func() { defer wg.Done(); ok = ask(950, true) }()
 		}
 		wg.Wait()
 		if v < 0 {
 			lostAt = time.Now()
 			if !watching {
-				go ask(700)
+				ok = ask(700, !slow)
 			}
-		} else {
-			quiet.Store(0)
+		}
+		if watching || v < 0 {
+			pc.saw(v >= 0, ok, began)
 		}
 		if !watching && v >= 0 && (boxFor != ni.gateway || time.Since(boxAt) > 6*time.Hour) {
 			boxFor, boxAt = ni.gateway, time.Now()

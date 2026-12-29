@@ -73,8 +73,11 @@ type dropout struct {
 	bad         []int64 // the last few
 	badN        int
 	opened      bool
-	app         string // who moved the most data in one second
-	in, out     float32
+	shown       bool                  // it has been told to the page
+	quiet       bool                  // pings got no answer, but the connection worked
+	heard       int                   // bad seconds in which something did come in
+	busy        int                   // bad seconds in which the connection was well filled
+	by          map[string][2]float64 // who filled it then, in and out
 	told        int64
 	worst       float32
 	tail        []pinged // since the last bad second: these count only if it goes bad again
@@ -88,7 +91,8 @@ type pinged struct {
 const (
 	JoinGap   = 60_000 // quiet for this long, and it's over
 	OpenAhead = 10_000 // how far back a single lost ping still belongs to it
-	muteAfter = 10     // seconds of silence from the first address alone before the second takes over
+	last30    = 1<<30 - 1
+	muteAfter = 10 // seconds of silence from the first address alone before the second takes over
 )
 
 // watchNet follows the connection from second to second. It says whether this
@@ -99,9 +103,13 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 	}
 	if t.P2 != 0 {
 		d.twoLost = d.twoLost<<1 | uint32(model.B2i(t.P2 == -1))
+		d.oneLost = d.oneLost<<1 | uint32(model.B2i(t.PN == -1))
 	} else {
-		d.twoLost = 0
+		d.oneLost, d.twoLost = 0, 0
 	}
+	// If the first loses far more than whatever is tried beside it, it says little about the line.
+	one, two := bits.OnesCount32(d.oneLost&last30), bits.OnesCount32(d.twoLost&last30)
+	unfit := t.PN == -1 && one >= 15 && 2*two <= one
 	switch {
 	case t.PN != -1:
 		d.mute = 0
@@ -112,7 +120,7 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 	}
 	p := pinged{t.T, t.PG, t.PN, t.P2, t.PH}
 	var bad, sure bool
-	if d.mute >= muteAfter || d.muted && t.PN == -1 {
+	if d.mute >= muteAfter || d.muted && t.PN == -1 || unfit {
 		// The first address has gone quiet by itself. The second one stands in for it.
 		d.muted = true
 		p.pn = t.P2
@@ -121,7 +129,7 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 	} else {
 		d.muted = false
 		slow := t.PN > 0 && d.pnBase > 0 && float64(t.PN) > math.Max(80, d.pnBase*3)
-		shaky := bits.OnesCount32(d.twoLost&(1<<30-1)) >= 2 // the second address keeps losing some too
+		shaky := two >= 2 // the second address keeps losing some too
 		bad = slow || t.PN == -1 && (t.P2 <= 0 || shaky)
 		sure = slow || t.P2 == -1 || shaky || !d.AsksTwo // one silent address is not an outage
 		if t.PN == -1 && t.P2 > 0 && !shaky {
@@ -148,7 +156,7 @@ func (d *Detector) watchNet(t *model.Tick) bool {
 		o = &dropout{t0: t.T}
 		d.drop = o
 	}
-	o.take(p, bad, t)
+	o.take(p, bad, t, d.MaxNet)
 	if bad {
 		n := len(o.bad)
 		run := n >= 2 && o.bad[n-1]-o.bad[n-2] <= 1500 || n >= 3
@@ -171,13 +179,13 @@ func (d *Detector) startAt(bad []int64) *dropout {
 	o := &dropout{t0: bad[0]}
 	for i := range d.Ring[:max(len(d.Ring)-1, 0)] {
 		if t := &d.Ring[i]; t.T >= bad[0] {
-			o.take(pinged{t.T, t.PG, t.PN, t.P2, t.PH}, slices.Contains(bad, t.T), t)
+			o.take(pinged{t.T, t.PG, t.PN, t.P2, t.PH}, slices.Contains(bad, t.T), t, d.MaxNet)
 		}
 	}
 	return o
 }
 
-func (o *dropout) take(p pinged, bad bool, t *model.Tick) {
+func (o *dropout) take(p pinged, bad bool, t *model.Tick, most float64) {
 	o.tail = append(o.tail, p)
 	if !bad {
 		return
@@ -205,11 +213,56 @@ func (o *dropout) take(p pinged, bad bool, t *model.Tick) {
 	if p.pn > 0 {
 		o.worst = max(o.worst, p.pn)
 	}
-	for i := range t.Apps {
-		if a := &t.Apps[i]; a.I+a.O > o.in+o.out {
-			o.app, o.in, o.out = a.K, a.I, a.O
+	if t.Heard {
+		o.heard++
+	}
+	if tot := float64(t.NI + t.NO); tot > busyNet && tot > most*.35 {
+		o.busy++
+		if o.by == nil {
+			o.by = map[string][2]float64{}
+		}
+		for i := range t.Apps {
+			if a := &t.Apps[i]; a.I+a.O > 0 {
+				v := o.by[a.K]
+				o.by[a.K] = [2]float64{v[0] + float64(a.I), v[1] + float64(a.O)}
+			}
 		}
 	}
+}
+
+const busyNet = 1.5e6 // B/s
+
+// filled says who kept the connection full, and how fast on average. One burst
+// in a long stretch of trouble explains nothing, so it takes half of it.
+func (o *dropout) filled() (app string, in, out float64, ok bool) {
+	if o.busy == 0 || 2*o.busy < o.badN {
+		return
+	}
+	for k, v := range o.by {
+		if s := v[0] + v[1]; s > in+out || s == in+out && k < app {
+			app, in, out = k, v[0], v[1]
+		}
+	}
+	n := float64(o.busy)
+	in, out = in/n, out/n
+	return app, in, out, in+out > busyNet/2
+}
+
+// unanswered says that pings got lost while programs went on receiving. Then
+// something drops the pings, and calling it an outage would be wrong.
+func (o *dropout) unanswered() bool {
+	if o.net.share() < .8 {
+		return false
+	}
+	need := .25
+	switch {
+	case o.quiet:
+		need = .15
+	case o.badN < 8:
+		need = .6
+	}
+	o.quiet = float64(o.heard) >= need*float64(o.badN)
+	return o.quiet
 }
 
 // Close writes down trouble that's still going on, and takes no more readings.
@@ -235,7 +288,16 @@ func (d *Detector) tellNet(open bool) {
 	if n := len(o.tail); n > 0 {
 		o.told = o.tail[n-1].t
 	}
-	in := &model.Incident{ID: model.HashID(fmt.Sprint("net", o.t0)), Kind: "net", T0: o.t0, T1: o.last + 999, Open: open, V: 2, Count: o.net.Lost}
+	id := model.HashID(fmt.Sprint("net", o.t0))
+	if o.unanswered() {
+		if o.shown && d.Remove != nil {
+			d.Remove(id)
+		}
+		o.shown = false
+		return
+	}
+	o.shown = true
+	in := &model.Incident{ID: id, Kind: "net", T0: o.t0, T1: o.last + 999, Open: open, V: NetRules, Count: o.net.Lost}
 	in.Causes = o.verdict(d)
 	in.Lost = float32(o.badN) * 1000 // every second with a lost or a slow answer
 	in.Worst = max(o.worst, 0)
@@ -251,16 +313,19 @@ func (d *Detector) tellNet(open bool) {
 	default:
 		in.Conf = "guess"
 	}
-	in.Sig = "net||" + top.Kind + "|" + top.App
+	in.Sig = netSig(top)
 	span := lasted(in.T1 - in.T0 + 1)
 	lost := o.net.share() * 100
 	switch {
 	case o.net.Lost < 2:
 		in.Title, in.Sev = "Internet lagged", 1
 		in.What = fmt.Sprintf("Ping up to %s for %s", model.FmtMs(float64(o.worst)), span)
-	case lost >= 90:
+	case o.net.Lost == o.net.N:
 		in.Title, in.Sev = "Internet dropped out", 2
 		in.What = "Nothing came back for " + span
+	case lost >= 95:
+		in.Title, in.Sev = "Internet dropped out", 2
+		in.What = fmt.Sprintf("%.0f%% of pings lost over %s", math.Min(lost, 99), span)
 	default:
 		in.Title, in.Sev = "Unstable connection", 1
 		if o.net.Lost >= 3 {
@@ -293,15 +358,14 @@ func lasted(ms int64) string {
 func (o *dropout) verdict(d *Detector) []model.Cause {
 	r, n, two, hop := o.router.Stat(), o.net.Stat(), o.second.Stat(), o.hop.Stat()
 	var cs []model.Cause
-	flooded := false
-	if tot := float64(o.in + o.out); tot > 1.5e6 && tot > d.MaxNet*.35 {
-		flooded = true
-		dir, v := "downloading", o.in
-		if o.out > o.in {
-			dir, v = "uploading", o.out
+	app, down, up, flooded := o.filled()
+	if flooded {
+		tot, dir, v := down+up, "downloading", down
+		if up > down {
+			dir, v = "uploading", up
 		}
-		cs = append(cs, model.Cause{Kind: "traffic", App: o.app, Lane: "net", Text: fmt.Sprintf("%s was %s at %s/s and filled the connection", d.nm(o.app), dir, model.FmtBytes(float64(v))),
-			Score: .6 + .3*model.Clamp(tot/math.Max(d.MaxNet, 1), 0, 1), Fix: model.FirstOf(d.FixFor(o.app), "Limit its speed, or turn on smart queue (SQM/QoS) in your router."),
+		cs = append(cs, model.Cause{Kind: "traffic", App: app, Lane: "net", Text: fmt.Sprintf("%s was %s at %s/s and filled the connection", d.nm(app), dir, model.FmtBytes(v)),
+			Score: .6 + .3*model.Clamp(tot/math.Max(d.MaxNet, 1), 0, 1), Fix: model.FirstOf(d.FixFor(app), "Limit its speed, or turn on smart queue (SQM/QoS) in your router."),
 			Ev: []string{fmt.Sprintf("%.0f%% of the most this connection has carried", model.Clamp(tot/math.Max(d.MaxNet, 1)*100, 0, 100))}})
 	}
 	reply := ""
@@ -367,3 +431,56 @@ func (o *dropout) verdict(d *Detector) []model.Cause {
 }
 
 // ---- judging what's already on record ----
+
+// NetRules is the generation of rules for connection trouble. 3 no longer takes
+// unanswered pings for an outage, or one burst for a full connection.
+const NetRules = 3
+
+func netSig(c model.Cause) string { return "net||" + c.Kind + "|" + c.App }
+
+// Review goes over a recorded connection event with the seconds it was made
+// from. It returns nil if there are none. The event keeps its id and its place
+// on record: only what it says about itself changes.
+func Review(in *model.Incident, most float64, each func(func(*model.Tick))) *model.Incident {
+	o, n := &dropout{}, 0
+	each(func(t *model.Tick) {
+		if n++; t.PN == -2 && t.PG == -2 {
+			return
+		}
+		t.Heard = t.PN == -1 && t.Outside()
+		v := t.PN
+		if v == -1 && t.P2 > 0 {
+			v = t.P2
+		}
+		o.take(pinged{t.T, t.PG, v, t.P2, t.PH}, v == -1 || v > 80, t, most)
+	})
+	if n == 0 {
+		return nil
+	}
+	c := *in
+	c.V = NetRules
+	if o.unanswered() {
+		c.Title, c.Sev, c.Lost, c.Conf = "Pings went unanswered", 0, 0, "likely"
+		c.What = fmt.Sprintf("Programs stayed online for the %s it lasted", lasted(in.T1-in.T0+1))
+		c.Causes = []model.Cause{{Kind: Unanswered, Lane: "ping", Score: .3, Text: "Something dropped LookyLook's pings, and your internet kept working",
+			Ev:  []string{fmt.Sprintf("%d of %s got lost", o.net.Lost, model.Plural(o.net.N, "ping", "pings")), fmt.Sprintf("Programs still received data in %d of %s with a lost ping", o.heard, model.Plural(o.badN, "second", "seconds")), "An earlier version called this an outage"},
+			Fix: "Nothing to fix. It no longer counts as lag."}}
+		c.Sig = netSig(c.Causes[0])
+		return &c
+	}
+	if _, _, _, ok := o.filled(); !ok && len(c.Causes) > 1 { // blamed on a burst that didn't last
+		c.Causes = slices.DeleteFunc(slices.Clone(c.Causes), func(x model.Cause) bool { return x.Kind == "traffic" })
+		if len(c.Causes) == 0 {
+			c.Causes = in.Causes
+		} else if top := c.Causes[0]; top.Kind != in.Causes[0].Kind {
+			c.Sig, c.Conf = netSig(top), "guess"
+			if top.Score >= .55 {
+				c.Conf = "likely"
+			}
+		}
+	}
+	return &c
+}
+
+// Unanswered is the cause of an event that turned out to be no trouble at all.
+const Unanswered = "unanswered"

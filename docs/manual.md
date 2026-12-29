@@ -135,6 +135,8 @@ A connection that comes and goes is one event until it has been quiet for a minu
 
 - **The link between this PC and your router** is blamed only if at least 4% of the pings to the router got lost over the whole event, or its middle answer took over 25 ms, and that explains at least half of what was lost further on.
 - **Beyond your router** is a strong match only if a second address (9.9.9.9) was silent too. If only the first one is silent, that isn't an outage, and nothing is reported.
+- **Pings that nobody answers** aren't an outage either. Routers, providers and VPNs sometimes drop pings while everything else works. So beside a lost ping LookyLook also tries an ordinary secure connection, and it looks at whether your programs still receive data. If they do, nothing is reported, the time of that connection stands in for the ping, and pings go out every five seconds instead of every second for the next half hour. A real outage puts it back to every second at once.
+- **A program that filled the connection** is blamed only if the connection was busy for at least half of the bad seconds. One burst isn't enough.
 - **Your provider's line, or further on**, is told apart by the first box past the router, if it answers pings at all.
 
 ## Explain with Claude
@@ -147,6 +149,8 @@ Select a stretch and choose Explain with Claude. It writes that part of the reco
 User names, the PC's name and network addresses are always taken out. Websites are left out unless you tick them.
 
 ## Programs in plain words
+
+`ui/names.js` holds what the services in Network are, such as Fastly or Akamai. A name without a line there is a website's own address. For a company that serves many websites, LookyLook can't always tell which one it was.
 
 `assets/programs.txt` holds what common programs and Windows services are. Anything else is described from its own file, and worded as a guess. You can add lines and rebuild.
 
@@ -210,7 +214,7 @@ Every program gets a line a minute (kept 8 days) and a line an hour (kept 120 da
 | Devices at home | Pings, fresh address checks (ARP), Bonjour, UPnP and Windows names, asked of each device | No |
 | Makers of devices | Built-in copy of the public hardware address register | No |
 | Service names | Built-in lists of common sites and address owners | No |
-| Internet and router | One ping a second to each, and two more addresses while something gets lost | No |
+| Internet and router | One ping a second to each. While something gets lost, two more addresses and an ordinary connection | No |
 | Whole-PC freezes | A top-priority timer that should wake every 10 ms | No |
 
 Settings lists each source, whether it is working, and why not.
@@ -221,7 +225,7 @@ The recorder keeps the last quarter of an hour packed in memory and reads anythi
 
 ## Privacy
 
-- By itself it sends one ping a second to the router and to 1.1.1.1. While 1.1.1.1 doesn't answer, and for a minute after, it also pings a second address (9.9.9.9) and the first box past your router, to tell whether it's the address, the line or the provider. Every six hours a handful of pings check which box that is. All of it is under Ping in Settings, and one switch turns it off.
+- By itself it sends one ping a second to the router and to 1.1.1.1. While 1.1.1.1 doesn't answer, and for a minute after, it also pings a second address (9.9.9.9) and the first box past your router, and opens an ordinary secure connection to both addresses that it closes at the first answer. That tells whether it's the address, the line, the provider or only the pings. Every six hours a handful of pings check which box that is. All of it is under Ping in Settings, and one switch turns it off.
 - Two things send more to the internet, and only when you press them: Explain with Claude, and Check for newer drivers.
 - Looking for updates is off until you say yes. It asks GitHub for the latest release and sends nothing about you or this PC, but GitHub sees your internet address, as any website does.
 - Devices at home stays inside your network. It is off until you press Look for devices, and off on every other network. When you ask Claude about it, devices are described by kind and maker, never by name, and phones and laptops are only counted.

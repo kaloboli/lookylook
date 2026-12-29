@@ -23,7 +23,7 @@ function drawDay() {
   g.fillStyle = css('--raise'); g.fillRect(0, 0, w, h);
   const now = Date.now(), x = t => (t - now + 864e5) / 864e5 * w, bw = Math.max(1, w / 700) + .6;
   g.fillStyle = fade(g, css('--r-x'), 0, h, 1, .6); for (const p of S.day) { const q = Math.max(1.5, Math.max(p.c, p.g) / 100 * (h - 4)); g.fillRect(x(p.t), h - q, bw, q); }
-  g.fillStyle = css('--lag'); for (const i of S.inc.values()) if (i.t1 > now - 864e5 && believed(i)) g.fillRect(x(i.t0) - .5, 0, Math.max(1.5, x(i.t1) - x(i.t0)), h * .45);
+  g.fillStyle = css('--lag'); for (const i of S.inc.values()) if (i.t1 > now - 864e5 && isLag(i)) g.fillRect(x(i.t0) - .5, 0, Math.max(1.5, x(i.t1) - x(i.t0)), h * .45);
 }
 function dayWindow() {
   const e = $('#daywin'), w = $('#daywrap').clientWidth, now = Date.now(), at = S.look === 'flow' || S.look === 'dial', v = at ? [S.pin ?? now, S.pin ?? now] : S.view;
@@ -103,7 +103,7 @@ function headline() {
   if (S.sel) return put(clock(S.sel[0]) + ' to ' + clock(S.sel[1]), 'Averages over this stretch of ' + dur(S.sel[1] - S.sel[0]) + '.');
   if (S.pin != null) return put('Rewound to ' + clock(S.pin) + (sameDay(S.pin, Date.now()) ? '' : ', ' + new Date(S.pin).toLocaleDateString('en-GB', { weekday: 'long' })), 'The whole board shows that second. Arrow keys step.');
   if (!S.live) return put(clock(S.view[0], false) + ' to ' + clock(S.view[1], false) + (sameDay(S.view[0], Date.now()) ? '' : ', ' + new Date(S.view[0]).toLocaleDateString('en-GB', { weekday: 'long' })), 'Click a moment to see what every program was doing.');
-  const all = [...S.inc.values()].filter(believed).sort((a, b) => b.t1 - a.t1), l = all.find(i => !i.arch);
+  const all = [...S.inc.values()].filter(isLag).sort((a, b) => b.t1 - a.t1), l = all.find(i => !i.arch);
   if (!S.last) return put('Starting to record', 'The first readings take a few seconds.');
   if (l && now - l.t1 < 60000) return put(cause(l), l.title + ' ' + (now - l.t1 < 3000 ? 'just now' : ago(now - l.t1) + ' ago') + '. ' + l.what + '.', true, l.id);
   const f = all.find(i => FELT.has(i.kind)), since = Math.max(f ? f.t1 : 0, S.since || 0), every = all.filter(i => sameDay(i.t0, now) && FELT.has(i.kind)), today = every.filter(i => !i.arch), away = every.length - today.length;
@@ -161,7 +161,7 @@ function netPanel(p, src) {
     add(r, icon(o.k), add(el('span', 't'), el('b', '', app(o.k).name), el('small', '', (s.length === 1 && app(o.k).name.includes(s[0].s) ? 'its own servers' : siteText(s)) + (o.r ? ', ' + ms(o.r) + ' away' : ''))), el('span', 'w', arrows(o)), chev(open)); r.setAttribute('aria-expanded', String(open)); r.title = open ? 'Fold away' : 'Show each service'; ctx(r, () => appMenu(o.k, 'n'));
     r.onclick = () => { if (feeds) p.open.clear(); open ? p.open.delete(o.k) : p.open.add(o.k); pick(p, open ? null : { app: o.k }); netList(); }; out.push(r);
     if (open) {
-      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k)), el('span', '', q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
+      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k)), siteName(q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
       add(d, link('Open its history', () => go('program', o.k, 'n'))); out.push(d);
     }
   }

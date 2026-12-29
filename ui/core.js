@@ -20,6 +20,8 @@ function el(tag, cls, text) {
 function add(p, ...c) { for (const x of c.flat()) if (x != null) p.append(x); return p; }
 function btn(cls, text, fn) { const b = el('button', cls, text); b.onclick = fn; return b; }
 const inet = t => t.pn === -1 && t.p2 > 0 ? t.p2 : t.pn; // the second address is asked while the first is silent
+// While pings go unanswered only every fifth second is asked, so the seconds between keep the last answer.
+let askedAt = null; const lately = t => { if (inet(t) !== -2) askedAt = t; else if (askedAt && t.t >= askedAt.t && t.t - askedAt.t < 8000) return inet(askedAt); return inet(t); };
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 // A colour that fades downwards, for the area under a line.
 const fade = (g, c, y0, y1, a, b = 0) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, `color-mix(in srgb,${c} ${a * 100}%,transparent)`); f.addColorStop(1, `color-mix(in srgb,${c} ${b * 100}%,transparent)`); return f; };
@@ -190,9 +192,10 @@ function timeAxis(g, v0, v1, w, y) {
     g.fillText(st >= 86400000 ? new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : clock(t, st < 60000), x, y);
   }
 }
+const unanswered = i => !!i.causes[0] && i.causes[0].kind === 'unanswered'; // on record, but it wasn’t lag
 function lagBands(g, v0, v1, w, y0, y1, strong) {
   for (const i of S.inc.values()) {
-    if (i.t1 < v0 || i.t0 > v1 || i.vote < 0) continue; // a false alarm isn't drawn
+    if (!isLag(i) || i.t1 < v0 || i.t0 > v1) continue;
     const x = Math.max(0, (i.t0 - v0) / (v1 - v0) * w), b = Math.max(2, (i.t1 - v0) / (v1 - v0) * w - x);
     g.fillStyle = css('--lag'); g.globalAlpha = strong ? strong(i) : .2; if (g.globalAlpha > 0) g.fillRect(x, y0, b, y1 - y0);
   }
