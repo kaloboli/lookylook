@@ -226,11 +226,11 @@ body{background-image:var(--wall);background-attachment:fixed}
 
 /* glass: a rim that catches the light, and a header the page slides under */
 :root[data-kind=glass] :is(#strip,.panel,.box:not(.plot),.knowing){position:relative}
-:root[data-kind=glass] :is(#strip,.panel,.box,.knowing,#top,#menu,#pop,#claude,#card,.helpbox,.stip,#pill)::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:3;
+:root[data-kind=glass] :is(#strip,.panel,.box,.knowing,#top,#nav,#menu,#pop,#claude,#card,.helpbox,.stip,#pill)::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:3;
   background:radial-gradient(380px circle at var(--mx,18vw) var(--my,0px),var(--g-rim),var(--g-rim2) 72%) fixed;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 :root[data-kind=glass] #top{position:relative;z-index:30;height:52px;margin:10px 20px -62px;border-radius:26px;background:var(--g-top);box-shadow:0 12px 30px rgba(3,10,18,.22);backdrop-filter:blur(9px) saturate(1.5)}
-:root[data-kind=glass] nav{background:none;box-shadow:none}
+:root[data-kind=glass] #nav{background:var(--g-top);backdrop-filter:blur(16px) saturate(1.6)}
 :root[data-kind=glass] #top #headline{background:var(--raise);box-shadow:none}
 :root[data-kind=glass] #board{padding-top:72px}
 :root[data-kind=glass] #page{padding-top:78px}
@@ -275,7 +275,7 @@ body{background-image:var(--wall);background-attachment:fixed}
 @media (max-width:760px){.lkgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @property --mx{syntax:"<length>";inherits:false;initial-value:300px}
 @property --my{syntax:"<length>";inherits:false;initial-value:0px}
-:root[data-kind=glass] :is(#strip,.panel,.box,#top)::after{--mx:inherit;--my:inherit}
+:root[data-kind=glass] :is(#strip,.panel,.box,#top,#nav)::after{--mx:inherit;--my:inherit}
 
 /* ---- room for the wider typefaces ---- */
 @media (max-width:1660px){#tools{gap:6px}.ranges button{padding:5px 8px}#views button{padding:5px 11px}}
@@ -324,7 +324,7 @@ body{background-image:var(--wall);background-attachment:fixed}
 .framed[data-kind=glass] #top{margin-right:146px;padding-right:20px;height:52px}
 @media (max-width:1400px){.framed #top{position:sticky;top:0;z-index:30;background:var(--page)}
   .framed[data-kind=glass] #top{top:0;margin:0;height:50px;padding:0 152px 0 20px;border-radius:0;background:var(--g-top)}.framed[data-kind=glass] #top::after{display:none}.framed[data-kind=glass] :is(#board,#page){padding-top:12px}
-  .framed nav .gap{display:none}.framed #nav{min-width:0;overflow-x:auto;scrollbar-width:none}.framed #nav a{flex:none}.framed .right{flex:none}}
+  .framed .right{flex:none}}
 @media (min-width:1401px){[data-kind=glass] #frame button{height:72px}}
 @media (max-width:760px){.framed #top{height:auto}}
 

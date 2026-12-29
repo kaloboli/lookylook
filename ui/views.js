@@ -102,7 +102,7 @@ function laneLines(g, l, pts, x, step, top, bot, col, wide, level, w) { // level
   const dim = level ? .28 : 1;
   let mx = l.fix; if (!mx) { mx = l.max; for (const p of pts) { const a = l.a(p), b = l.b ? l.b(p) : 0; if (a > mx) mx = a; if (b > mx) mx = b; } mx = niceMax(mx); }
   const Y = v => bot - Math.min(1, v / mx) * (bot - top);
-  const lostAt = f => { g.fillStyle = css('--lag'); for (const p of pts) if (f(p)) g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); }; let mo;
+  const not = [...S.inc.values()].filter(i => !believed(i)), lostAt = f => { for (const p of pts) if (f(p)) { const no = not.some(i => p.t >= i.t0 - 1e3 && p.t <= i.t1 + 1e3); g.fillStyle = css(no ? '--line2' : '--lag'); g.fillRect(x(p.t), top, Math.max(2, wide - .5), bot - top); } }; let mo;
   const line = (fn, c, area, thick = 1.3) => {
     let runs = [], cur = null, prev = 0;
     for (const p of pts) { const v = fn(p); if (v == null || (cur && p.t - prev > step * 2.6)) cur = null; prev = p.t; if (v == null) continue; if (!cur) runs.push(cur = []); cur.push(x(p.t + step / 2), Y(v)); }
@@ -176,7 +176,7 @@ function labels() {
 function marks() {
   const c = $('#cross'), p = $('#pin'), s = $('#selbox'), place = (e, x, t) => { e.style.left = x + 'px'; e.firstChild.textContent = t; e.firstChild.style.transform = 'translateX(' + (x < 60 ? '0' : x > W - 60 ? '-100%' : '-50%') + ')'; };
   c.hidden = S.hover == null || S.drag != null;
-  if (!c.hidden) place(c, X(S.hover), clock(S.hover) + (hints > 0 && S.live ? '  click to rewind, drag to select, right-click for more' : ''));
+  if (!c.hidden) place(c, X(S.hover), clock(S.hover) + (hints > 0 && S.live && !lagAt(S.hover).length ? '  click to rewind, drag to select, right-click for more' : ''));
   p.hidden = S.pin == null || S.pin < S.view[0] || S.pin > S.view[1]; if (!p.hidden) place(p, X(S.pin + 500), clock(S.pin));
   s.hidden = !S.sel;
   if (S.sel) { const a = Math.max(0, X(S.sel[0])), b = Math.min(W, X(S.sel[1])); s.style.left = a + 'px'; s.style.width = Math.max(1, b - a) + 'px'; } pill();
@@ -186,7 +186,7 @@ function used() { if (hints > 0) store('hints', --hints); }
 
 function rail() {
   const box = $('#rail'), out = [], w = box.clientWidth, [v0, v1] = S.view;
-  const list = [...S.inc.values()].filter(i => i.t1 >= v0 && i.t0 <= v1 && (!i.arch || i.id === S.open)).sort((a, b) => a.t0 - b.t0);
+  const list = [...S.inc.values()].filter(i => i.t1 >= v0 && i.t0 <= v1 && ((!i.arch && believed(i)) || i.id === S.open)).sort((a, b) => a.t0 - b.t0);
   for (const i of list) {
     const x = Math.max(12, Math.min(w - 12, ((i.t0 + i.t1) / 2 - v0) / (v1 - v0) * w)), l = out[out.length - 1];
     if (l && x - l.x < 31) { l.n++; if (i.sev > l.i.sev || i.id === S.open) l.i = i; continue; }
@@ -258,7 +258,7 @@ function buildScore() {
   };
   sc.box.onpointerleave = () => { sc.tip.hidden = sc.line.hidden = true; };
   ctx(sc.box, e => { const r = sc.box.getBoundingClientRect(), t = Math.floor((S.view[0] + (e.clientX - r.left) / r.width * (S.view[1] - S.view[0])) / 1000) * 1000; return timeMenu(t); });
-  sc.box.onclick = e => { const r = sc.box.getBoundingClientRect(); used(); pin(S.view[0] + (e.clientX - r.left) / r.width * (S.view[1] - S.view[0])); };
+  sc.box.onclick = e => { const r = sc.box.getBoundingClientRect(); used(); const n = S.view[1] - S.view[0], t = S.view[0] + (e.clientX - r.left) / r.width * n; if (!openAt(t, 4 / r.width * n)) pin(t); };
 }
 async function loadScore() {
   const now = Date.now(), gap = !S.live ? (S.score ? 1e12 : 0) : S.span <= 900 ? 2000 : S.span <= 7200 ? 10000 : 60000;

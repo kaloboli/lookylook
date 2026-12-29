@@ -91,9 +91,10 @@ async function exAsk(x, more) {
 }
 
 // ---------- the buttons on a selection ----------
+function lagButton(a, b) { const l = lagIn(a, b); if (!l.length) return []; const k = btn('solid', l.length > 1 ? `Why ${l.length} lag moments?` : 'Why the orange?', () => l.length > 1 ? whyMenu(l, k) : openIncident(l[0].id)); return [k]; }
 function pill() {
   const p = $('#pill'), on = S.sel && !S.dragged && S.look === 'lanes'; p.hidden = !on; if (!on) return; const [a, b] = S.sel; if (b < S.view[0] || a > S.view[1]) { p.hidden = true; return; }
-  if (p.dataset.k !== a + '-' + b) { p.dataset.k = a + '-' + b; p.replaceChildren(el('b', '', dur(b - a)), btn('solid', 'Explain with Claude', () => explain({ from: S.sel[0], to: S.sel[1] })), btn('ghost', 'Zoom', zoomSel), btn('ghost', 'Clear', () => goLive())); }
+  if (p.dataset.k !== a + '-' + b) { p.dataset.k = a + '-' + b; p.replaceChildren(el('b', '', dur(b - a)), btn('solid', 'Explain with Claude', () => explain({ from: S.sel[0], to: S.sel[1] })), ...lagButton(a, b), btn('ghost', 'Zoom', zoomSel), btn('ghost', 'Clear', () => goLive())); }
   const w = p.offsetWidth, x = (Math.max(0, X(a)) + Math.min(W, X(b))) / 2; p.style.left = Math.max(4, Math.min(W - w - 4, x - w / 2)) + 'px';
 }
 $('#pill').addEventListener('pointerdown', e => e.stopPropagation()); $('#pill').addEventListener('pointerup', e => e.stopPropagation());

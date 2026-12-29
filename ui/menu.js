@@ -71,7 +71,7 @@ function appMenu(id, res) {
     { t: 'Copy its details', fn: () => copy([a.name, a.what, signText(a), a.path || a.exe, a.ver && 'Version ' + a.ver].filter(Boolean).join('\n'), 'Details copied') }] };
 }
 function timeMenu(t, lane) {
-  const l = LANES[lane], items = [];
+  const l = LANES[lane], items = lagAt(t, 4 / (W || 800) * (S.view[1] - S.view[0])).slice(0, 3).flatMap((i, n, a) => [{ t: 'Why is this orange?', sub: why(i), fn: () => openIncident(i.id) }, n === a.length - 1 ? SEP : 0]).filter(x => x !== 0);
   if (S.sel && t >= S.sel[0] && t <= S.sel[1]) {
     const [a, b] = S.sel;
     return { title: { text: clock(a) + ' to ' + clock(b), sub: dur(b - a) }, items: [{ t: 'Explain this with Claude', k: 'E', fn: () => explain({ from: a, to: b }) }, { t: 'Zoom to it', k: 'Z', fn: () => zoomSel() }, SEP, { t: 'Copy the recording as text', fn: () => copyBrief({ from: a, to: b }) }, { t: 'Windows log around then', fn: () => logAt((a + b) / 2) }, SEP, { t: 'Clear the selection', k: 'Esc', fn: () => goLive() }] };

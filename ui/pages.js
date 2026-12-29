@@ -125,7 +125,7 @@ async function aboutCard(box, id, full) {
 // ---------- one lag moment, explained ----------
 async function openIncident(id) {
   const far = S.oldLag && S.oldLag.get(id); if (far) { S.inc.set(id, far); S.oldLag.delete(id); } const i = S.inc.get(id); if (!i) return;
-  if (S.page !== 'board') { S.openNext = id; return go('board'); }
+  if (S.page !== 'board') { const on = $('#nav a[aria-current]'); S.from = [location.hash, on ? on.firstChild.data.trim() : 'the page']; S.openNext = id; return go('board'); }
   if (S.look === 'flow' || S.look === 'dial') setLook('lanes');
   S.open = id; S.pin = null; S.sel = null; S.pinTick = null;
   const mid = (i.t0 + i.t1) / 2, half = Math.max(45e3, (i.t1 - i.t0) * 1.6);
@@ -136,28 +136,24 @@ async function casePanel() {
   const i = S.inc.get(S.open); if (!i) { S.open = null; return side(); }
   const h = el('header'), c = el('div', 'case'), top = i.causes[0];
   const all = btn('ghost', 'Programs at that second', () => pin((i.t0 + i.t1) / 2)); all.style.marginLeft = 'auto';
-  add(h, el('h2', '', i.title), all, btn('ghost', 'Explain with Claude', () => explain(aboutLag(i))), btn('ghost', 'Close', () => goLive())); ctx(h, () => lagMenu(i));
+  add(h, el('h2', '', i.title), all, btn('ghost', 'Explain with Claude', () => explain(aboutLag(i))), S.from ? btn('ghost', 'Back to ' + S.from[1], () => { const [to] = S.from; goLive(); location.hash = to; }) : btn('ghost', 'Close', () => goLive())); ctx(h, () => lagMenu(i));
   c.append(add(el('div', 'meta'), el('span', '', when(i.t0).replace(/\d\d:\d\d$/, '') + clock(i.t0)), el('span', '', i.what), conf(i.conf), i.old || i.open ? null : link(i.arch ? 'Archived. Put back' : 'Archive', () => { archive('lag', [i.id], !i.arch).then(() => S.open === i.id && casePanel()); })));
+  const tell = el('div', 'check'), numbers = el('div', 'check'); c.append(tell);
   if (top.fix) c.append(add(el('div', 'do'), el('b', '', 'What to do'), document.createTextNode(top.fix)));
   const fc = el('div'); c.append(fc);
-  c.append(el('div', 'sub', i.causes.length > 1 ? 'The evidence, strongest first' : 'The evidence'));
+  c.append(el('div', 'sub', i.causes.length > 1 ? 'Why LookyLook thinks so, strongest first' : 'Why LookyLook thinks so'));
   for (const x of i.causes) {
     const d = el('div', 'cause'), ul = el('ul'); for (const e of x.ev || []) ul.append(el('li', '', e));
     if (x.app) ul.append(add(el('li'), link('See its history', () => go('program', x.app, { cpu: 'c', gpu: 'g', disk: 'd', net: 'n', mem: 'm' }[x.lane] || 'c'))));
     add(d, icon(x.app, x.lane), el('b', '', x.text), conf(x.score >= .78 ? 'strong' : x.score >= .55 ? 'likely' : 'guess'), ul); c.append(d);
   }
-  c.append(rateBox(i));
+  c.append(numbers);
   const like = [...S.inc.values()].filter(x => x.sig === i.sig && x.id !== i.id).sort((a, b) => b.t0 - a.t0);
   if (like.length) { c.append(el('div', 'sub', `Same cause ${like.length} other ${like.length > 1 ? 'times' : 'time'}`)); for (const x of like.slice(0, 8)) c.append(lagRow(x)); }
-  caseBox().replaceChildren(h, c);
+  caseBox().replaceChildren(h, c); checkBox(i, tell, numbers);
   if (i.kind === 'stutter' || i.kind === 'freeze') { try { const r = await api('/api/incident?id=' + i.id); if (S.open === i.id && r.ft && r.ft.length > 5) frameChart(fc, r.ft); } catch { } }
 }
 function link(t, fn) { const b = btn('lnk', t, e => { e.stopPropagation(); fn(); }); return b; }
-function rateBox(i) {
-  const d = el('div', 'rate'), vote = v => api('/api/vote', { id: i.id, vote: v }).then(() => { i.vote = v; d.replaceWith(rateBox(i)); }).catch(e => toast(e.message));
-  if (i.vote) return add(d, el('span', '', i.vote > 0 ? 'You said this was right.' : 'You said this was wrong.'), link('Change', () => vote(0)));
-  return add(d, el('span', '', 'Does this match what you noticed?'), btn('ghost', 'Yes', () => vote(1)), btn('ghost', 'No', () => vote(-1)));
-}
 function frameChart(box, ft) {
   const w = el('div', 'fchart'), c = el('canvas'), tip = el('i', 'tip'); tip.hidden = true; add(w, c, tip); add(box, el('div', 'sub', 'How long each frame took'), w);
   const f = fit(c); if (!f) return; const g = f.g, r = { width: f.w, height: f.h, left: f.left };
@@ -266,7 +262,8 @@ function bigStack(box, v, res) {
     g.globalAlpha = 1; g.fillStyle = css('--line'); g.fillRect(0, bot, w, 1); g.fillStyle = css('--ink3'); g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(r.fmt(mx), w - 4, 3); timeAxis(g, gr.from, to, w, h - 10); if (at != null) { g.fillStyle = css('--ink2'); g.fillRect((at + .5) * bw, 0, 1, bot); }
   };
   requestAnimationFrame(() => paint()); new ResizeObserver(() => paint()).observe(box);
-  c.onpointermove = e => { const b = c.getBoundingClientRect(), i = Math.max(0, Math.min(gr.n - 1, Math.floor((e.clientX - b.left) / b.width * gr.n))); paint(i); tip.replaceChildren(el('b', '', when(gr.from + i * gr.step))); if (!gr.ok[i]) tip.append(el('small', '', 'The PC was off')); else parts.forEach((p, n) => { if (!p.s[i]) return; const s = el('i', 'swatch'); s.style.background = p.k ? `var(${r.col})` : 'var(--ink3)'; s.style.opacity = p.k ? TINT[n] : .5; add(tip, add(el('span'), s, el('em', '', p.n), el('b', '', r.fmt(p.s[i])))); }); tip.hidden = false; const x = e.clientX - b.left; tip.style.left = (x + tip.offsetWidth + 24 > b.width ? x - tip.offsetWidth - 14 : x + 14) + 'px'; tip.style.top = '10px'; };
+  const tAt = e => { const b = c.getBoundingClientRect(); return gr.from + (e.clientX - b.left) / b.width * (to - gr.from); }, slack = () => 4 / c.clientWidth * (to - gr.from); c.onclick = e => openAt(tAt(e), slack());
+  c.onpointermove = e => { c.style.cursor = lagAt(tAt(e), slack()).length ? 'pointer' : ''; const b = c.getBoundingClientRect(), i = Math.max(0, Math.min(gr.n - 1, Math.floor((e.clientX - b.left) / b.width * gr.n))); paint(i); tip.replaceChildren(el('b', '', when(gr.from + i * gr.step))); if (!gr.ok[i]) tip.append(el('small', '', 'The PC was off')); else parts.forEach((p, n) => { if (!p.s[i]) return; const s = el('i', 'swatch'); s.style.background = p.k ? `var(${r.col})` : 'var(--ink3)'; s.style.opacity = p.k ? TINT[n] : .5; add(tip, add(el('span'), s, el('em', '', p.n), el('b', '', r.fmt(p.s[i])))); }); lagTip(tip, tAt(e), slack()); tip.hidden = false; const x = e.clientX - b.left; tip.style.left = (x + tip.offsetWidth + 24 > b.width ? x - tip.offsetWidth - 14 : x + 14) + 'px'; tip.style.top = '10px'; };
   c.onpointerleave = () => { tip.hidden = true; paint(); };
 }
 
@@ -464,6 +461,7 @@ function settingsPage() {
   row('Start with Windows', S.autoNote || 'Records from the moment you sign in.', sw(S.auto, 'Start with Windows', v => api('/api/autostart', { on: v }).then(() => { S.auto = v; setTimeout(() => S.page === 'settings' && settingsPage(), 300); })));
   if (S.up && S.up.can) row('Updates', updateSays(), add(el('span', 'upd'), updateBtn(), sw(S.set.updates === 'on', 'Look for updates', v => save({ updates: v ? 'on' : 'off' }).then(() => { updateBar(); if (v) updateDo('check').catch(() => { }); }))));
   const oa = sw(S.set.openUI && S.auto, 'Open at sign-in', v => save({ openUI: v })); oa.disabled = !S.auto; row('Open this board at sign-in', S.auto ? 'It comes back where you last left it, second screen included.' : 'Turn on Start with Windows first.', oa);
+  row('Callout at the top', 'The line that says what just went wrong, or that all is smooth. The small cross on it hides one until something new happens.', pick('Callout at the top', CALLOUT, store('callout') || 'all', v => { store('callout', v); hushed = null; callout(); toast('Saved'); }));
   row('Keep every second for', `Using ${bytes(S.size || 0)} now. After that, lag, flags and a summary of each minute stay.`, pick('Keep every second for', [3, 7, 14, 30].map(d => [d, d + ' days']), S.set.keep, v => save({ keep: +v }).then(() => toast('Saved')).catch(e => toast(e.message))));
   row('Never use more than', 'When it gets there, the oldest seconds go first.', pick('Never use more than', [[500, '500 MB'], [1000, '1 GB'], [2000, '2 GB'], [5000, '5 GB']], S.set.cap, v => save({ cap: +v }).then(() => toast('Saved'))));
   b = b2;

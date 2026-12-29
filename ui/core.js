@@ -192,7 +192,7 @@ function timeAxis(g, v0, v1, w, y) {
 }
 function lagBands(g, v0, v1, w, y0, y1, strong) {
   for (const i of S.inc.values()) {
-    if (i.t1 < v0 || i.t0 > v1) continue;
+    if (i.t1 < v0 || i.t0 > v1 || i.vote < 0) continue; // a false alarm isn't drawn
     const x = Math.max(0, (i.t0 - v0) / (v1 - v0) * w), b = Math.max(2, (i.t1 - v0) / (v1 - v0) * w - x);
     g.fillStyle = css('--lag'); g.globalAlpha = strong ? strong(i) : .2; if (g.globalAlpha > 0) g.fillRect(x, y0, b, y1 - y0);
   }

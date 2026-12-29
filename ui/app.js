@@ -23,7 +23,7 @@ function drawDay() {
   g.fillStyle = css('--raise'); g.fillRect(0, 0, w, h);
   const now = Date.now(), x = t => (t - now + 864e5) / 864e5 * w, bw = Math.max(1, w / 700) + .6;
   g.fillStyle = fade(g, css('--r-x'), 0, h, 1, .6); for (const p of S.day) { const q = Math.max(1.5, Math.max(p.c, p.g) / 100 * (h - 4)); g.fillRect(x(p.t), h - q, bw, q); }
-  g.fillStyle = css('--lag'); for (const i of S.inc.values()) if (i.t1 > now - 864e5) g.fillRect(x(i.t0) - .5, 0, Math.max(1.5, x(i.t1) - x(i.t0)), h * .45);
+  g.fillStyle = css('--lag'); for (const i of S.inc.values()) if (i.t1 > now - 864e5 && believed(i)) g.fillRect(x(i.t0) - .5, 0, Math.max(1.5, x(i.t1) - x(i.t0)), h * .45);
 }
 function dayWindow() {
   const e = $('#daywin'), w = $('#daywrap').clientWidth, now = Date.now(), at = S.look === 'flow' || S.look === 'dial', v = at ? [S.pin ?? now, S.pin ?? now] : S.view;
@@ -42,6 +42,7 @@ function goTo(a, b) {
   S.live = false; S.view = [a, b]; S.span = (b - a) / 1000; whoT = scoreT = 0; S.who = S.score = null; mode(); load(true); mark();
 }
 function goLive(span) {
+  S.from = null;
   if (span) S.span = span; else if (![300, 1800, 7200, 86400, 604800].includes(S.span)) S.span = 300;
   S.live = true; S.pin = null; S.pinTick = null; S.sel = null; S.open = null; S.hover = null; whoT = scoreT = 0; S.who = S.score = null; S.smooth.clear(); mode(); load(true); side(); netList(); lagList(); mark();
 }
@@ -79,13 +80,13 @@ plot.addEventListener('pointermove', e => {
   const x = e.clientX - plot.getBoundingClientRect().left;
   S.hover = Math.min(T(Math.max(0, Math.min(W, x))), S.last ? S.last.t + 999 : 1e15);
   if (S.drag != null && Math.abs(x - S.drag) > 4) { S.sel = [T(Math.max(0, Math.min(x, S.drag))), T(Math.min(W, Math.max(x, S.drag)))]; S.dragged = true; }
-  labels(); marks();
+  labels(); marks(); plotLag(x);
 });
-plot.addEventListener('pointerleave', () => { S.hover = null; labels(); marks(); });
+plot.addEventListener('pointerleave', () => { S.hover = null; labels(); marks(); plotLag(); });
 plot.addEventListener('pointerdown', e => { if (e.button || e.target.closest('#pill')) return; plot.setPointerCapture(e.pointerId); S.drag = e.clientX - plot.getBoundingClientRect().left; S.dragged = false; });
 plot.addEventListener('pointerup', e => {
   const x = e.clientX - plot.getBoundingClientRect().left, d = S.dragged; if (S.drag == null) return; S.drag = null; S.dragged = false; used();
-  if (d && S.sel) select(S.sel[0], S.sel[1]); else pin(T(x));
+  if (d && S.sel) select(S.sel[0], S.sel[1]); else if (!openAt(T(x), 4 / W * (S.view[1] - S.view[0]))) pin(T(x)); plotLag();
 });
 $('#ask').onclick = () => explain(scope());
 
@@ -95,14 +96,14 @@ function headline() {
   const box = $('#headline'), h = $('#headline b'), p = $('#headline small'), now = S.last ? S.last.t : Date.now();
   const put = (a, b, lag, id) => {
     const name = a + ' · LookyLook'; if (document.title !== name) document.title = name; if (h.textContent === a && p.textContent === b && box.lag === id) return;
-    h.textContent = a; p.textContent = b; box.title = a + '\n' + b; box.lag = id; box.className = lag ? 'lag' : S.live ? '' : 'then'; placeHeadline();
+    h.textContent = a; p.textContent = b; box.title = a + '\n' + b; box.lag = id; box.className = lag ? 'lag' : S.live ? '' : 'then'; callout(); placeHeadline();
   };
   const cause = i => i.causes[0] ? i.causes[0].text : i.title;
-  if (S.open && S.inc.get(S.open)) { const i = S.inc.get(S.open); return put(cause(i), i.title + ' at ' + clock(i.t0) + '. ' + i.what + '.', true, i.id); }
+  if (S.open && S.inc.get(S.open)) { const i = S.inc.get(S.open); if (!believed(i)) return put('You called this a false alarm', i.title + ' at ' + clock(i.t0) + '. It no longer counts.'); return put(cause(i), i.title + ' at ' + clock(i.t0) + '. ' + i.what + '.', true, i.id); }
   if (S.sel) return put(clock(S.sel[0]) + ' to ' + clock(S.sel[1]), 'Averages over this stretch of ' + dur(S.sel[1] - S.sel[0]) + '.');
   if (S.pin != null) return put('Rewound to ' + clock(S.pin) + (sameDay(S.pin, Date.now()) ? '' : ', ' + new Date(S.pin).toLocaleDateString('en-GB', { weekday: 'long' })), 'The whole board shows that second. Arrow keys step.');
   if (!S.live) return put(clock(S.view[0], false) + ' to ' + clock(S.view[1], false) + (sameDay(S.view[0], Date.now()) ? '' : ', ' + new Date(S.view[0]).toLocaleDateString('en-GB', { weekday: 'long' })), 'Click a moment to see what every program was doing.');
-  const all = [...S.inc.values()].sort((a, b) => b.t1 - a.t1), l = all.find(i => !i.arch);
+  const all = [...S.inc.values()].filter(believed).sort((a, b) => b.t1 - a.t1), l = all.find(i => !i.arch);
   if (!S.last) return put('Starting to record', 'The first readings take a few seconds.');
   if (l && now - l.t1 < 60000) return put(cause(l), l.title + ' ' + (now - l.t1 < 3000 ? 'just now' : ago(now - l.t1) + ' ago') + '. ' + l.what + '.', true, l.id);
   const f = all.find(i => FELT.has(i.kind)), since = Math.max(f ? f.t1 : 0, S.since || 0), every = all.filter(i => sameDay(i.t0, now) && FELT.has(i.kind)), today = every.filter(i => !i.arch), away = every.length - today.length;
@@ -114,7 +115,14 @@ function placeHeadline() {
   const top = $('#top'), box = $('#headline'), used = [...top.children].filter(e => e !== box).reduce((n, e) => n + e.offsetWidth + 20, 0), pad = getComputedStyle(top), up = top.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - used >= 300 && innerWidth > 1100;
   if (up === (box.parentNode === top)) return; up ? top.insertBefore(box, $('#top .right')) : $('#board').prepend(box);
 }
-$('#headline').onclick = () => { const id = $('#headline').lag; if (id && S.inc.has(id)) openIncident(id); else if (S.page !== 'board') go('board'); };
+// What the callout may show is a choice: everything, only trouble, or nothing. Dismissed, it stays away until the next thing happens.
+const CALLOUT = [['all', 'Always'], ['lag', 'Only when something goes wrong'], ['off', 'Never']];
+let hushed = null;
+function callout() { const box = $('#headline'), as = store('callout') || 'all', id = box.lag; if (id && id !== hushed) hushed = null; box.hidden = as === 'off' || (id ? id === hushed && id !== S.open : S.live && (hushed !== null || as === 'lag')); $('#headline .hx').hidden = !id; }
+function hush() { hushed = $('#headline').lag; callout(); toast('Dismissed until something new happens', () => { hushed = null; callout(); }); }
+$('#headline .hx').append(svg('M4 4l8 8M12 4l-8 8', 1.8)); $('#headline .hx').onclick = hush;
+$('#headline').ctx = () => { const i = S.inc.get($('#headline').lag), as = store('callout') || 'all'; return { title: { text: 'This callout' }, items: [...(i ? [{ t: 'See why', fn: () => openIncident(i.id) }, { t: 'Dismiss', fn: hush }, { t: 'It’s a false alarm', fn: () => judgeLag([i], -1) }, SEP] : []), ...CALLOUT.map(([v, t]) => ({ t: 'Show it: ' + low(t), on: v === as, fn: () => { store('callout', v); hushed = null; callout(); } }))] }; };
+$('#headline .hsay').onclick = () => { const id = $('#headline').lag; if (id && S.inc.has(id)) openIncident(id); else if (S.page !== 'board') go('board'); };
 new ResizeObserver(placeHeadline).observe($('#top')); new ResizeObserver(placeHeadline).observe($('#nav'));
 
 // ---------- the three lists along the bottom ----------

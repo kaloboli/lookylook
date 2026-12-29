@@ -18,23 +18,23 @@
 <body>
 <header id="top">
   <a class="brand" href="#board"><img src="icon.png" alt="" width="26" height="26"><span>LookyLook<small id="ver"></small></span></a>
-  <nav id="nav" aria-label="Pages">
-    <a href="#board" data-page="board">Board</a>
-    <i class="gap"></i>
-    <a href="#programs" data-page="programs">Programs</a>
-    <a href="#network" data-page="network">Network <b id="nnet" hidden></b></a>
-    <a href="#devices" data-page="devices">Hardware <b id="ndev" hidden></b></a>
-    <i class="gap"></i>
-    <a href="#lag" data-page="lag">Lag</a>
-    <a href="#flags" data-page="flags">Flags <b id="nflags" hidden></b></a>
-    <a href="#log" data-page="log">Windows log</a>
-    <i class="gap"></i>
-    <a href="#tuning" data-page="tuning">Tuning</a>
-    <a href="#settings" data-page="settings">Settings <b id="nsrc" hidden title="A source isn't working"></b></a>
-  </nav>
-  <button id="headline"><i></i><span><b></b><small></small></span></button>
+  <div id="headline"><button class="hsay"><i></i><span><b></b><small></small></span></button><button class="hx" aria-label="Dismiss" title="Dismiss. It comes back when something new happens" hidden></button></div>
   <div class="right"><button id="arrange" aria-pressed="false"></button><span id="demo" hidden>Demo data</span><span id="cost" title="What LookyLook itself is using"></span><time id="clock"></time></div>
 </header>
+<nav id="nav" aria-label="Pages">
+  <a href="#board" data-page="board">Board</a>
+  <i class="gap"></i>
+  <a href="#programs" data-page="programs">Programs</a>
+  <a href="#network" data-page="network">Network <b id="nnet" hidden></b></a>
+  <a href="#devices" data-page="devices">Hardware <b id="ndev" hidden></b></a>
+  <i class="gap"></i>
+  <a href="#lag" data-page="lag">Lag</a>
+  <a href="#flags" data-page="flags">Flags <b id="nflags" hidden></b></a>
+  <a href="#log" data-page="log">Windows log</a>
+  <i class="gap"></i>
+  <a href="#tuning" data-page="tuning">Tuning</a>
+  <a href="#settings" data-page="settings">Settings <b id="nsrc" hidden title="A source isn't working"></b></a>
+</nav>
 <div id="frame" hidden><i title=""></i><button data-do="minimise" aria-label="Minimise" title="Minimise"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button><button data-do="maximise" aria-label="Maximise" title="Maximise"><svg viewBox="0 0 10 10"><path class="one" d="M1.7.5h6.6a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H1.7A1.2 1.2 0 0 1 .5 8.300V1.700A1.2 1.2 0 0 1 1.700.5z"/><path class="two" d="M1.500 2.500h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM2.800.5h4.900A1.800 1.800 0 0 1 9.500 2.300v4.900"/></svg></button><button data-do="close" aria-label="Close" title="Close. Recording carries on"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.500.5l-9 9"/></svg></button></div>
 <div id="welcome" hidden>
   <p>Start recording whenever Windows starts, so past lag can always be explained?</p>
@@ -60,7 +60,7 @@
     </div>
     <div id="rail"></div>
     <div id="stage">
-      <div id="lanes"><div id="labels"></div><div id="plot" tabindex="0" aria-label="Timeline. Click to rewind, drag to select, wheel to zoom, thumb wheel to move, arrow keys to step, Escape for live."><canvas id="cv"></canvas><div id="selbox" hidden></div><div id="cross" hidden><i></i></div><div id="pin" hidden><i></i></div><div id="tipbox" hidden></div><div id="pill" hidden></div></div></div>
+      <div id="lanes"><div id="labels"></div><div id="plot" tabindex="0" aria-label="Timeline. Click to rewind, drag to select, wheel to zoom, thumb wheel to move, arrow keys to step, Escape for live."><canvas id="cv"></canvas><div id="selbox" hidden></div><div id="lagbox" hidden></div><div id="cross" hidden><i></i></div><div id="pin" hidden><i></i></div><div id="tipbox" hidden></div><div id="pill" hidden></div></div></div>
       <div id="alt" hidden></div>
     </div>
     <div id="keys" hidden></div>
@@ -85,6 +85,7 @@
 <script src="archive.js"></script>
 <script src="claude.js"></script>
 <script src="pages.js"></script>
+<script src="why.js"></script>
 <script src="devices.js"></script>
 <script src="homenet.js"></script>
 <script src="extensions.js"></script>

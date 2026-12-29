@@ -150,7 +150,7 @@ function looksBox() {
 // Light bends at the rounded rim of a sheet of glass and passes straight through
 // the flat middle. The map says, for each pixel, how far to the side to look.
 // It's drawn once per size, only for things that float over live content.
-const GLASS = ['#top', '#menu', '#pop', '#card', '#claude', '#pill']; let watch = null, glint = 0;
+const GLASS = ['#top', '#nav', '#menu', '#pop', '#card', '#claude', '#pill']; let watch = null, glint = 0;
 function lensMap(w, h, r, b) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), rim = g.createImageData(w, h), d = im.data, hx = w / 2 - r, hy = h / 2 - r;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
@@ -177,5 +177,5 @@ function optics() {
   watch = new ResizeObserver(l => { for (const x of l) lens(x.target); }); for (const q of GLASS) watch.observe($(q)); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) addEventListener('pointermove', follow, { passive: true });
 }
 // the rim catches the light nearest the pointer
-function follow(e) { if (glint) return; glint = setTimeout(() => { glint = 0; for (const x of $$('#strip,.panel,.box,#top')) { x.style.setProperty('--mx', e.clientX + 'px'); x.style.setProperty('--my', e.clientY + 'px'); } }, 33); }
+function follow(e) { if (glint) return; glint = setTimeout(() => { glint = 0; for (const x of $$('#strip,.panel,.box,#top,#nav')) { x.style.setProperty('--mx', e.clientX + 'px'); x.style.setProperty('--my', e.clientY + 'px'); } }, 33); }
 mineCss(); root.dataset.kind = kindOf(root.dataset.theme); dye(root);

@@ -1,12 +1,12 @@
 /* ---- the Board: panels on a grid, see board.js ---- */
-#board{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:2px 20px 18px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+#board{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:2px 20px 78px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 #board>#headline{flex:none;height:50px}
 #grid{flex:none;position:relative;display:grid;gap:14px;grid-template-columns:repeat(24,minmax(0,1fr));grid-template-rows:repeat(var(--rows,24),var(--rh,28px))}
 .pan{grid-area:var(--at);min-width:0;min-height:0;container:pan/size;position:relative}
 .casing>*:not(.casebox){display:none!important}
 .casebox{display:flex;flex-direction:column;flex:1;min-height:0}
 .casebox>header{display:flex;align-items:center;gap:12px;padding:17px 20px 8px;flex:none}
-.casebox.loose{position:fixed;right:20px;bottom:18px;width:min(620px,calc(100vw - 40px));height:min(640px,calc(100vh - 110px));z-index:30;box-shadow:0 18px 50px rgba(0,0,0,.4);background:var(--raise)}
+.casebox.loose{position:fixed;right:20px;bottom:78px;width:min(620px,calc(100vw - 40px));height:min(640px,calc(100vh - 110px));z-index:30;box-shadow:0 18px 50px rgba(0,0,0,.4);background:var(--raise)}
 
 /* what a panel is filtered to, or whom it follows */
 .from{display:none;min-width:0;align-items:center;gap:6px;color:var(--ink3);font-size:12px;white-space:nowrap}
@@ -136,6 +136,6 @@ button.svc:hover{background:var(--raise)}
   #strip{height:640px}.p-programs{height:560px}.p-activity{height:420px}
 }
 @media (max-width:760px){
-  #board{padding:0 10px 16px}.pan.half{grid-column:1/-1}.panel{height:320px}
+  #board{padding:0 10px 80px}.pan.half{grid-column:1/-1}.panel{height:320px}
   #strip{height:660px;--lab:124px}.lane .warm,.lane .k .lnk{display:none}.p-programs{height:520px}
 }

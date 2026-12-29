@@ -50,7 +50,7 @@ const markNow = p => p.over != null ? p.over : S.pin != null ? S.pin : S.open &&
 const closest = (pts, t) => pts.length ? pts.reduce((a, p) => Math.abs(p.t - t) < Math.abs(a.t - t) ? p : a) : null;
 function chartBox(p) { // rewinds on click, like the timeline
   const w = p.plot = el('div', 'cplot'), c = p.cv = el('canvas'); w.append(c); const at = e => { const r = c.getBoundingClientRect(), [a, b] = p.view || S.view; return a + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (b - a); };
-  w.onpointermove = e => { p.over = at(e); TYPES[p.type].draw(p); }; w.onpointerleave = () => { p.over = null; TYPES[p.type].draw(p); }; w.onclick = e => { const t = at(e); if (t < S.view[0] || t > S.view[1]) { const h = S.span * 500; goTo(t - h, t + h); } pin(t); }; ctx(w, e => timeMenu(Math.floor(at(e) / 1000) * 1000)); return w;
+  w.onpointermove = e => { p.over = at(e); TYPES[p.type].draw(p); }; w.onpointerleave = () => { p.over = null; TYPES[p.type].draw(p); }; w.onclick = e => { const t = at(e), [a, b] = p.view || S.view; if (openAt(t, 4 / w.clientWidth * (b - a))) return; if (t < S.view[0] || t > S.view[1]) { const h = S.span * 500; goTo(t - h, t + h); } pin(t); }; ctx(w, e => timeMenu(Math.floor(at(e) / 1000) * 1000)); return w;
 }
 function chartEnds(g, p, w, h, v0, v1) { // time along the bottom, and where the board is rewound to
   g.fillStyle = css('--line'); g.fillRect(0, h, w, 1); timeAxis(g, v0, v1, w, h + AX / 2 + 1); const x = t => (t - v0) / (v1 - v0) * w;
