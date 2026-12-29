@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -88,7 +90,8 @@ func TestUpdateCheck(t *testing.T) {
 		d.mu.Lock()
 		busy := d.busy
 		d.mu.Unlock()
-		if !busy {
+		// The answer is kept in a file right after; the test's folder can't go before that.
+		if _, err := os.Stat(filepath.Join(h.Store().Dir, "devices.json")); !busy && err == nil {
 			break
 		}
 	}
