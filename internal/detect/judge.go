@@ -17,7 +17,7 @@ import (
 const Rules = 4
 
 const (
-	LanFix     = "Put this PC on the router's 5 or 6 GHz band and give that band a fixed channel. Tuning, Network has the settings."
+	LanFix     = "On Wi-Fi, use the router's 5 or 6 GHz band on a fixed channel. Tuning says which settings fit your network."
 	TrafficFix = "Pause it while you play, or set a limit in its own settings if it has one."
 	HeatFix    = "Raise the fan curve, or lower the power limit a step in the maker's app."
 	fullAt     = 90 // % of the processor in its busiest quarter-second; below this, nobody had to wait for it

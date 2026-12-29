@@ -371,7 +371,7 @@ function lagPage() {
   if (!off.length && shelf === false && !q && nLive) w.append(el('p', 'fine', 'Nothing got in your way more than once this week. Single moments are below.'));
   if (off.length) {
     const cols = [{ k: 'who', t: 'Cause', kind: 'text', of: o => culprit(o.c) }, { t: 'What to do' }, { k: 'n', t: 'Times', kind: 'num', cls: 'r', of: o => o.n }, { k: 'lost', t: 'Lag', kind: 'num', cls: 'r', of: o => o.lost }, { k: 'last', t: 'Last', kind: 'time', cls: 'r', of: o => o.last }];
-    const b = el('div', 'box'); b.append(el('h2', '', 'What got in your way this week'), sortHead('offenders', cols, 'row off hd', redo));
+    const b = el('div', 'box'); b.append(el('h2', '', 'Repeat offenders this week'), sortHead('offenders', cols, 'row off hd', redo));
     for (const o of sorted('offenders', cols, off.slice(0, 8))) { const r = el('button', 'row off'); add(r, icon(o.c.app, o.c.lane), add(el('span', 't'), el('b', '', culprit(o.c)), el('small', '', harm(o))), el('span', 'fix', o.c.fix || '')); cells(r, String(o.n), ms(o.lost), when(o.last)); r.append(chev(false)); r.onclick = () => openIncident(newest(o)); ctx(r, () => lagMenu(o.ids[0])); b.append(r); }
     w.append(b);
   }
@@ -379,11 +379,11 @@ function lagPage() {
   const cols = [{ k: 'cause', t: 'Cause', kind: 'text', of: i => (i.causes[0] || {}).text }, { k: 'what', t: 'What happened', kind: 'text', of: i => i.title + ', ' + i.what }, { k: 'match', t: 'Match', kind: 'num', of: i => i.vote ? (i.vote > 0 ? 4 : 0) : { strong: 3, likely: 2, guess: 1 }[i.conf] || 1 }, { k: 'when', t: 'When', kind: 'time', cls: 'r', of: i => i.t0 }];
   const by = sortOf('lag'), days = !by || by[0] === 'when', box = el('div', 'box'), list = sorted('lag', cols, all); let left = S.lagMost;
   const row = (i, part) => {
-    const c = i.causes[0] || {}, r = el('button', 'row inc' + (part ? ' part' : '')); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', normal(i) ? i.aside : i.title + ', ' + low(i.what))), i.vote ? el('span', 'conf', i.vote > 0 ? 'You: right' : 'You: wrong') : conf(i.conf), el('span', 'w', days ? clock(i.t0) : when(i.t0)), chev(false));
+    const c = i.causes[0] || {}, r = el('button', 'row inc' + (part ? ' part' : '')); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', normal(i) ? i.aside : i.title + ', ' + low(i.what))), i.vote ? el('span', 'conf', i.vote > 0 ? 'You: right' : 'You: wrong') : normal(i) ? el('span', 'conf') : conf(i.conf), el('span', 'w', days ? clock(i.t0) : when(i.t0)), chev(false));
     r.onclick = () => openIncident(i.id); if (!i.old && !i.open) tuck(r, 'lag', [i.id], !i.arch); box.append(ctx(r, () => lagMenu(i))); left--;
   };
   const many = (l, key) => {
-    const i = l[0], c = i.causes[0] || {}, open = S.lagOpen.has(key), r = el('button', 'row inc'), t = l.map(x => x.t0), a = Math.min(...t), b = Math.max(...t); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', `${l.length} times between ${clock(a, false)} and ${clock(b, false)}`)), conf(i.conf), el('span', 'w', clock(i.t0)), chev(open));
+    const i = l[0], c = i.causes[0] || {}, open = S.lagOpen.has(key), r = el('button', 'row inc'), t = l.map(x => x.t0), a = Math.min(...t), b = Math.max(...t); add(r, icon(c.app, c.lane), add(el('span', 't'), el('b', '', c.text)), add(el('span', 't'), el('small', '', `${normal(i) ? i.aside + ', ' : ''}${l.length} times between ${clock(a, false)} and ${clock(b, false)}`)), normal(i) ? el('span', 'conf') : conf(i.conf), el('span', 'w', clock(i.t0)), chev(open));
     r.setAttribute('aria-expanded', String(open)); r.dataset.key = key; r.onclick = () => { open ? S.lagOpen.delete(key) : S.lagOpen.add(key); redo(); const n = $(`#page [data-key="${CSS.escape(key)}"]`); n && n.focus({ preventScroll: true }); }; const can = ids(l);
     if (can.length) tuck(r, 'lag', can, !away); box.append(ctx(r, () => ({ title: { icon: icon(c.app, c.lane), text: c.text || i.title, sub: l.length + ' times' }, items: [{ t: open ? 'Fold away' : 'Show each one', fn: () => r.onclick() }, { t: 'Open the latest', fn: () => openIncident(i.id) }, SEP, { t: `${away ? 'Put back' : 'Archive'} these ${l.length}`, k: away ? '' : 'Delete', off: can.length ? '' : 'They’re too far back for that', fn: () => archive('lag', can, !away) }] }))); left--; if (open) for (const x of l) if (left > 0) row(x, true);
   };

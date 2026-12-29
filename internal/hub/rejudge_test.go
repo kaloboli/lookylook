@@ -114,8 +114,29 @@ func TestReviewKeepsWhatItCorrects(t *testing.T) {
 		{ID: "000000000002", Kind: "net", V: 2, T0: at + 900_000, T1: at + 959_999, Lost: 60_000, Sig: "net||traffic|fox", Causes: causes()},
 		{ID: "000000000003", Kind: "stutter", App: "wow", T0: at - 7200_000, T1: at - 7199_999, Causes: []model.Cause{{Kind: "cpu", App: "wow", Fix: detect.PlayFix}}},
 	}
+	// A photo editor that paused, blamed on the game by the rules before, and one the person said yes to.
+	h.PutApp(model.AppInfo{ID: "c1", Name: "CaptureOne", Kind: "app", First: 1})
+	for i := int64(0); i < 200; i++ {
+		k := model.Tick{T: at + 7200_000 + i*1000, PG: 2, PN: 20, CPU: 30, CPUp: 50, Fg: "c1", Game: "c1", FPS: 3, Cores: make([]uint8, 12), Apps: []model.AppS{{K: "wow", C: 25, P: 31}}}
+		if err := h.store.Add(&k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"000000000004", "000000000005"} {
+		h.incs = append(h.incs, &model.Incident{ID: id, Kind: "stutter", App: "c1", T0: at + 7350_000, T1: at + 7351_000, Worst: 900, Lost: 900, What: "One hitch of 900 ms", Causes: []model.Cause{{Kind: "cpu", App: "wow", Text: "World of Warcraft jumped to 31% of the processor", Score: .6, Fix: detect.GameFix}}})
+	}
+	h.incs[4].Vote = 1
+	defer func() {
+		e, f := h.incs[3], h.incs[4]
+		if e.Counts() || e.Aside == "" || e.Causes[0].App == "wow" || e.Lost != 900 || e.What != "One hitch of 900 ms" {
+			t.Errorf("%+v", e)
+		}
+		if !f.Counts() || f.Causes[0].App != "wow" {
+			t.Errorf("a verdict the person agreed with has changed: %+v", f)
+		}
+	}()
 	h.Rejudge(at + 3600_000)
-	if len(h.incs) != 3 {
+	if len(h.incs) != 5 {
 		t.Fatalf("%d left of 3", len(h.incs))
 	}
 	a, b, c := h.incs[0], h.incs[1], h.incs[2]

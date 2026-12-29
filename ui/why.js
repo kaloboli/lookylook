@@ -55,6 +55,7 @@ async function checkOf(i) {
     for (const k of new Set([lead, 'cpu', 'gpu', 'disk'].filter(k => MEASURE[k]))) { const [n, f, fmt] = MEASURE[k], a = all(was, f), b = all(then, f), c = all(now, f); rows.push([n, a ? fmt(median(a)) : '–', b ? fmt(Math.max(...b)) : '–', c ? fmt(median(c)) : '–']); if (k === lead && a && b) out.jump = [n, median(a), Math.max(...b), fmt]; }
     for (const k of new Set(['frames', lead])) { const m = MEASURE[k]; if (!m) continue; const [n, f, fmt, col] = m, a = all(near, f), b = all(then, f); if (!a || !b || k !== 'frames' && out.jump && out.jump[2] <= out.jump[1] * 1.3) continue; const most = Math.max(...a, k === 'gpu' || k === 'cpu' || k === 'disk' || k === 'vram' ? 100 : 0) || 1; strips.push({ lane: k === 'vram' ? 'gpu' : k, name: n, col, at: near.filter(t => f(t) != null).map(t => [t.t, t.t + 1000, f(t) / most]), say: fmt(Math.max(...b)) }); }
   }
+  if (normal(i)) for (const s of strips) if (s.col === '--lag') s.col = '--ink2'; // orange means lag
   out.say = verdictOn(i, out); return out;
 }
 // It says so when the recording speaks against the verdict, and when it can't tell: how sure, the answer, and the reason for whoever wants it.
