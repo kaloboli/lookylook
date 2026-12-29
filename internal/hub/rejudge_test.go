@@ -66,7 +66,7 @@ func TestExportShowsBothLinks(t *testing.T) {
 	}
 	h.Range(2000, 1000, 10) // a span that ends before it begins must not hurt
 	at := func(m, s int) int64 { return time.Date(2026, 12, 28, 12, m, s, 0, demo.CET).UnixMilli() }
-	b := h.Brief(Ask{From: at(17, 49), To: at(21, 41), Q: "?"})
+	b := h.Brief(at(17, 49), at(21, 41))
 	for _, w := range []string{"Pings lost: 97 of 233 to the internet, 0 of 233 to the router.", "Only one internet address was asked", "| Internet ping | Router ping |", "lost, up to ", "Unstable connection", "% of pings lost over 6 min 16 s", "beyond your router"} {
 		if !strings.Contains(b, w) {
 			t.Errorf("no %q", w)

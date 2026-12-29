@@ -4,7 +4,7 @@ import "testing"
 
 func TestScrub(t *testing.T) {
 	t.Setenv("USERNAME", "Alex")
-	s := newScrubber("DESK-PC", false, []string{"Battle.net", "Wow"})
+	s := newScrubber("DESK-PC", []string{"Battle.net", "Wow"})
 	for in, want := range map[string]string{
 		`Runs from C:\Users\Someone\AppData\x.exe`:       `Runs from C:\Users\(user)\AppData\x.exe`,
 		"Alex's folder on DESK-PC":                       "(user)'s folder on (this PC)",
@@ -19,8 +19,5 @@ func TestScrub(t *testing.T) {
 		if got := s.text(in, 200); got != want {
 			t.Errorf("%q\n got %q\nwant %q", in, got, want)
 		}
-	}
-	if got := newScrubber("", true, nil).text("cdn.example.com", 50); got != "cdn.example.com" {
-		t.Errorf("sites allowed, got %q", got)
 	}
 }

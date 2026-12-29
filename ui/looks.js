@@ -111,7 +111,7 @@ function slider(name, key, m, get, set, drag, done) { // get and set a hue, or w
 // Light bends at the rounded rim of a sheet of glass and passes straight through
 // the flat middle. The map says, for each pixel, how far to the side to look.
 // It's drawn once per size, only for things that float over live content.
-const GLASS = ['#top', '#nav', '#menu', '#pop', '#card', '#claude', '#pill']; let watch = null, glint = 0;
+const GLASS = ['#top', '#nav', '#menu', '#pop', '#card', '#pill']; let watch = null, glint = 0;
 function lensMap(w, h, r, b) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), rim = g.createImageData(w, h), d = im.data, hx = w / 2 - r, hy = h / 2 - r;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
@@ -125,7 +125,7 @@ function lens(e) {
   const w = e.offsetWidth, h = e.offsetHeight, id = 'lens-' + e.id; if (!w || !h || e.lens === w + 'x' + h) return; e.lens = w + 'x' + h;
   const r = Math.min(h / 2, w / 2, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0), b = Math.min(e.id === 'top' ? 10 : 13, h / 2), NS2 = 'http://www.w3.org/2000/svg', mk2 = (t, a) => { const x = document.createElementNS(NS2, t); for (const k in a) x.setAttribute(k, a[k]); return x; };
   let f = document.getElementById(id); if (!f) { f = mk2('filter', { id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB', x: 0, y: 0 }); $('#optics').append(f); }
-  f.setAttribute('width', w); f.setAttribute('height', h); const soft = e.id === 'top' ? 3 : e.id === 'claude' ? 9 : 6;
+  f.setAttribute('width', w); f.setAttribute('height', h); const soft = e.id === 'top' ? 3 : 6;
   const [map, rim] = lensMap(w, h, r, b), pic = (href, result) => mk2('feImage', { href, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result });
   f.replaceChildren(pic(map, 'map'), pic(rim, 'rim'), mk2('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: soft, result: 'soft' }), mk2('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: .5, result: 'clear' }),
     mk2('feDisplacementMap', { in: 'clear', in2: 'map', scale: 84, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }), mk2('feComposite', { in: 'bent', in2: 'rim', operator: 'in', result: 'edge' }), mk2('feMerge', {}), mk2('feColorMatrix', { type: 'saturate', values: 1.45 }));

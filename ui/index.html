@@ -53,7 +53,6 @@
         <button data-view="lanes" title="Every reading on one shared clock">Timeline</button><button data-view="score" title="Each program's six resources over time">By program</button><button data-view="flow" title="Which program is using which resource">Who uses what</button><button data-view="dial" title="The whole PC at a glance">Dial</button>
       </div>
       <button class="ghost" id="pick" aria-haspopup="dialog" aria-expanded="false" aria-label="Choose lanes" title="Choose lanes"><span>Choose </span>lanes</button>
-      <button class="ghost" id="ask" title="Explain what’s shown, with Claude (E)">Explain<span> with Claude</span></button>
       <div class="ranges" role="group" aria-label="Time shown">
         <span id="spans"><button data-span="300">5 min</button><button data-span="1800">30 min</button><button data-span="7200">2 h</button><button data-span="86400">24 h</button><button data-span="604800">7 days</button></span>
         <button id="golive" class="live">Live</button>
@@ -72,7 +71,6 @@
 <main id="page" hidden></main>
 <div id="pop" hidden role="dialog" aria-label="Choose lanes"></div>
 <div id="card" hidden></div>
-<aside id="claude" hidden role="dialog" aria-label="Explain with Claude"></aside>
 <aside id="restyle" hidden aria-label="Looks"></aside>
 <div id="menu" hidden role="menu" tabindex="-1"></div>
 <div id="help" hidden role="dialog" aria-label="Mouse and keyboard"></div>
@@ -86,7 +84,6 @@
 <script src="views.js"></script>
 <script src="menu.js"></script>
 <script src="archive.js"></script>
-<script src="claude.js"></script>
 <script src="pages.js"></script>
 <script src="why.js"></script>
 <script src="devices.js"></script>

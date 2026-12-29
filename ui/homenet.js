@@ -77,11 +77,10 @@ function weekGrid(d) {
 }
 const doorSay = (p, v) => { const d = v.devs.find(x => x.ip === p.to); return `Port ${p.out} (${p.proto}) leads to ${p.to === (v.link || {}).me ? 'this PC' : d ? d.name : p.to}${p.what ? `, for “${p.what}”` : ''}`; };
 const webOf = d => ['router', 'nas', 'printer', 'wifi', 'camera'].includes(d.kind) ? () => window.open('http://' + d.ip, '_blank', 'noopener') : null;
-function homeAsk(d) { const t = S.last ? S.last.t : Date.now(), k = d ? (HOMEK[d.kind] || 'unidentified device').replace(/^(?!TV)./, c => c.toLowerCase()) : ''; return { from: t - 15 * 60e3, to: t, home: d ? d.id : 'all', kind: d ? d.kind : 'router', name: d ? d.name : 'Home network', q: !d ? 'Is my home network healthy, and what should I fix first?' : !d.kind || d.new ? 'What could this device on my home network be, and how do I find out?' : ['look', 'gone'].includes(d.v.state) ? `What’s wrong with this ${k} on my network, and how do I fix it?` : `Is this ${k} on my network doing fine?` }; }
 function homeMenu(d) {
   const router = d.kind === 'router' && S.home.router && S.home.router.id === d.id, open = S.homeOpen.has(d.id);
   return { title: { icon: homeIcon(d.kind), text: d.name, sub: homeWhat(d) }, items: [{ t: open ? 'Fold away' : 'Show details', fn: () => { open ? S.homeOpen.delete(d.id) : S.homeOpen.add(d.id); homeDraw(); } }, { t: 'Rename', off: router ? 'The router keeps its own name' : '', fn: () => { S.renaming = d.id; homeDraw(); } }, { t: d.new ? 'I know this device' : 'Known device', on: !d.new, off: router ? 'It’s your router' : '', fn: () => homeTry('known', d, { n: d.new ? 1 : 0 }, d.new ? 'Marked as known' : 'It counts as new again') }, SEP,
-    { t: 'Tell me when it drops', on: d.always, off: d.personal ? 'Not for phones and other things people carry' : router ? 'LookyLook always tells you' : '', fn: () => homeTry('tell', d, { n: d.always ? -1 : 1 }, d.always ? 'It can drop off quietly now' : 'You’ll hear when it drops') }, { t: 'Ask Claude about it', fn: () => explain(homeAsk(d)) }, { t: router ? 'Open the router’s own page' : 'Open its own page', off: webOf(d) ? '' : 'This kind of device has none', fn: webOf(d) }, { t: 'Search the web for its model', off: d.model || d.maker ? '' : 'It gives no model or maker', fn: () => web([d.maker, d.model].filter(Boolean).join(' ')) }, SEP,
+    { t: 'Tell me when it drops', on: d.always, off: d.personal ? 'Not for phones and other things people carry' : router ? 'LookyLook always tells you' : '', fn: () => homeTry('tell', d, { n: d.always ? -1 : 1 }, d.always ? 'It can drop off quietly now' : 'You’ll hear when it drops') }, { t: router ? 'Open the router’s own page' : 'Open its own page', off: webOf(d) ? '' : 'This kind of device has none', fn: webOf(d) }, { t: 'Search the web for its model', off: d.model || d.maker ? '' : 'It gives no model or maker', fn: () => web([d.maker, d.model].filter(Boolean).join(' ')) }, SEP,
     { t: 'Copy its details', fn: () => copy([d.name, homeWhat(d), d.v.say, d.model, d.ip, d.mac].filter(Boolean).join('\n'), 'Details copied') }, { t: 'Forget it', off: router ? 'You’re connected to it' : '', fn: () => homeTry('forget', d, {}, d.up ? 'Forgotten. It’s still connected, so it comes back as new.' : 'Forgotten') }] };
 }
 function homeDetail(d) {
@@ -100,14 +99,14 @@ function homeDetail(d) {
   if (!router) { fact(d.new ? 'First seen' : 'On this list since', when(d.first)); if (!d.up) fact('Last answer', when(d.seen)); if (d.up && d.asked) fact('Last half hour', d.pings ? `${d.asked} ${d.asked > 1 ? 'checks' : 'check'}, ${d.lost ? d.lost + ' missed' : 'none missed'}${d.worst ? ', slowest ' + ms(d.worst) : ''}` : 'There at every check. It ignores pings, so there’s no answer time.'); }
   for (const p of !router && d.ports || []) fact('Open to the internet', doorSay(p, v));
   const a = el('div', 'acts'); if (d.new) a.append(btn('solid', 'I know this device', () => homeTry('known', d, { n: 1 }, 'Marked as known')));
-  if (!router) a.append(btn('ghost', 'Rename', () => { S.renaming = d.id; homeDraw(); })); if (webOf(d)) a.append(btn('ghost', router ? 'Open the router’s own page' : 'Open its own page', webOf(d))); a.append(btn('ghost', 'Ask Claude about it', () => explain(homeAsk(router ? null : d)))); if (!router && !d.up) a.append(btn('ghost', 'Forget it', () => homeTry('forget', d, {}, 'Forgotten')));
+  if (!router) a.append(btn('ghost', 'Rename', () => { S.renaming = d.id; homeDraw(); })); if (webOf(d)) a.append(btn('ghost', router ? 'Open the router’s own page' : 'Open its own page', webOf(d))); if (!router && !d.up) a.append(btn('ghost', 'Forget it', () => homeTry('forget', d, {}, 'Forgotten')));
   const left = add(el('div'), f); let right = null;
   if (d.personal) right = add(el('div'), el('p', 'fine2', people));
   else if (!router || d.week.some(x => x >= 0)) {
     right = el('div'); if (!router) { const sw = el('button', 'sw'); sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!!d.always)); sw.setAttribute('aria-label', 'Tell me when it drops'); sw.onclick = () => homeTry('tell', d, { n: d.always ? -1 : 1 }); right.append(add(el('div', 'htell'), add(el('span', 't'), el('b', '', 'Tell me when it drops'), el('small', '', d.tell ? 'You chose this' : d.always ? 'On by itself, since it answers around the clock' : d.young ? 'Off for now. Turns itself on if it answers around the clock for a few days.' : 'Off by itself, since it’s often switched off')), sw)); }
     add(right, el('h3', '', 'When it answered, this week'), weekGrid(d)); const dr = d.drops || []; if (dr.length) right.append(add(el('p', 'fine2'), 'Lately: ' + dr.slice(0, 4).map(t => (t < 0 ? 'gone ' : 'back ') + when(Math.abs(t))).join(', ') + '.'));
   }
-  add(o, add(el('div', 'hcols'), left, right), a); return ctx(o, () => homeMenu(d));
+  add(o, add(el('div', 'hcols'), left, right), a.childNodes.length ? a : null); return ctx(o, () => homeMenu(d));
 }
 
 // ---------- the page ----------
@@ -129,7 +128,7 @@ function homeDraw(how) {
   if (!v.sum.on) { f.append(homeStart(v)); pg.scrollTop = top; return; }
   const find = el('input', 'filter'); find.type = 'search'; find.placeholder = 'Find a device'; find.setAttribute('aria-label', find.placeholder); find.value = S.homeFind; find.oninput = () => { S.homeFind = find.value; homeDraw(); };
   const again = btn('ghost', v.busy ? 'Looking' : 'Look again', () => homeTry('look')); again.disabled = v.busy;
-  add(bar, el('span', 'fine2', v.busy ? (v.naming ? `Asking ${n} devices for their names` : `Asking address ${v.done} of ${v.total}`) : v.last ? `All addresses last asked ${ago(Date.now() - v.last)} ago` : ''), find, again, btn('ghost', 'Ask Claude', () => explain(homeAsk())));
+  add(bar, el('span', 'fine2', v.busy ? (v.naming ? `Asking ${n} devices for their names` : `Asking address ${v.done} of ${v.total}`) : v.last ? `All addresses last asked ${ago(Date.now() - v.last)} ago` : ''), find, again);
   if (v.busy && !v.since) { const p = el('div', 'hprog'), i = el('i'); i.style.width = (v.naming ? 100 : v.done / Math.max(1, v.total) * 100) + '%'; f.append(add(p, i)); }
   if (v.relay) f.append(add(el('div', 'box'), el('p', 'empty', 'Your router answers for every address itself, so devices can’t be told apart from here. That’s common on guest networks: join the main one.')));
   const box = el('div', 'box'), q = S.homeFind.trim().toLowerCase(), hit = d => !q || [d.name, homeWhat(d), d.ip, d.mac, d.model].join(' ').toLowerCase().includes(q), bad = d => ['gone', 'look'].includes(d.v.state);

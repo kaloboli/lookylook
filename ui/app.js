@@ -88,7 +88,6 @@ plot.addEventListener('pointerup', e => {
   const x = e.clientX - plot.getBoundingClientRect().left, d = S.dragged; if (S.drag == null) return; S.drag = null; S.dragged = false; used();
   if (d && S.sel) select(S.sel[0], S.sel[1]); else if (!openAt(T(x), 4 / W * (S.view[1] - S.view[0]))) pin(T(x)); plotLag();
 });
-$('#ask').onclick = () => explain(scope());
 
 // ---------- the one line that matters ----------
 // It sits in the header, beside the clock, and in the window's own title, so it also shows in the taskbar.
@@ -196,7 +195,7 @@ function route(keep) {
   $$('#nav a').forEach(x => { if (x.dataset.page === known || (known === 'program' && x.dataset.page === 'programs')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   boardButton(); if (known === 'board') { place(); const rs = S.restore; S.restore = null; if (rs) { lookList(); drawDay(); return restore(rs); } mode(); load(true); side(); lagList(); netList(); lookList(); drawDay(); if (S.openNext) { const n = S.openNext; S.openNext = null; openIncident(n); } return; }
   if (!keep) $('#page').scrollTop = 0;
-  ({ programs: () => usagePage(RES[a] ? a : S.res || 'c'), network: () => { S.netview = ['home', 'programs', 'extensions'].includes(a) ? a : store('netview') || 'programs'; if (a) store('netview', S.netview); S.netview === 'home' ? homePage() : S.netview === 'extensions' ? extPage() : usagePage('n', true); }, program: () => programPage(a, b, keep), lag: lagPage, devices: devicesPage, tuning: tunePage, flags: () => { if (a) { S.flagOpen.set(a, true); S.flagShelf = !!(S.flags.get(a) && put_away(S.flags.get(a))); S.flagAt = a; } flagsPage(); }, log: () => logPage(a), settings: () => { S.setTab = ['look', 'claude', 'keys', 'data'].includes(a) ? a : 'record'; settingsPage(); } })[known]();
+  ({ programs: () => usagePage(RES[a] ? a : S.res || 'c'), network: () => { S.netview = ['home', 'programs', 'extensions'].includes(a) ? a : store('netview') || 'programs'; if (a) store('netview', S.netview); S.netview === 'home' ? homePage() : S.netview === 'extensions' ? extPage() : usagePage('n', true); }, program: () => programPage(a, b, keep), lag: lagPage, devices: devicesPage, tuning: tunePage, flags: () => { if (a) { S.flagOpen.set(a, true); S.flagShelf = !!(S.flags.get(a) && put_away(S.flags.get(a))); S.flagAt = a; } flagsPage(); }, log: () => logPage(a), settings: () => { S.setTab = ['look', 'keys', 'data'].includes(a) ? a : 'record'; settingsPage(); } })[known]();
 }
 addEventListener('hashchange', () => route());
 
@@ -238,7 +237,7 @@ async function boot() {
   const b = await api('/api/boot');
   if (S.version && S.version !== b.version) return location.reload(); // LookyLook was updated while this window was open
   $('#ver').textContent = b.version || '';
-  Object.assign(S, { version: b.version, apps: b.apps, set: b.settings, pc: b.pc, auto: b.autostart, autoNote: b.autostartNote, demo: b.demo, size: b.size, learning: b.learning, last: b.last, claude: b.claude, up: b.update });
+  Object.assign(S, { version: b.version, apps: b.apps, set: b.settings, pc: b.pc, auto: b.autostart, autoNote: b.autostartNote, demo: b.demo, size: b.size, learning: b.learning, last: b.last, up: b.update });
   S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
   if (S.set.bare) bareLinks(); useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
   const to = b.last ? b.last.t : Date.now(); S.ring = await api(`/api/range?from=${to - 905e3}&to=${to}&n=4000`);

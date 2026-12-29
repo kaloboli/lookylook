@@ -21,7 +21,7 @@
 .chosen b,.follow b{display:block}
 .chosen small,.follow small{color:var(--ink2);font-size:12px}
 .chh .ghost{background:var(--panel)}
-.follow{margin-bottom:18px}
+.follow{margin:8px 0 18px}
 .diy2{display:grid;gap:14px;margin-top:14px}
 .diy2 label{display:grid;gap:7px;font-size:12px;color:var(--ink2)}
 .diy2 input{appearance:none;width:100%;height:12px;border-radius:99px;margin:0;cursor:pointer;background:var(--track)}
@@ -53,6 +53,5 @@
 .rsh{flex:none;color:var(--ink3);font-size:12px}
 .nowbox~.lkbare{padding-bottom:18px}
 /* the timeline gets narrower beside the panel than it ever does without it */
-@container pan (max-width:890px){.styling #tools #ask{display:none}}
 :root[data-kind=glass] #restyle{top:72px}
 @container pan (max-width:750px){.styling #tools #pick{display:none}}

@@ -9,29 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"unsafe"
 
 	"lookylook/internal/win"
 )
-
-var pAssocString = win.Dll("shlwapi.dll").NewProc("AssocQueryStringW")
-
-// ClaudeApp tells whether something on this PC opens claude:// links. It only
-// steers the wording: the button works either way.
-func (a *app) ClaudeApp() bool {
-	k, sub := syscall.Handle(0), win.UTF16("claude")
-	if syscall.RegOpenKeyEx(syscall.HKEY_CLASSES_ROOT, sub, 0, syscall.KEY_READ, &k) == nil {
-		syscall.RegCloseKey(k)
-		return true
-	}
-	if pAssocString.Find() != nil {
-		return false
-	}
-	buf := make([]uint16, 512)
-	n := uint32(len(buf))
-	r, _, _ := pAssocString.Call(0x1000, 2, win.At(sub), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n)))
-	return r == 0 && buf[0] != 0
-}
 
 // Show opens a file's folder, a device's properties or a Windows page as the
 // signed-in person, never with LookyLook's own rights.

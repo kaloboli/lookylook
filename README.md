@@ -20,7 +20,7 @@ Task Manager shows what is busy now. By the time you have opened it, the stutter
 
 - It doesn't prove anything. A cause is a judgement based on what happened at the same moment, and it can be wrong.
 - It doesn't speed up your PC by itself, clean anything or close programs.
-- It has no account and no telemetry. Your recordings stay on your PC, unless you ask for an explanation from Claude and send it a stretch yourself. [Privacy and safety](docs/how-it-decides/privacy.md) lists every connection it makes.
+- It has no account and no telemetry. Your recordings stay on your PC. [Privacy and safety](docs/how-it-decides/privacy.md) lists every connection it makes.
 
 ## Installing
 
