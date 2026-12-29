@@ -94,9 +94,9 @@ function needFonts() { if (S.fonts) return; S.fonts = []; api('/api/fonts').then
 
 // ---------- the panel ----------
 function styler() {
-  const p = $('#restyle'); if (!S.styling) return; const a = p.contains(document.activeElement) && document.activeElement, at = a && ['dot', 'slide', 'part', 'pick', 'lane', 'mode', 'adjust'].filter(k => a.dataset[k] != null).map(k => `[data-${k}="${a.dataset[k]}"]`)[0], y = $('.rsb') ? $('.rsb').scrollTop : 0;
+  const p = $('#restyle'); if (!S.styling) return; const a = p.contains(document.activeElement) && document.activeElement, at = a && ['dot', 'slide', 'part', 'pick', 'lane', 'day', 'adjust'].filter(k => a.dataset[k] != null).map(k => `[data-${k}="${a.dataset[k]}"]`)[0], y = $('.rsb') ? $('.rsb').scrollTop : 0;
   const un = btn('ghost', 'Undo', undoLooks), tabs = seg(PARTS, S.styling, v => restyle(v), 'What to change'), day = seg(MODES.map(([k, n]) => [k, k === 'system' ? 'As Windows' : n]), modeNow(), m => step(() => theme(lookNow(), m)), 'Dark or light'); un.disabled = !before.length;
-  [...tabs.children].forEach((b, i) => { b.dataset.part = PARTS[i][0]; }); [...day.children].forEach((b, i) => { b.dataset.mode2 = MODES[i][0]; });
+  [...tabs.children].forEach((b, i) => { b.dataset.part = PARTS[i][0]; }); [...day.children].forEach((b, i) => { b.dataset.day = MODES[i][0]; });
   const body = add(el('div', 'rsb'), ...({ window: windowPart, charts: chartsPart, icons: () => [tiles('icgrid', 'Icons', ICONS, iconsNow(), iconTile, icons)], readings: () => [tiles('amgrid', 'Readings', AMOUNTS, amountsNow(), amountTile, amounts)], font: fontPart }[S.styling]()));
   p.replaceChildren(add(el('header'), el('h2', '', 'Looks'), un, btn('solid', 'Done', () => restyle(null))), day, tabs, body, el('small', 'rsh', 'You can also click a chart, an icon or a number on the Board.')); body.scrollTop = y; if (at) { const e = p.querySelector(at); if (e) e.focus({ preventScroll: true }); }
 }

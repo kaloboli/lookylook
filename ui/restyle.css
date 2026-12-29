@@ -55,3 +55,4 @@
 /* the timeline gets narrower beside the panel than it ever does without it */
 @container pan (max-width:890px){.styling #tools #ask{display:none}}
 :root[data-kind=glass] #restyle{top:72px}
+@container pan (max-width:750px){.styling #tools #pick{display:none}}
