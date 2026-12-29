@@ -226,6 +226,7 @@ async function boot() {
   if (window.mine && !(window.chrome && chrome.webview) && !Object.keys(window.chosen || {}).length) { window.mine = false; api('/api/looks', { looks: Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('bb.'))) }).catch(() => { }); }
   const b = await api('/api/boot');
   if (S.version && S.version !== b.version) return location.reload(); // LookyLook was updated while this window was open
+  $('#ver').textContent = b.version || '';
   Object.assign(S, { version: b.version, apps: b.apps, set: b.settings, pc: b.pc, auto: b.autostart, autoNote: b.autostartNote, demo: b.demo, size: b.size, learning: b.learning, last: b.last, claude: b.claude, up: b.update });
   S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
   useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
