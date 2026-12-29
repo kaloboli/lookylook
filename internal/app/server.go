@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"lookylook"
+	"lookylook/internal/browser"
 	"lookylook/internal/claude"
 	"lookylook/internal/devices"
 	"lookylook/internal/home"
@@ -39,6 +40,7 @@ type Server struct {
 	dv       *devices.Devices
 	home     *home.Net
 	tune     *tune.Tuner
+	browser  *browser.Watch
 	up       *update.Updater
 	port     int
 	secret   string
@@ -60,7 +62,10 @@ func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
 	}
 	if h.Demo() {
 		s.tune = tune.Demo(h)
+		s.browser = browser.Demo(h)
 	} else {
+		s.browser = browser.New(h, browser.Root())
+		go s.browser.Run(h.Quit())
 		s.tune = tune.New(h, tune.System(s.dv.Hardware))
 	}
 	s.tune.RouterOf, s.tune.PCName = s.home.RouterInfo, func() string { return h.PC().Name }
@@ -181,6 +186,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("<!doctype html><title>LookyLook</title><body style='background:#1f262d'>"))
 		return
 	}
+	if r.URL.Path == "/addon" && r.Method == "POST" {
+		s.addon(w, r)
+		return
+	}
 	if !s.allowed(r) {
 		s.lockedOut(w)
 		return
@@ -205,6 +214,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			hd.Set("Content-Type", "font/woff2")
 		}
 		http.FileServer(http.FS(sub)).ServeHTTP(w, r)
+	}
+}
+
+// addon takes what LookyLook's own browser add-on saw. It has a key instead of
+// the cookie, and the key counts once somebody pressed Allow on the page. Web
+// pages can't get here: the X-LookyLook header makes their browser ask first,
+// and nothing answers that.
+func (s *Server) addon(w http.ResponseWriter, r *http.Request) {
+	if o := r.Header.Get("Origin"); o != "" && !strings.HasPrefix(o, "moz-extension://") {
+		http.Error(w, "no", 403)
+		return
+	}
+	var b browser.Report
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512<<10)).Decode(&b); err != nil {
+		http.Error(w, "bad request", 400)
+		return
+	}
+	a, err := s.browser.Hear(b, time.Now().UnixMilli())
+	switch {
+	case errors.Is(err, browser.ErrWait):
+		w.WriteHeader(202)
+	case err != nil:
+		http.Error(w, err.Error(), 400)
+	default:
+		s.json(w, r, a)
 	}
 }
 
@@ -326,6 +360,8 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		s.json(w, r, fontNames())
 	case "/api/net":
 		s.json(w, r, s.home.View(q.Get("watch") == "1"))
+	case "/api/browser":
+		s.json(w, r, s.browser.View(time.Now().UnixMilli()))
 	case "/api/insights":
 		s.json(w, r, h.Insights())
 	case "/api/about":
@@ -386,6 +422,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		if f := h.Flags().SetKnown(b.ID, b.Known); f != nil {
 			h.Cast("flag", f)
 			s.home.FlagKnown(b.ID, b.Known)
+			s.browser.FlagKnown(b.ID, b.Known)
 		}
 	case "/api/looks":
 		if err := s.keepLooks(b.Looks); err != nil {
@@ -425,6 +462,13 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.json(w, r, s.home.View(true))
+		return
+	case "/api/browser":
+		if err := s.browser.Do(b.What, b.ID, b.On, time.Now().UnixMilli()); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		s.json(w, r, s.browser.View(time.Now().UnixMilli()))
 		return
 	case "/api/tune":
 		if err := s.tune.Do(b.What, b.ID, b.Text, int64(b.At), time.Now().UnixMilli()); err != nil {

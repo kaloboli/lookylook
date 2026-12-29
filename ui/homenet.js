@@ -111,7 +111,7 @@ function homeDetail(d) {
 }
 
 // ---------- the page ----------
-const netSeg = v => seg([['programs', 'Programs on this PC'], ['home', 'Devices at home']], v, k => go('network', k), 'What to show');
+const netSeg = v => seg([['programs', 'Programs on this PC'], ['home', 'Devices at home'], ['extensions', 'Browser extensions']], v, k => go('network', k), 'What to show');
 let homeT = 0, homeSig = '';
 async function homePage() {
   clearTimeout(homeT); homeSig = ''; if (!S.home) frame('Network', 'Asking your network.', true); else homeDraw(true);

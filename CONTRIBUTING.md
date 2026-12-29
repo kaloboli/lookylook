@@ -29,6 +29,8 @@ The program starts in `cmd/lookylook`. The Go code is in `internal`, one folder 
 | `internal/detect`, `internal/power` | Finds lag and judges causes; `dropout.go` is the internet part. Watts per program |
 | `internal/flags`, `internal/events`, `internal/know` | What is suspicious, the Windows log, and the lists of known programs and sites |
 | `internal/home` | Devices at home |
+| `internal/browser` | Browser extensions: what Firefox's own files say, and what the add-on reports |
+| `addon/firefox` | The add-on. `watch.js` decides what is a leak and what is noise; `node tools/addon.js` replays browsing through it |
 | `internal/devices` | The hardware list and its drivers |
 | `internal/tune` | Tuning: the suggestions, router guides, before and after |
 | `internal/claude`, `internal/update` | Talking to Claude; finding, fetching and checking a new version |
@@ -56,6 +58,8 @@ The Board is three files: `ui/board.js` has the arrangement, its rules and the l
 
 ## Traps
 
+- Browsers hide one extension's requests from another's `webRequest`. In Firefox `proxy.onRequest` does get them, with the sender and the headers. Chrome has nothing like it.
+- `management.getAll` in Firefox fails while another extension is starting, so the add-on asks again.
 - Two copies share port 47811. A test copy left running makes the next one look broken.
 - After a change to the store or history, check that an older version's recordings still open, and that the previous version can still read the new ones: an update that fails goes back to it.
 - Go keeps memory after a big question unless told otherwise, see `mem.go` in `internal/store`. Measure several times.
