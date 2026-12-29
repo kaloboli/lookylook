@@ -78,7 +78,7 @@ Opening a moment compares the verdict with the rest of the recording. This happe
 | --- | --- |
 | At least 80% of the pings lost over 20 seconds or more, while a program kept receiving from outside the home network for at least 60% of that time | Looks like a false alarm: your internet kept working |
 | The blamed program was busy for less than a fifth of a moment longer than a minute | It is no longer named, and the next cause takes its place |
-| The reading behind the cause rose by more than half, or a percentage went up by more than 10 points to at least 95% | The recording agrees |
+| The reading behind the cause rose by more than half, or a percentage went up by more than 10 points to at least 95%. For the internet: at least 80% of the pings lost and no program kept receiving, or the blamed program was busy for at least half of the moment | The recording agrees |
 | None of these, or a cause that was only a best guess | Not certain |
 
 ## Your yes or no

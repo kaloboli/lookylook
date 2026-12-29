@@ -2,7 +2,7 @@
 
 # Using LookyLook
 
-One page here for each page of the app, in the order you meet them. They describe version 0.6.5. In the app, the tabs run from the Board, through what is in the PC (Programs, Network, Hardware) and what happened (Lag, Flags, Windows log), to what to do about it (Tuning), and then Settings.
+One page here for each page of the app, in the order you meet them. They describe version 0.6.6. In the app, the tabs run from the Board, through what is in the PC (Programs, Network, Hardware) and what happened (Lag, Flags, Windows log), to what to do about it (Tuning), and then Settings.
 
 | When you want to | Read |
 | --- | --- |

@@ -134,7 +134,7 @@ With Bare on, the Board is one page of plain text, and most of what this page de
 | Do this | To |
 | --- | --- |
 | Click the timeline | Go back to that second |
-| Drag across it | Select a stretch, then explain it with Claude or zoom to it |
+| Drag across it | Select a stretch, then explain it with Claude, zoom to it, or see why there is orange in it |
 | Main wheel | Zoom where the pointer is |
 | Thumb wheel, or Shift and the wheel | Move back and forward in time |
 | Side buttons | Back and forward through where you've been, zooms and rewinds included |
