@@ -87,7 +87,10 @@ func TestCarryFromEdge(t *testing.T) {
 	}
 	s.carryLooks(func(string) error { t.Error("Edge was opened a second time"); return nil })
 
-	local := t.TempDir()
+	local, err := os.MkdirTemp("", "window") // WebView2 lets go of it late too
+	if err != nil {
+		t.Fatal(err)
+	}
 	c := exec.Command(exe, "-window", s.Link())
 	c.Env = append(os.Environ(), "LOCALAPPDATA="+local)
 	if err := c.Start(); err != nil {
