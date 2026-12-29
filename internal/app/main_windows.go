@@ -151,8 +151,13 @@ func Main() {
 	updated := flag.Bool("updated", false, "")
 	quietly := flag.Bool("quiet", false, "with -uninstall: ask nothing and keep the recordings")
 	page := flag.String("window", "", "")
+	memtest := flag.Bool("memtest", false, "")
 	flag.Parse()
 
+	if *memtest || strings.Contains(strings.ToLower(filepath.Base(os.Args[0])), "memtest") && *page == "" {
+		memTestMain(!*memtest)
+		return
+	}
 	if *page != "" {
 		if err := runWindow(*page, filepath.Join(dataDir(), "window")); err != nil {
 			if f, e := os.OpenFile(filepath.Join(dataDir(), "window.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644); e == nil {

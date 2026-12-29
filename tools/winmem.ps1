@@ -23,7 +23,7 @@ function Report($when) {
 $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'; Remove-Item $k -ErrorAction SilentlyContinue
 if ($Flags) { New-Item $k -Force | Out-Null; New-ItemProperty $k -Name 'LookyLook.exe' -Value $Flags -Force | Out-Null }
 $p = Start-Process $Exe -ArgumentList '-demo' -PassThru; $h = [IntPtr]::Zero
-for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $h = [W]::FindWindow('LookyLookWindow47811', $null) }
+for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $h = [W]::FindWindow('LookyLookWindow47811', [NullString]::Value) }
 "window $h after $i s"; Start-Sleep $Wait; Report 'open'
 if ($Flags) { $b = Tree | Where-Object { $_.kind -eq 'msedgewebview2.exe' } | Select-Object -First 1; "flags seen: " + ($b.cmd -like "*$(($Flags -split ' ')[0])*") }
 if ($Steps) {
