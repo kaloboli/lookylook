@@ -38,10 +38,11 @@ func TestWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop := make(chan struct{})
-	go demo.New(h).Run(1.5, stop)
+	still := make(chan struct{})
+	go func() { demo.New(h).Run(1.5, stop); close(still) }()
 	go http.Serve(ln, s)
 	defer h.Close()
-	defer close(stop)
+	defer func() { close(stop); <-still }() // or it opens a file again while the folder is being removed
 	link, home := s.Link(), t.TempDir()
 	c := exec.Command(exe, "-window", link)
 	c.Env = append(os.Environ(), "LOCALAPPDATA="+home)
