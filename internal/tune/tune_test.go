@@ -4,9 +4,11 @@ import (
 	"errors"
 	"math"
 	"math/rand"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"lookylook/internal/demo"
 	"lookylook/internal/home"
@@ -471,6 +473,75 @@ func TestMinutesLookBack(t *testing.T) {
 }
 
 // Nobody may be sent into the BIOS without being told about the recovery key first.
+// The time before a change stays for as long as the comparison runs, and no longer.
+func TestBeforeStaysWhileMeasuring(t *testing.T) {
+	const day = int64(86400_000)
+	start := t0 / day * day
+	at := start + 20*day + 7*3600_000 // the change, in the middle of a day
+	r := rand.New(rand.NewSource(3))
+	var l []store.Minute
+	for d := int64(0); d < 80; d++ {
+		base := 100.0
+		if d > 20 {
+			base = 115
+		}
+		l = append(l, play(r, start+d*day+6*3600_000, 90, base)...)
+	}
+	n := tuner(t, &fakeTune{f: perfect()}, l)
+	n.st.Trials = []*Trial{{ID: "x", Title: "x", Area: "play", Metric: "fps", Made: at, At: at, From: at - 14*day, By: "you"}}
+	n.save()
+	look := func(now int64) Result { return n.View(now).Trials[0].Results[0] }
+	files := func() (s []string) {
+		fs, _ := filepath.Glob(filepath.Join(n.h.Store().Dir, "tune", "2*"))
+		for _, f := range fs {
+			s = append(s, filepath.Base(f)[:8])
+		}
+		return
+	}
+	name := func(d int64) string { return time.UnixMilli(start + d*day).UTC().Format("20060102") }
+
+	first := look(at + day)
+	if first.MinsA < 14*60 {
+		t.Fatalf("only %d minutes before the change", first.MinsA)
+	}
+	for d := int64(1); d <= 59; d++ {
+		now := at + d*day
+		if d == 30 { // a restart in between reads the comparison from disk
+			n = New(n.h, &fakeTune{f: perfect()})
+		}
+		n.h.Minutes().Tidy(now)
+		if v := look(now); v.MinsA != first.MinsA || v.A != first.A || v.Band != first.Band || !slices.Equal(v.Before, first.Before) {
+			t.Fatalf("day %d: before is %d minutes at %.2f, and was %d at %.2f", d, v.MinsA, v.A, first.MinsA, first.A)
+		}
+	}
+	end := at + 59*day
+	if v := look(end); v.Say != "better" {
+		t.Errorf("15%% more frames is called %q", v.Say)
+	}
+	// Nothing but the days before the change and the usual 45 is kept.
+	var want []string
+	for d := int64(6); d < 80; d++ {
+		if d <= 20 || d >= 79-45 {
+			want = append(want, name(d))
+		}
+	}
+	if got := files(); !slices.Equal(got, want) {
+		t.Errorf("kept %v\nwant %v", got, want)
+	}
+	// Once it's finished, the result stays and the minutes go.
+	was := look(end)
+	if err := n.Do("keep", "x", "", 0, end); err != nil {
+		t.Fatal(err)
+	}
+	n.h.Minutes().Tidy(end)
+	if got := files(); got[0] != name(79-45) {
+		t.Errorf("minutes from %s are still there", got[0])
+	}
+	if v := look(end); v.MinsA != was.MinsA || v.A != was.A || v.Say != was.Say {
+		t.Error("the finished result changed")
+	}
+}
+
 func TestBiosStepsStartWithTheKey(t *testing.T) {
 	n := 0
 	for _, locked := range []int{-1, 0, 1} {

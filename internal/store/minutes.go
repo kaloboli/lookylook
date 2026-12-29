@@ -67,6 +67,7 @@ type Minutes struct {
 	acc  *minAcc
 	top  float64 // the most this line has carried, fading slowly
 	fill string  // progress of the one-time look back
+	held func() [][2]int64
 }
 
 func NewMinutes(dir string) *Minutes {
@@ -215,7 +216,26 @@ func (m *Minutes) Each(from, to int64, fn func(r *Minute)) {
 	}
 }
 
+// Hold names the spans that Tidy has to leave alone, however old they get.
+func (m *Minutes) Hold(spans func() [][2]int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.held = spans
+}
+
 func (m *Minutes) Tidy(now int64) {
+	m.mu.Lock()
+	held := m.held
+	m.mu.Unlock()
+	keep := map[string]bool{}
+	if held != nil {
+		const day = 86400_000
+		for _, s := range held() {
+			for d := s[0] / day * day; d < s[1]; d += day {
+				keep[time.UnixMilli(d).UTC().Format("20060102")] = true
+			}
+		}
+	}
 	today, cut := time.UnixMilli(now).UTC().Format("20060102"), time.UnixMilli(now).UTC().AddDate(0, 0, -minuteDays).Format("20060102")
 	fs, _ := os.ReadDir(m.dir)
 	for _, f := range fs {
@@ -223,7 +243,7 @@ func (m *Minutes) Tidy(now int64) {
 		if len(n) < 8 || n[0] != '2' {
 			continue
 		}
-		if p := filepath.Join(m.dir, n); n[:8] < cut {
+		if p := filepath.Join(m.dir, n); n[:8] < cut && !keep[n[:8]] {
 			os.Remove(p)
 		} else if n[:8] < today && strings.HasSuffix(n, ".jsonl") {
 			Compress(p)
