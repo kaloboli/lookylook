@@ -2,7 +2,6 @@ package app
 
 import (
 	"compress/gzip"
-	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -20,7 +19,6 @@ import (
 
 	"lookylook"
 	"lookylook/internal/browser"
-	"lookylook/internal/claude"
 	"lookylook/internal/devices"
 	"lookylook/internal/home"
 	"lookylook/internal/hub"
@@ -36,7 +34,6 @@ var uiFS = lookylook.UI
 // itself opened. Everything it serves is read-only apart from its own settings.
 type Server struct {
 	h        *hub.Hub
-	cl       *claude.Client
 	dv       *devices.Devices
 	home     *home.Net
 	tune     *tune.Tuner
@@ -53,7 +50,7 @@ type Server struct {
 }
 
 func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
-	s := &Server{h: h, cl: claude.New(h, claude.KeySealer), dv: devices.New(h), keys: map[string]time.Time{}}
+	s := &Server{h: h, dv: devices.New(h), keys: map[string]time.Time{}}
 	if h.Demo() {
 		s.dv.Demo()
 		s.home = home.Demo(h, home.DemoFound)
@@ -72,9 +69,10 @@ func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
 	go s.tune.Run(h.Quit())
 	s.up = update.New(func(u update.State) { h.Cast("update", u) })
 	go s.up.Run(func() bool { return h.Settings().Updates == "on" }, h.Quit())
-	h.SetHelp(hub.Help{Device: s.dv.Text, Home: s.home.Text, HomeSum: s.home.Report, Closing: s.home.Save})
+	h.SetHelp(hub.Help{HomeSum: s.home.Report, Closing: s.home.Save})
 	go s.home.Run(h.Quit())
 	go store.GiveBack(h.Quit())
+	os.Remove(filepath.Join(h.Store().Dir, "claude.key")) // up to 0.6.6 an API key could be kept here, and nothing uses it now
 	p := filepath.Join(h.Store().Dir, "session.key")
 	if b, err := os.ReadFile(p); err == nil && len(b) == 64 {
 		s.secret, s.before = string(b), true
@@ -284,14 +282,12 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 	num := func(k string) int64 { n, _ := strconv.ParseInt(q.Get(k), 10, 64); return n }
 	switch r.URL.Path {
 	case "/api/boot":
-		auto, autoNote, app := false, "", true
+		auto, autoNote := false, ""
 		if h.Control() != nil {
 			auto, autoNote = h.Control().Autostart()
-			app = h.Control().ClaudeApp()
 		}
 		out := h.State()
 		out["autostart"], out["autostartNote"] = auto, autoNote
-		out["claude"] = s.cl.State(app)
 		out["update"] = s.up.State()
 		s.json(w, r, out)
 	case "/api/range":
@@ -383,19 +379,13 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.json(w, r, h.About(id))
-	case "/api/brief", "/api/asked":
-		a := hub.Ask{From: num("from"), To: num("to"), Focus: q.Get("focus"), About: q.Get("about"), Dev: q.Get("dev"), Home: q.Get("home"), Sites: q.Get("sites") == "1", Q: q.Get("q")}
-		if !a.OK(time.Now().UnixMilli()) {
+	case "/api/brief":
+		from, to := num("from"), num("to")
+		if from <= 0 || to <= from || to-from > 40*86400_000 || from > time.Now().UnixMilli() {
 			http.Error(w, "bad range", 400)
 			return
 		}
-		if r.URL.Path == "/api/asked" {
-			s.json(w, r, s.cl.Past(&a))
-			return
-		}
-		m := hub.ModelOf(h.Settings().Model)
-		b := h.Brief(a)
-		s.json(w, r, map[string]any{"text": b, "cost": claude.Cost(len(b), m), "model": m.Name})
+		s.json(w, r, map[string]any{"text": h.Brief(from, to)})
 	case "/api/licences":
 		s.json(w, r, licences())
 	case "/api/report":
@@ -414,10 +404,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		On     bool              `json:"on"`
 		Vote   int               `json:"vote"`
 		Set    *hub.Settings     `json:"settings"`
-		Key    string            `json:"key"`
 		What   string            `json:"what"`
-		Ask    *hub.Ask          `json:"ask"`
-		More   bool              `json:"more"`
 		Text   string            `json:"text"`
 		Looks  map[string]string `json:"looks"`
 		N      int               `json:"n"`
@@ -513,37 +500,6 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-	case "/api/claude/key":
-		note, err := s.cl.SetKey(r.Context(), b.Key)
-		if err != nil {
-			http.Error(w, err.Error(), 400)
-			return
-		}
-		s.json(w, r, map[string]any{"note": note, "claude": s.cl.State(h.Control() == nil || h.Control().ClaudeApp())})
-		return
-	case "/api/claude/hand", "/api/claude/text", "/api/claude/ask":
-		if b.Ask == nil || !b.Ask.OK(time.Now().UnixMilli()) {
-			http.Error(w, "bad range", 400)
-			return
-		}
-		if b.Ask.Q == "" {
-			http.Error(w, "Type a question first", 400)
-			return
-		}
-		switch r.URL.Path {
-		case "/api/claude/hand":
-			link, _, err := s.cl.Hand(*b.Ask)
-			if err != nil {
-				http.Error(w, err.Error(), 500)
-				return
-			}
-			s.json(w, r, map[string]any{"link": link})
-		case "/api/claude/text":
-			s.json(w, r, map[string]any{"text": s.cl.Text(*b.Ask)})
-		default:
-			s.answer(w, r, *b.Ask, b.More)
-		}
-		return
 	case "/api/settings":
 		if b.Set == nil {
 			http.Error(w, "bad request", 400)
@@ -561,7 +517,6 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		if !(n.Pct >= 1 && n.Pct <= 99.9) {
 			n.Pct = 95
 		}
-		n.Model = hub.ModelOf(n.Model).ID
 		if n.Updates != "on" && n.Updates != "off" {
 			n.Updates = ""
 		}
@@ -610,26 +565,6 @@ func (s *Server) open(what, id string) error {
 		}
 	}
 	return errors.New("Nothing to open")
-}
-
-// answer streams Claude's reply, one JSON object per line.
-func (s *Server) answer(w http.ResponseWriter, r *http.Request, a hub.Ask, more bool) {
-	fl, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "no stream", 500)
-		return
-	}
-	w.Header().Set("Content-Type", "application/x-ndjson")
-	enc := json.NewEncoder(w)
-	send := func(e claude.Piece) { enc.Encode(e); fl.Flush() }
-	send(claude.Piece{"start": true})
-	if err := s.cl.Ask(r.Context(), a, more, send); err != nil && r.Context().Err() == nil {
-		t := err.Error()
-		if errors.Is(err, context.DeadlineExceeded) {
-			t = "Claude took too long to answer. Try again."
-		}
-		send(claude.Piece{"err": t})
-	}
 }
 
 func (s *Server) icon(w http.ResponseWriter, r *http.Request) {

@@ -385,3 +385,12 @@ function drawDial() {
   g.fillStyle = css('--ink2'); g.font = face(13); g.fillText(t.fp ? 'frames a second' : inet(t) > 0 ? 'ms ping' : 'processor', cx, cy + r0 * .38);
 }
 async function loadHour() { if (S.look !== 'dial') return; const now = Date.now(); try { S.hour = await api(`/api/range?from=${now - 3600e3}&to=${now}&n=360`); S.hourStep = 10e3; } catch { } }
+
+// ---------- the buttons on a selection ----------
+function lagButton(a, b) { const l = lagIn(a, b); if (!l.length) return []; const k = btn('solid', l.length > 1 ? `Why ${l.length} lag moments?` : 'Why the orange?', () => l.length > 1 ? whyMenu(l, k) : openIncident(l[0].id)); return [k]; }
+function pill() {
+  const p = $('#pill'), on = S.sel && !S.dragged && S.look === 'lanes'; p.hidden = !on; if (!on) return; const [a, b] = S.sel; if (b < S.view[0] || a > S.view[1]) { p.hidden = true; return; }
+  if (p.dataset.k !== a + '-' + b) { p.dataset.k = a + '-' + b; p.replaceChildren(el('b', '', dur(b - a)), ...lagButton(a, b), btn('ghost', 'Zoom', zoomSel), btn('ghost', 'Clear', () => goLive())); }
+  const w = p.offsetWidth, x = (Math.max(0, X(a)) + Math.min(W, X(b))) / 2; p.style.left = Math.max(4, Math.min(W - w - 4, x - w / 2)) + 'px';
+}
+$('#pill').addEventListener('pointerdown', e => e.stopPropagation()); $('#pill').addEventListener('pointerup', e => e.stopPropagation());

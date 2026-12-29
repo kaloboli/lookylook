@@ -19,7 +19,7 @@ function undoLooks() { if (before.length) { putLooks(before.pop()); styler(); } 
 function restyle(part = 'window', lane) {
   if (!part) { if (!S.styling) return false; S.styling = null; adjusting = false; $('#restyle').hidden = true; document.body.classList.remove('styling'); return true; }
   if (!S.styling) before.length = 0; if (part !== S.styling) adjusting = false; if (lane) laneAt = lane;
-  closeExplain(); closePick(); S.styling = part; $('#restyle').hidden = false; document.body.classList.add('styling'); if (S.page !== 'board') go('board'); arrange(false); styler(); return true;
+  closePick(); S.styling = part; $('#restyle').hidden = false; document.body.classList.add('styling'); if (S.page !== 'board') go('board'); arrange(false); styler(); return true;
 }
 
 // ---------- the sheet of dots ----------

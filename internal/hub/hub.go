@@ -31,7 +31,6 @@ type Settings struct {
 	Welcomed bool    `json:"welcomed"`
 	Price    float64 `json:"price"` // per kWh, 0 when not set
 	Money    string  `json:"money"`
-	Model    string  `json:"model"`   // which Claude answers inside LookyLook
 	Avg      int     `json:"avg"`     // seconds the average looks back while Ctrl is held
 	Pct      float64 `json:"pct"`     // the percentile shown while Alt is held
 	Bare     bool    `json:"bare"`    // the text-only Board, drawn without the graphics card
@@ -89,7 +88,6 @@ type Control interface {
 	SetAutostart(on bool) error
 	OpenUI()
 	Icon(a *model.AppInfo) []byte
-	ClaudeApp() bool
 	Show(what, arg string) error
 	Apply(Settings)
 }
@@ -135,7 +133,6 @@ func New(dir string, demo bool) (*Hub, error) {
 		sources: map[string]*model.SourceState{}, subs: map[chan []byte]bool{}, quit: make(chan struct{}), demo: demo, started: time.Now().UnixMilli(),
 		set: Settings{Ping: true, PingHost: "1.1.1.1", Drivers: true, Keep: 7, OpenUI: true, Avg: 30, Pct: 95, Money: "€"}}
 	st.LoadJSON("settings.json", &h.set)
-	h.set.Model = ModelOf(h.set.Model).ID
 	if h.set.Cap < 200 {
 		h.set.Cap = 1000
 	}

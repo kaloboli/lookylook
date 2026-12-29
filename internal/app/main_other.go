@@ -14,7 +14,6 @@ import (
 	"runtime/pprof"
 	"syscall"
 
-	"lookylook/internal/claude"
 	"lookylook/internal/demo"
 	"lookylook/internal/home"
 	"lookylook/internal/hub"
@@ -25,7 +24,6 @@ func Main() {
 	dir := flag.String("dir", "demo-data", "where to keep recordings")
 	hours := flag.Float64("hours", 1.5, "hours of demo history")
 	flag.Bool("demo", true, "")
-	flag.StringVar(&claude.Server, "api", claude.Server, "stand-in for the Claude API, for tests")
 	flag.BoolVar(&home.DemoFound, "found", true, "start with the home network already known")
 	flag.IntVar(&demo.Busy, "busy", 0, "extra quiet programs, to measure memory under a real load")
 	flag.Parse()

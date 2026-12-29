@@ -395,7 +395,7 @@ button.sl:hover{background:var(--raise)}
   .off,.inc,.ev{grid-template-columns:24px minmax(0,1fr) auto}.off>:nth-child(n+4),.inc>:nth-child(n+4),.ev>:nth-child(n+4){display:none}
 }
 
-/* ---- 1.2: menus, programs in plain words, Claude, devices ---- */
+/* ---- 1.2: menus, programs in plain words, devices ---- */
 body{user-select:none;-webkit-user-select:none}
 .sel,.sel *,input,textarea,.facts dd,.case{user-select:text;-webkit-user-select:text}
 img{-webkit-user-drag:none}
@@ -417,7 +417,6 @@ textarea{font:inherit;color:inherit}
 .more3:hover{background:var(--line2);color:var(--ink)}
 .tr:hover .more3,.tr:focus-visible .more3,.tr:focus-within .more3,.openrow .more3{opacity:1}
 #stage.grab,#stage.grab *{cursor:grabbing!important}
-#ask{padding:6px 13px}
 .ghost,button.solid{white-space:nowrap}
 
 /* programs: what it is under the name */
@@ -466,43 +465,6 @@ textarea{font:inherit;color:inherit}
 #pill .ghost{border-color:transparent}
 #pill .ghost:hover{border-color:var(--line2)}
 
-/* Claude */
-#claude{position:fixed;z-index:45;right:18px;top:58px;bottom:16px;width:min(500px,calc(100vw - 36px));background:var(--panel);border:1px solid var(--line2);border-radius:var(--rad2);box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden}
-#claude header{display:flex;align-items:center;padding:14px 18px 6px}
-#claude header h2{font-size:18px}
-#claude header .ghost{margin-left:auto}
-.exwhat{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:0 18px 12px;color:var(--ink2);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-.exwhat b{color:var(--ink)}
-.exlag{margin-left:auto;color:var(--lag);font-weight:700}
-.exbody{overflow:auto;flex:1;min-height:0;padding:16px 18px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
-.exbody>label:first-child{display:block;font-weight:700;margin-bottom:6px}
-.exbody textarea{width:100%;background:var(--raise);border:1px solid var(--line2);border-radius:var(--rad);padding:10px 12px;resize:vertical;font-size:14px;line-height:1.45;min-height:74px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
-.chips button{padding:6px 13px;border:0;background:var(--raise);border-radius:var(--pill);color:var(--ink2);font-size:12.5px}
-.chips button:hover{color:var(--ink);border-color:var(--ink3)}
-.exsites{display:flex;align-items:center;gap:9px;cursor:pointer;margin-bottom:10px}
-.exsites input{width:16px;height:16px;accent-color:var(--s1)}
-.exsee summary{cursor:pointer;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2);list-style:none;width:max-content}
-.exsee summary:hover{color:var(--ink)}
-.exsee pre{font:12px/1.5 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--page);border-radius:var(--rad);padding:12px;margin-top:8px;max-height:320px;overflow:auto;scrollbar-width:thin}
-.exgo{display:flex;gap:8px;margin:16px 0 4px;flex-wrap:wrap}
-.exgo .solid{padding:8px 18px}
-.exbody .fine{padding:8px 0 0;line-height:1.5}
-.exbody h3{font-size:16px;margin:0 0 6px}
-.asked{font-weight:700;font-size:15px;margin:0 0 10px;padding-top:4px;white-space:pre-wrap}
-.answer+.asked{border-top:1px solid var(--line);padding-top:16px;margin-top:6px}
-.answer{font-size:14px;line-height:1.6;margin-bottom:14px}
-.answer p{margin-bottom:10px}
-.answer ul,.answer ol{padding-left:20px;margin-bottom:10px}
-.answer li{margin-bottom:5px}
-.answer h3{font-size:14.5px;margin:12px 0 4px}
-.answer code{font:12.5px Consolas,"Cascadia Mono",monospace;background:var(--raise);padding:1px 5px;border-radius:3px}
-.answer .lnk{color:var(--ink);font-variant-numeric:tabular-nums}
-.exerr{background:var(--raise);border-radius:var(--rad);padding:11px 14px;margin-top:6px}
-.follow{display:flex;gap:8px;margin-top:8px}
-.follow input,.keyf input{flex:1;min-width:0;background:var(--raise);border:1px solid var(--line2);border-radius:var(--rads);padding:7px 10px}
-.keyf{display:flex;gap:8px;width:250px}
-
 /* devices */
 .dv{grid-template-columns:36px minmax(0,1.25fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(130px,.7fr) 14px}
 .ic.dev{width:36px;height:36px}
@@ -534,7 +496,7 @@ a.ghost{display:inline-block}
 .keys2 dd{color:var(--ink2)}
 @media (max-width:1700px){.knowing{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:1250px){.dv{grid-template-columns:36px minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,.7fr) 14px}.dv>:nth-child(5){display:none}}
-@media (max-width:760px){.knowing{grid-template-columns:minmax(0,1fr)}.dv{grid-template-columns:36px minmax(0,1fr) 14px}.dv>:nth-child(3),.dv>:nth-child(4),.dv>:nth-child(5){display:none}.helpcols{grid-template-columns:minmax(0,1fr)}#claude{right:0;left:0;width:auto;top:auto;height:80vh;bottom:0}.acard{padding-left:16px}}
+@media (max-width:760px){.knowing{grid-template-columns:minmax(0,1fr)}.dv{grid-template-columns:36px minmax(0,1fr) 14px}.dv>:nth-child(3),.dv>:nth-child(4),.dv>:nth-child(5){display:none}.helpcols{grid-template-columns:minmax(0,1fr)}.acard{padding-left:16px}}
 
 /* ---- 1.3: the home network ---- */
 .panel>header .lnk{font-size:12.5px;white-space:nowrap}

@@ -56,8 +56,6 @@ func (h *Hub) SetControl(c Control) { h.ctl = c }
 
 // Help is what other parts add to the hub's own texts, and do when it closes.
 type Help struct {
-	Device  func(id string) string // one device of the PC in words, for Claude
-	Home    func(id string) string // the home network in words, for Claude
 	HomeSum func() string
 	Closing func()
 }

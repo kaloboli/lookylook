@@ -15,35 +15,8 @@ import (
 	"lookylook/internal/store"
 )
 
-// The brief is a stretch of the recording written out for Claude to read. It is
-// the only thing Explain hands over, and the person can read it first.
-
-type Ask struct {
-	From  int64  `json:"from"`
-	To    int64  `json:"to"`
-	Focus string `json:"focus,omitempty"` // program the question is about
-	About string `json:"about,omitempty"` // lag moment the question is about
-	Dev   string `json:"dev,omitempty"`   // device the question is about
-	Home  string `json:"home,omitempty"`  // the home network, or one device on it
-	Sites bool   `json:"sites,omitempty"` // name websites and services
-	Q     string `json:"q"`
-}
-
-const maxQuestion = 600
-
-func (a *Ask) OK(now int64) bool {
-	a.Q = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r < 32 && r != '\n' {
-			return ' '
-		}
-		return r
-	}, a.Q))
-	if r := []rune(a.Q); len(r) > maxQuestion {
-		a.Q = string(r[:maxQuestion])
-	}
-	return a.From > 0 && a.To > a.From && a.To-a.From <= 40*86400_000 && a.From <= now &&
-		(a.Focus == "" || model.HexID.MatchString(a.Focus)) && (a.About == "" || model.HexID.MatchString(a.About)) && (a.Dev == "" || model.HexID.MatchString(a.Dev)) && (a.Home == "" || a.Home == "all" || model.HexID.MatchString(a.Home))
-}
+// The brief is a stretch of the recording written out as text, for Copy the
+// recording as text. Names, addresses and websites are taken out first.
 
 // ---- taking private details out ----
 
@@ -62,12 +35,11 @@ var homeFlags = map[string]string{"home-new": "A new device joined the home netw
 type scrubber struct {
 	words []*regexp.Regexp
 	repl  []string
-	sites bool            // names of websites may stay
 	keep  map[string]bool // program names that look like websites
 }
 
-func newScrubber(pc string, sites bool, apps []string) *scrubber {
-	s := &scrubber{sites: sites, keep: map[string]bool{}}
+func newScrubber(pc string, apps []string) *scrubber {
+	s := &scrubber{keep: map[string]bool{}}
 	word := func(w, r string) {
 		if len([]rune(w)) >= 3 {
 			s.words = append(s.words, regexp.MustCompile(`(?i)(^|[^\p{L}\p{N}])`+regexp.QuoteMeta(w)+`($|[^\p{L}\p{N}])`))
@@ -101,14 +73,12 @@ func (s *scrubber) text(t string, most int) string {
 	t = reSID.ReplaceAllString(t, "(user)")
 	t = reIP6.ReplaceAllString(t, "(address)")
 	t = reIP4.ReplaceAllString(t, "(address)")
-	if !s.sites {
-		t = reHost.ReplaceAllStringFunc(t, func(m string) string {
-			if l := strings.ToLower(m); s.keep[l] || l == "asp.net" {
-				return m
-			}
-			return "(website)"
-		})
-	}
+	t = reHost.ReplaceAllStringFunc(t, func(m string) string {
+		if l := strings.ToLower(m); s.keep[l] || l == "asp.net" {
+			return m
+		}
+		return "(website)"
+	})
 	for i, w := range s.words {
 		t = w.ReplaceAllString(t, s.repl[i])
 	}
@@ -116,14 +86,6 @@ func (s *scrubber) text(t string, most int) string {
 		t = string(r[:most-1]) + "…"
 	}
 	return t
-}
-
-func (s *scrubber) lines(t string) string {
-	var b strings.Builder
-	for _, l := range strings.Split(strings.TrimSpace(t), "\n") {
-		b.WriteString("- " + s.text(l, 300) + "\n")
-	}
-	return b.String()
 }
 
 // ---- reading the recording ----
@@ -314,8 +276,7 @@ func spanText(ms int64) string {
 }
 
 // Brief writes the recording between two moments out as text.
-func (h *Hub) Brief(a Ask) string {
-	from, to := a.From, a.To
+func (h *Hub) Brief(from, to int64) string {
 	if now := time.Now().UnixMilli(); to > now {
 		to = now
 	}
@@ -334,7 +295,7 @@ func (h *Hub) Brief(a Ask) string {
 	var incs []model.Incident
 	week := map[string]int{}
 	for _, i := range h.incs {
-		if i.T1 >= from && i.T0 <= to || i.ID == a.About {
+		if i.T1 >= from && i.T0 <= to {
 			incs = append(incs, *i)
 		}
 		if i.T0 > to-7*86400_000 && i.T0 <= to+7*86400_000 {
@@ -342,7 +303,7 @@ func (h *Hub) Brief(a Ask) string {
 		}
 	}
 	h.mu.RUnlock()
-	sc := newScrubber(pc.Name, a.Sites, names)
+	sc := newScrubber(pc.Name, names)
 	name := func(id string) string { return sc.text(h.AppName(id), 60) }
 
 	days := time.UnixMilli(from).Format("2006-01-02") != time.UnixMilli(to).Format("2006-01-02")
@@ -376,9 +337,7 @@ func (h *Hub) Brief(a Ask) string {
 	p("- \"Slowest disk request\", \"driver hold-up\", \"whole-PC freeze\" and \"slowest frame\" are the worst single case in that stretch, not averages. Above roughly 50 ms a person can feel them.\n")
 	p("- \"Before\" is the %s just before. A program's \"usual\" is the range it stays in 80%% of the time it runs, learned on this PC.\n", spanText(gap))
 	p("- Power per program is a share of the measured watts, so an estimate. Lag causes are LookyLook's own automatic guesses and can be wrong.\n")
-	if !a.Sites {
-		p("- Websites and services were left out by the owner of the PC.\n")
-	}
+	p("- Websites and services are left out.\n")
 	p("- User names, the PC's name and network addresses were taken out.\n")
 	if len(dead) > 0 {
 		p("- Not measured on this PC right now: %s. A missing reading is not a zero.\n", strings.Join(dead, ", "))
@@ -387,16 +346,6 @@ func (h *Hub) Brief(a Ask) string {
 
 	os := pc.OS
 	p("## The PC\n\n%s, %s (%d threads), %s, %d GB memory\n\n", os, model.FirstNonEmpty(sc.text(pc.CPU, 80), "processor not named"), pc.Cores, model.FirstNonEmpty(sc.text(pc.GPU, 80), "graphics card not named"), pc.RAM)
-	if a.Dev != "" && h.help.Device != nil {
-		if t := h.help.Device(a.Dev); t != "" {
-			p("## The part the question is about\n\n%s\n", sc.lines(t))
-		}
-	}
-	if a.Home != "" && h.help.Home != nil {
-		if t := h.help.Home(a.Home); t != "" {
-			p("## The home network\n\nEvery device was asked directly by this PC. Phones and laptops are only counted, names were taken out, and how much each device downloads can't be seen from a PC.\n\n%s\n", sc.lines(t))
-		}
-	}
 	if len(pts) == 0 {
 		p("## Nothing was recorded\n\nThe PC was off, asleep or not recording for all of this stretch.\n\n</recording>\n")
 		return b.String()
@@ -421,21 +370,13 @@ func (h *Hub) Brief(a Ask) string {
 	shownInc := incs
 	if len(shownInc) > 12 {
 		worst := append([]model.Incident(nil), incs...)
-		sort.SliceStable(worst, func(i, j int) bool {
-			if (worst[i].ID == a.About) != (worst[j].ID == a.About) {
-				return worst[i].ID == a.About
-			}
-			return worst[i].Lost > worst[j].Lost
-		})
+		sort.SliceStable(worst, func(i, j int) bool { return worst[i].Lost > worst[j].Lost })
 		shownInc = worst[:12]
 		sort.Slice(shownInc, func(i, j int) bool { return shownInc[i].T0 < shownInc[j].T0 })
 		p("%d in all. The 12 that cost the most time:\n\n", len(incs))
 	}
 	for _, i := range shownInc {
 		p("- %s, %s. %s.", clock(i.T0), sc.text(i.Title, 120), sc.text(i.What, 160))
-		if i.ID == a.About {
-			p(" THE QUESTION IS ABOUT THIS ONE.")
-		}
 		p("\n")
 		for n, c := range i.Causes {
 			if n > 2 {
@@ -586,9 +527,6 @@ func (h *Hub) Brief(a Ask) string {
 		if blamed[k] {
 			x.rank += 1
 		}
-		if k == a.Focus {
-			x.rank += 10
-		}
 		list = append(list, x)
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -598,9 +536,6 @@ func (h *Hub) Brief(a Ask) string {
 		return list[i].k < list[j].k
 	})
 	p("## Programs, the ones that mattered most first\n\n")
-	if a.Focus != "" {
-		p("The question is about %s.\n\n", name(a.Focus))
-	}
 	covered := 0.0
 	for i := range rows {
 		covered += float64(max(rows[i].S, 1))
@@ -705,12 +640,7 @@ func (h *Hub) Brief(a Ask) string {
 	p("## Step by step\n\n")
 	h.steps(&b, pts, rows, from, to, 44, clock, name)
 	near := append([]model.Incident(nil), incs...)
-	sort.SliceStable(near, func(i, j int) bool {
-		if (near[i].ID == a.About) != (near[j].ID == a.About) {
-			return near[i].ID == a.About
-		}
-		return near[i].Lost > near[j].Lost
-	})
+	sort.SliceStable(near, func(i, j int) bool { return near[i].Lost > near[j].Lost })
 	if to-from > 90_000 {
 		for i, in := range near {
 			if i > 2 {
@@ -730,7 +660,7 @@ func (h *Hub) Brief(a Ask) string {
 	var links []string
 	h.hist.mu.Lock()
 	for i, x := range list {
-		if i > 5 && x.k != a.Focus && !blamed[x.k] {
+		if i > 5 && !blamed[x.k] {
 			continue
 		}
 		for r := 0; r < model.NRes; r++ {
@@ -755,32 +685,6 @@ func (h *Hub) Brief(a Ask) string {
 	h.hist.mu.Unlock()
 	if len(links) > 0 {
 		p("## What usually moves together on this PC\n\nLearned over days, not just from this stretch. A strong hint, not proof of cause.\n\n%s\n\n", strings.Join(links, "\n"))
-	}
-
-	if a.Sites {
-		m := map[string]map[string][2]float64{}
-		for i := range rows {
-			collectSites(m, rows[i].N)
-		}
-		var out []string
-		for _, x := range list {
-			sl := siteList(m[x.k])
-			if len(sl) == 0 || len(out) >= 14 {
-				continue
-			}
-			var s []string
-			for i, q := range sl {
-				if i > 7 {
-					s = append(s, fmt.Sprintf("%d more", len(sl)-8))
-					break
-				}
-				s = append(s, fmt.Sprintf("%s (%s received, %s sent)", sc.text(q.S, 80), model.FmtBytes(q.I), model.FmtBytes(q.O)))
-			}
-			out = append(out, "- "+name(x.k)+": "+strings.Join(s, ", "))
-		}
-		if len(out) > 0 {
-			p("## Websites and services\n\n%s\n\n", strings.Join(out, "\n"))
-		}
 	}
 
 	// the Windows log
