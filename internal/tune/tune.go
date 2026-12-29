@@ -240,7 +240,22 @@ func New(h *hub.Hub, io IO) *Tuner {
 	if io != nil {
 		io.Listen(t.st.Air)
 	}
+	h.Minutes().Hold(t.held)
 	return t
+}
+
+// held is the time before every change that is still being measured. Without it
+// the side to compare with would shrink once the minutes in it are old enough to
+// be deleted. A finished one has its results and needs them no longer.
+func (t *Tuner) held() (l [][2]int64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, tr := range t.st.Trials {
+		if tr.At != 0 && tr.End == 0 {
+			l = append(l, [2]int64{tr.From, tr.At})
+		}
+	}
+	return
 }
 
 func (t *Tuner) save() { t.h.Store().SaveJSON("tune.json", &t.st) }
