@@ -306,8 +306,11 @@ func (s *Sim) Tick(t int64) *model.Tick {
 	cn("discord.exe", "rotterdam.discord.media", "198.51.100.40", 50004, true, apps["discord.exe"].I, apps["discord.exe"].O, 0)
 	cn("steam.exe", "cache1-ams1.steamcontent.com", "203.0.113.9", 443, false, apps["steam.exe"].I, apps["steam.exe"].O, 0)
 	cn("Spotify.exe", "audio-ak.spotifycdn.com", "203.0.113.77", 443, false, apps["Spotify.exe"].I, 0, 0)
-	cn("chrome.exe", "www.wowhead.com", "198.51.100.8", 443, false, apps["chrome.exe"].I*.7, 2100, 0)
-	cn("chrome.exe", "i.ytimg.com", "198.51.100.91", 443, true, apps["chrome.exe"].I*.3, 900, 0)
+	cn("chrome.exe", "www.wowhead.com", "198.51.100.8", 443, false, apps["chrome.exe"].I*.4, 2100, 0)
+	cn("chrome.exe", "dualstack.n.sni.global.fastly.net", "198.51.100.61", 443, false, apps["chrome.exe"].I*.2, 300, 0)
+	cn("chrome.exe", "cdnjs.cloudflare.com", "198.51.100.62", 443, false, apps["chrome.exe"].I*.1, 200, 0)
+	cn("chrome.exe", "forum.example.com", "198.51.100.63", 443, false, apps["chrome.exe"].I*.05, 100, 0)
+	cn("chrome.exe", "i.ytimg.com", "198.51.100.91", 443, true, apps["chrome.exe"].I*.25, 900, 0)
 	cn("MapSniffer.exe", "", "203.0.113.200", 8443, false, 120, apps["MapSniffer.exe"].O, 0)
 	return k
 }

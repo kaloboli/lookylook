@@ -153,7 +153,7 @@ function netPanel(p, src) {
     add(r, icon(o.k), add(el('span', 't'), el('b', '', app(o.k).name), el('small', '', (s.length === 1 && app(o.k).name.includes(s[0].s) ? 'its own servers' : siteText(s)) + (o.r ? ', ' + ms(o.r) + ' away' : ''))), el('span', 'w', arrows(o)), chev(open)); r.setAttribute('aria-expanded', String(open)); r.title = open ? 'Fold away' : 'Show each service'; ctx(r, () => appMenu(o.k, 'n'));
     r.onclick = () => { if (feeds) p.open.clear(); open ? p.open.delete(o.k) : p.open.add(o.k); pick(p, open ? null : { app: o.k }); netList(); }; out.push(r);
     if (open) {
-      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k)), el('span', '', q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
+      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k)), siteName(q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
       add(d, link('Open its history', () => go('program', o.k, 'n'))); out.push(d);
     }
   }

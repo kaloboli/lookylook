@@ -1,6 +1,38 @@
 package know
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"lookylook"
+)
+
+// Every name SiteOf can give from its lists has a line in ui/names.js.
+func TestNamesExplained(t *testing.T) {
+	b, err := lookylook.UI.ReadFile("ui/names.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		if name, what, ok := strings.Cut(strings.TrimSpace(l), "|"); ok && !strings.HasPrefix(l, "`") {
+			if said[name] || what == "" || len(what) > 75 {
+				t.Errorf("%s: said twice, empty or too long (%d)", name, len(what))
+			}
+			said[name] = true
+		}
+	}
+	want := append([]string{unnamed, SiteOf("", "192.168.1.1")}, owners().names...)
+	for _, s := range serviceOf {
+		want = append(want, s)
+	}
+	for _, s := range want {
+		if !said[s] {
+			t.Errorf("%s has no explanation in ui/names.js", s)
+			said[s] = true
+		}
+	}
+}
 
 func TestSites(t *testing.T) {
 	for _, c := range [][3]string{
