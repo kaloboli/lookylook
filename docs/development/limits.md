@@ -31,10 +31,6 @@ The largest limit is testing: most readings were built and tested with stand-ins
 - Bare on a PC with a graphics card. Check first: how much memory it saves there
 - Telling lost pings from an outage on a real connection. Check first: that pings dropped on the way raise nothing, and that pulling the network cable is still reported
 
-## Known fault
-
-The data that Tuning compares is deleted after 45 days, so the “before” side of a change shrinks from day 31 on.
-
 ## Traps for whoever works on it
 
 | Trap | What to know |

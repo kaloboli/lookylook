@@ -53,4 +53,4 @@ A change begun before 1.5.5 for a recurring lag cause is still measured by how o
 
 Settings are read 20 seconds after start and then every hour. That is how a change made in the BIOS or in Windows is noticed.
 
-> Known fault: the minute data is deleted after 45 days, so for a change older than a month the “before” side slowly shrinks.
+The numbers from before a change are kept for as long as it's being measured. Once you keep, undo or forget it, those older than 45 days are deleted. The result of a change you keep or undo stays.
