@@ -28,6 +28,7 @@ import (
 	"lookylook/internal/decode"
 	"lookylook/internal/demo"
 	"lookylook/internal/hub"
+	"lookylook/internal/mini"
 	"lookylook/internal/model"
 	"lookylook/internal/record"
 	"lookylook/internal/update"
@@ -44,6 +45,7 @@ type app struct {
 	state int // 0 unknown, 1 on, 2 off
 	quit  sync.Once
 	bare  atomic.Bool // how the window was last asked to draw
+	mini  *mini.Window
 }
 
 func say(text string) {
@@ -263,7 +265,11 @@ func Main() {
 	}
 	a := &app{h: h, s: s}
 	a.bare.Store(h.Settings().Bare)
+	a.mini = mini.New(h, a.OpenUI, func() { a.setMode("full") }, a.showing)
+	// Nobody is asked when Windows or an update started it: it comes back as it was.
+	s.greeting(*background || *noui)
 	h.SetControl(a)
+	inMini := a.showMini()
 	stop := make(chan struct{})
 	if *pretend {
 		go demo.New(h).Run(1.5, stop)
@@ -279,7 +285,7 @@ func Main() {
 		}
 	}
 	go http.Serve(ln, s)
-	if !*noui && (!*background || h.Settings().OpenUI) {
+	if !*noui && !inMini && (!*background || h.Settings().OpenUI) {
 		if *background {
 			time.AfterFunc(8*time.Second, a.OpenUI) // let the desktop settle first
 		} else {
@@ -293,6 +299,7 @@ func Main() {
 
 func (a *app) close() {
 	a.quit.Do(func() {
+		a.mini.Set(false)
 		if a.r != nil {
 			a.r.Stop()
 		}
@@ -309,10 +316,44 @@ func (a *app) Apply(s hub.Settings) {
 	if a.bare.Swap(s.Bare) != s.Bare {
 		go a.reopen()
 	}
+	a.showMini()
 	if a.r != nil {
 		a.r.Apply(s)
 	}
 }
+
+// showMini opens or closes the mini window, whichever the settings say. While the
+// welcome screen is still asking, there is none.
+func (a *app) showMini() bool {
+	on := a.h.Settings().Mode == "mini" && !a.s.greet()
+	a.mini.Set(on)
+	return on
+}
+
+func (a *app) setMode(m string) {
+	n := a.h.Settings()
+	n.Mode = m
+	a.h.KeepSettings(n)
+}
+
+// showing says whether the whole LookyLook is on the screen. The mini window
+// waits while it is, and comes back when it's closed or minimised.
+func (a *app) showing() bool {
+	h, _, _ := pFindWindow.Call(win.At(win.UTF16(windowClass(a.s.address()))), 0)
+	if h == 0 {
+		return false
+	}
+	r, _, _ := pIsIconic.Call(h)
+	return r == 0
+}
+
+func (a *app) closeWindow() {
+	if h, _, _ := pFindWindow.Call(win.At(win.UTF16(windowClass(a.s.address()))), 0); h != 0 {
+		pPostMsg.Call(h, 0x10, 0, 0)
+	}
+}
+
+func (a *app) Dress(c map[string]string) { a.mini.Dress(c) }
 
 func (a *app) Icon(i *model.AppInfo) []byte {
 	if i.Path == "" || a.r == nil {
@@ -579,6 +620,16 @@ func (a *app) tray() {
 						say(model.UpFirst(err.Error()))
 					}
 				}()
+			case 4:
+				a.s.greeting(true)
+				if a.h.Settings().Mode == "mini" {
+					a.setMode("full")
+				} else {
+					a.setMode("mini")
+					a.closeWindow()
+				}
+			case 5:
+				a.mini.SetThrough(false)
 			case 3:
 				pNotify.Call(2, win.Addr(nid))
 				pPostQuit.Call(0)
@@ -624,6 +675,12 @@ func (a *app) tray() {
 func (a *app) menu(hwnd uintptr) {
 	mn, _, _ := pMkMenu.Call()
 	pAppendMenu.Call(mn, 0, 1, win.At(win.UTF16("Open LookyLook")))
+	inMini := a.h.Settings().Mode == "mini"
+	pAppendMenu.Call(mn, uintptr(model.B2i(inMini))*8, 4, win.At(win.UTF16("Mini window")))
+	if inMini && a.mini.Through() {
+		pAppendMenu.Call(mn, 0, 5, win.At(win.UTF16("Let the mini window take clicks again")))
+	}
+	pAppendMenu.Call(mn, 0x800, 0, 0)
 	if a.r != nil {
 		fl := uintptr(0)
 		if a.state == 1 {

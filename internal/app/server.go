@@ -46,6 +46,7 @@ type Server struct {
 	opened   time.Time
 	before   bool // recordings from an earlier start were here already
 	looksMu  sync.Mutex
+	greeted  bool // the choice between normal and mini was made since the start, or isn't asked for
 	carrying sync.Mutex
 }
 
@@ -95,6 +96,20 @@ func NewServer(h *hub.Hub) (*Server, net.Listener, error) {
 	return s, ln, nil
 }
 
+// greet says whether the welcome screen is due.
+func (s *Server) greet() bool {
+	n := s.h.Settings()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return n.Mode == "" || n.Ask && !s.greeted
+}
+
+func (s *Server) greeting(done bool) {
+	s.mu.Lock()
+	s.greeted = done
+	s.mu.Unlock()
+}
+
 // Link makes a single-use address for a new window.
 func (s *Server) Link() string {
 	k := model.RandHex(16)
@@ -108,6 +123,9 @@ func (s *Server) Link() string {
 	s.mu.Unlock()
 	return fmt.Sprintf("http://127.0.0.1:%d/in?k=%s", s.port, k)
 }
+
+// address is that of the page itself, without a key.
+func (s *Server) address() string { return fmt.Sprintf("http://127.0.0.1:%d/", s.port) }
 
 func (s *Server) cookie() string { return fmt.Sprintf("lookylook%d", s.port) }
 
@@ -161,7 +179,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/in" {
 		home := "/"
-		if s.h.Settings().Bare {
+		if s.greet() {
+			home = "/?start"
+		} else if s.h.Settings().Bare {
 			home = "/bare.html"
 		}
 		k := r.URL.Query().Get("k")
@@ -289,6 +309,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 		out := h.State()
 		out["autostart"], out["autostartNote"] = auto, autoNote
 		out["update"] = s.up.State()
+		out["greet"] = s.greet()
 		s.json(w, r, out)
 	case "/api/range":
 		n := int(num("n"))
@@ -411,6 +432,7 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		At     float64           `json:"at"`
 		IDs    []string          `json:"ids"`
 		Boards json.RawMessage   `json:"boards"`
+		Dyes   map[string]string `json:"dyes"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&b); err != nil {
 		http.Error(w, "bad request", 400)
@@ -427,6 +449,23 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 		if err := s.keepLooks(b.Looks); err != nil {
 			http.Error(w, "Couldn't keep them", 500)
 			return
+		}
+	case "/api/mode": // how LookyLook is shown, and whether to ask at every start
+		if b.What != "full" && b.What != "mini" {
+			http.Error(w, "bad request", 400)
+			return
+		}
+		if b.What == "mini" && h.Control() == nil {
+			http.Error(w, "The mini window needs Windows", 400)
+			return
+		}
+		s.greeting(true)
+		n := h.Settings()
+		n.Mode, n.Ask = b.What, b.On
+		h.KeepSettings(n)
+	case "/api/dress":
+		if h.Control() != nil {
+			h.Control().Dress(b.Dyes)
 		}
 	case "/api/boards":
 		if !h.KeepBoards(b.Boards) {
@@ -524,6 +563,8 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "That needs to be an address such as 1.1.1.1", 400)
 			return
 		}
+		was := h.Settings()
+		n.Mode, n.Ask = was.Mode, was.Ask // these have a way of their own, and a page may hold old ones
 		h.KeepSettings(n)
 	default:
 		http.NotFound(w, r)

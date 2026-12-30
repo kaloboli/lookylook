@@ -33,6 +33,9 @@ func TestWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	n := h.Settings()
+	n.Mode = "full" // or the welcome screen comes first, which TestModes is about
+	h.KeepSettings(n)
 	s, ln, err := NewServer(h)
 	if err != nil {
 		t.Fatal(err)

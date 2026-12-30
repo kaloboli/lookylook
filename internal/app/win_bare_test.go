@@ -72,7 +72,8 @@ func TestBare(t *testing.T) {
 		b, _ := exec.Command("powershell", "-NoProfile", "-Command", s).CombinedOutput()
 		return strings.TrimSpace(string(b))
 	}
-	look := func(name string) string { // how Edge was started, with a picture and what it takes
+	call("POST", "/api/mode", []byte(`{"what":"full"}`)) // past the welcome screen
+	look := func(name string) string {                   // how Edge was started, with a picture and what it takes
 		time.Sleep(25 * time.Second)
 		ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $r=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $r.Width,$r.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location,[System.Drawing.Point]::Empty,$r.Size); $b.Save('` + filepath.Join(out, name+".png") + `')`)
 		t.Log(name, ps(`$p=Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ? CommandLine -like '*LookyLook*'; $s=0; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ? {$p.ProcessId -contains $_.IDProcess} | % {$s+=$_.WorkingSetPrivate}; "$(@($p).Count) Edge processes, $([math]::Round($s/1MB,1)) MB"`))

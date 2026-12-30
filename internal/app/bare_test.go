@@ -23,7 +23,7 @@ func TestBareSignIn(t *testing.T) {
 	link := func() string { l := s.Link(); return l[strings.Index(l, "/in"):] }
 	for _, bare := range []bool{false, true} {
 		n := s.h.Settings()
-		n.Bare = bare
+		n.Bare, n.Mode = bare, "full"
 		s.h.KeepSettings(n)
 		want := "/"
 		if bare {
