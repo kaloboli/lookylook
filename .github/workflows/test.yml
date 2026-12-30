@@ -1,46 +1,16 @@
 name: Test
+# A trial on this branch only: which of GitHub's machines start.
 on:
   push:
-    branches: [main, "try/**"]
-  pull_request:
-permissions:
-  contents: read
+    branches: ["try/runners"]
+permissions: {}
 jobs:
-  test:
+  probe:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04, ubuntu-22.04, ubuntu-24.04-arm, windows-2022, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.5"
-          cache: false
-      - run: go vet ./...
-      - run: go test ./...
-      - run: node tools/layout.js
-      - run: node tools/addon.js
-      - name: Open the real window and work its buttons
-        if: runner.os == 'Windows'
-        run: |
-          mkdir pictures
-          $env:LOOKYLOOK_WINDOW = "$PWD\pictures"
-          go test -count=1 -v -run "TestWindow|TestCarryFromEdge|TestBare|TestModes" ./internal/app
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go test -count=1 -v -run "TestMini|TestPictures" ./internal/mini
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go test -count=1 -v -run TestOwnWindow ./internal/record
-      - name: Keep the pictures
-        if: always() && runner.os == 'Windows'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: window
-          path: pictures
-          retention-days: 5
-      - run: go vet . && go test .
-        shell: bash
-        working-directory: tools/release
+      - run: echo started
