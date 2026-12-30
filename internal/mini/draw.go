@@ -59,7 +59,7 @@ func (s *sheet) dot(x, y int, c rgb, a float32) {
 	mix(&p[3], 255)
 }
 
-func hyp(x, y float32) float32 { return float32(math.Hypot(float64(x), float64(y))) }
+func hyp(x, y float32) float32 { return float32(math.Sqrt(float64(x*x + y*y))) }
 
 // away is how far a point is outside a rounded box, negative inside.
 func away(px, py, x, y, w, h, r float32) float32 {
@@ -69,7 +69,12 @@ func away(px, py, x, y, w, h, r float32) float32 {
 
 func (s *sheet) box(x, y, w, h, r float32, c rgb, a float32) {
 	for j := int(y); j < int(y+h+1); j++ {
+		flat := float32(j) >= y+r+1 && float32(j) <= y+h-r-2 // no corner in this row
 		for i := int(x); i < int(x+w+1); i++ {
+			if (flat || float32(i) >= x+r+1 && float32(i) <= x+w-r-2 && float32(j) >= y+1 && float32(j) <= y+h-2) && float32(i) >= x+1 && float32(i) <= x+w-2 {
+				s.dot(i, j, c, a)
+				continue
+			}
 			s.dot(i, j, c, a*max(0, min(.5-away(float32(i)+.5, float32(j)+.5, x, y, w, h, r), 1)))
 		}
 	}
@@ -78,7 +83,15 @@ func (s *sheet) box(x, y, w, h, r float32, c rgb, a float32) {
 // rim draws the line around a rounded box, on its inside.
 func (s *sheet) rim(x, y, w, h, r, thick float32, c rgb, a float32) {
 	for j := int(y); j < int(y+h+1); j++ {
+		in := thick + 2 // where a row has only its two ends to draw
+		if float32(j) < y+r+1 || float32(j) > y+h-r-2 {
+			in = r + 1
+		}
+		mid := float32(j) >= y+thick+2 && float32(j) <= y+h-thick-3
 		for i := int(x); i < int(x+w+1); i++ {
+			if mid && float32(i) > x+in && float32(i) < x+w-in-2 {
+				i = int(x + w - in - 2)
+			}
 			d := away(float32(i)+.5, float32(j)+.5, x, y, w, h, r)
 			s.dot(i, j, c, a*max(0, min(.5-d, 1))*max(0, min(d+thick+.5, 1)))
 		}
@@ -99,14 +112,18 @@ func (s *sheet) lines(pts [][2]float32, thick float32, c rgb) {
 	for _, p := range pts {
 		lx, ly, hx, hy = min(lx, p[0]), min(ly, p[1]), max(hx, p[0]), max(hy, p[1])
 	}
+	var close []int
 	for x := int(lx - thick - 1); x <= int(hx+thick+1); x++ {
+		close = close[:0] // the pieces that can reach this column
+		for i := 1; i < len(pts); i++ {
+			if a, b := pts[i-1], pts[i]; min(a[0], b[0])-thick-1 <= float32(x)+.5 && max(a[0], b[0])+thick+1 >= float32(x)+.5 {
+				close = append(close, i)
+			}
+		}
 		for y := int(ly - thick - 1); y <= int(hy+thick+1); y++ {
 			px, py, near := float32(x)+.5, float32(y)+.5, float32(1e9)
-			for i := 1; i < len(pts); i++ {
+			for _, i := range close {
 				a, b := pts[i-1], pts[i]
-				if min(a[0], b[0])-thick-1 > px || max(a[0], b[0])+thick+1 < px {
-					continue
-				}
 				dx, dy := b[0]-a[0], b[1]-a[1]
 				t := float32(0)
 				if l := dx*dx + dy*dy; l > 0 {

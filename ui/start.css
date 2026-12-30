@@ -28,3 +28,4 @@
 /* the button in the corner that shrinks the window to the mini one */
 .framed #frame button[data-do=mini] svg{width:12px;height:12px}
 @media (max-height:620px){#start{padding:44px 24px 16px}.greet{width:min(560px,100%)}.greet h1{font-size:23px;margin:6px 0 18px}.greet>img{width:36px;height:36px}.greet .way{padding-bottom:12px}.greet .way>b{margin-top:10px;font-size:16px}.greet .ask{margin-top:16px}}
+.starting #frame [data-do=mini]{display:none}

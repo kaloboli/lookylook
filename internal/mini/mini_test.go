@@ -200,3 +200,12 @@ func TestRowsAndColoursFromOutside(t *testing.T) {
 		t.Errorf("took %v", c)
 	}
 }
+
+func BenchmarkDraw(b *testing.B) {
+	v := show(past(60, func(i int, t *model.Tick) { t.CPU, t.GpuT, t.CpuW = float32(i*7919%23), 60, 40 }), Fresh())
+	l := arrange(blocks{}, v, Fresh(), 96)
+	s := &sheet{l.w, l.h, make([]byte, l.w*l.h*4)}
+	for range b.N {
+		draw(s, blocks{}, v, Fresh(), l, 96, "")
+	}
+}

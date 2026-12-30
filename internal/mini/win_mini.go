@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"lookylook/internal/hub"
+	"lookylook/internal/store"
 	"lookylook/internal/win"
 )
 
@@ -237,10 +238,16 @@ func (w *Window) beat() {
 	if want := style&^0x20 | uintptr(b2i(p.Through))*0x20; want != style {
 		pSetStyle.Call(w.hwnd, ^uintptr(19), want)
 	}
-	v := look(w.h, p, time.Now().UnixMilli())
-	if w.visible && v.t == w.v.t && v.say == w.v.say && w.dpi == w.dpiNow() {
+	now, t := time.Now().UnixMilli(), int64(0)
+	w.h.Recent(func(r *store.Recent) {
+		if !r.Empty() {
+			t = r.Last.T
+		}
+	})
+	if w.visible && t == w.v.t && w.dpi == w.dpiNow() && (now-t <= 6000 || w.v.quiet) {
 		return
 	}
+	v := look(w.h, p, now)
 	w.v = v
 	w.paint()
 	if !w.visible {

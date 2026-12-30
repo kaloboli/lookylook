@@ -98,6 +98,7 @@ async function boot() {
 { // the column heads sort
   const tr = $('#apps thead').insertRow(); for (const [k, u] of Object.entries(USES)) { const th = document.createElement('th'), b = document.createElement('button'); th.className = k === 'use' ? '' : 'n'; b.textContent = u[0]; b.title = k === 'use' ? 'Heaviest first' : 'Most first'; b.setAttribute('aria-pressed', String(k === by)); b.onclick = () => { by = k; for (const x of tr.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); programs(); }; th.append(b); tr.append(th); }
 }
+$('#mini').hidden = !host; $('#mini').onclick = async () => { try { await post('/api/mode', { what: 'mini', on: !!set.ask }); tell('close'); } catch (e) { note(e.message); } };
 $('#leave').onclick = async () => { try { await post('/api/settings', { settings: { ...set, bare: false } }); if (!host) location.href = '/'; else note('Opening again.'); } catch (e) { note(e.message); } };
 $('#find').oninput = e => { find = e.target.value; if (last) programs(); };
 document.addEventListener('visibilitychange', draw);
