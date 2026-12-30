@@ -1,5 +1,6 @@
 // Runs before anything is drawn, so a light theme never flashes dark first and
 // text never changes size after it appears.
+if (location.search === '?start') document.documentElement.classList.add('starting'); // the welcome screen is next, so don't show the Board first
 if (window.chrome && chrome.webview) document.documentElement.classList.add('framed'); // our own window, without a title bar
 try { // choices made in Edge before LookyLook had a window of its own, see carry.go
   window.mine = localStorage.length > 0; if (!mine) for (const [k, v] of Object.entries(window.chosen || {})) localStorage.setItem(k, v);

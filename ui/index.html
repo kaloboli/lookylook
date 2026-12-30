@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="icons.css">
 <link rel="stylesheet" href="restyle.css">
+<link rel="stylesheet" href="start.css">
 <script src="chosen.js"></script>
 <script src="early.js"></script>
 </head>
@@ -36,7 +37,8 @@
   <a href="#tuning" data-page="tuning">Tuning</a>
   <a href="#settings" data-page="settings">Settings <b id="nsrc" hidden title="A source isn't working"></b></a>
 </nav>
-<div id="frame" hidden><i title=""></i><button data-do="minimise" aria-label="Minimise" title="Minimise"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button><button data-do="maximise" aria-label="Maximise" title="Maximise"><svg viewBox="0 0 10 10"><path class="one" d="M1.7.5h6.6a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H1.7A1.2 1.2 0 0 1 .5 8.300V1.700A1.2 1.2 0 0 1 1.700.5z"/><path class="two" d="M1.500 2.500h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM2.800.5h4.900A1.800 1.800 0 0 1 9.500 2.300v4.900"/></svg></button><button data-do="close" aria-label="Close" title="Close. Recording carries on"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.500.5l-9 9"/></svg></button></div>
+<div id="frame" hidden><i title=""></i><button data-do="mini" aria-label="Mini window" title="Shrink to the mini window, always on top"><svg viewBox="0 0 12 12"><path d="M4.500 10.500h-2a1.500 1.500 0 0 1-1.500-1.500V3a1.500 1.500 0 0 1 1.500-1.500h7A1.500 1.500 0 0 1 11 3v2.500M7 8h4v3H7z"/></svg></button><button data-do="minimise" aria-label="Minimise" title="Minimise"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button><button data-do="maximise" aria-label="Maximise" title="Maximise"><svg viewBox="0 0 10 10"><path class="one" d="M1.7.5h6.6a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H1.7A1.2 1.2 0 0 1 .5 8.300V1.700A1.2 1.2 0 0 1 1.700.5z"/><path class="two" d="M1.500 2.500h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM2.800.5h4.900A1.800 1.800 0 0 1 9.500 2.300v4.900"/></svg></button><button data-do="close" aria-label="Close" title="Close. Recording carries on"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.500.5l-9 9"/></svg></button></div>
+<div id="start" role="dialog" aria-modal="true" aria-label="Welcome"></div>
 <div id="welcome" hidden>
   <p>Start recording whenever Windows starts, so past lag can always be explained?</p>
   <button class="solid" id="wyes">Start with Windows</button><button class="ghost" id="wno">Not now</button>
@@ -98,6 +100,7 @@
 <script src="panels.js"></script>
 <script src="arrange.js"></script>
 <script src="calm.js"></script>
+<script src="start.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

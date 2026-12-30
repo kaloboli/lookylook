@@ -309,12 +309,12 @@ body{background-image:var(--wall);background-attachment:fixed}
 #frame button:focus-visible{outline-offset:-3px}
 #frame svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.1;stroke-linecap:round}
 #frame .two,.filled #frame .one{display:none}.filled #frame .two{display:inline}
-#frame i{position:fixed;top:0;left:0;right:138px;height:5px;cursor:n-resize}.filled #frame i{display:none}
-.framed #top{app-region:drag;-webkit-app-region:drag;padding-right:152px;height:50px}
+#frame i{position:fixed;top:0;left:0;right:184px;height:5px;cursor:n-resize}.filled #frame i{display:none}
+.framed #top{app-region:drag;-webkit-app-region:drag;padding-right:198px;height:50px}
 .framed :is(#top a,#top button,#top nav,#frame,#frame i,#frame button,#menu,#pop,#help,#card){app-region:no-drag;-webkit-app-region:no-drag}
-.framed[data-kind=glass] #top{margin-right:146px;padding-right:20px;height:52px}
+.framed[data-kind=glass] #top{margin-right:192px;padding-right:20px;height:52px}
 @media (max-width:1400px){.framed #top{position:sticky;top:0;z-index:30;background:var(--page)}
-  .framed[data-kind=glass] #top{top:0;margin:0;height:50px;padding:0 152px 0 20px;border-radius:0;background:var(--g-top)}.framed[data-kind=glass] #top::after{display:none}.framed[data-kind=glass] :is(#board,#page){padding-top:12px}
+  .framed[data-kind=glass] #top{top:0;margin:0;height:50px;padding:0 198px 0 20px;border-radius:0;background:var(--g-top)}.framed[data-kind=glass] #top::after{display:none}.framed[data-kind=glass] :is(#board,#page){padding-top:12px}
   .framed .right{flex:none}}
 @media (min-width:1401px){[data-kind=glass] #frame button{height:72px}}
 @media (max-width:760px){.framed #top{height:auto}}

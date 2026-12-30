@@ -241,6 +241,7 @@ async function boot() {
   S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
   if (S.set.bare) bareLinks(); useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
   const to = b.last ? b.last.t : Date.now(); S.ring = await api(`/api/range?from=${to - 905e3}&to=${to}&n=4000`);
+  if (b.greet) welcome(); else starting(false);
   S.since = b.oldest || (S.ring[0] && S.ring[0].t) || Date.now(); loadDay(); loadHour(); lookList(); loadInsights(); setTimeout(loadDevices, 2500); loadHome().catch(() => { });
 }
 function connect() {
@@ -255,6 +256,6 @@ function done() { $('#welcome').hidden = true; setTimeout(updateBar, 50); S.set.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.last) { rangeT = 0; if (S.page === 'board') { load(true); side(); lagList(); lookList(); } } });
 new ResizeObserver(() => { if (S.page === 'board') { paint(); drawDay(); } }).observe($('#stage'));
 setInterval(loadDay, 120e3); setInterval(loadHour, 10e3); setInterval(() => { if (!document.hidden) loadInsights(); }, 20e3);
-{ $('meta[name=theme-color]').content = css('--page'); frameTone(); optics(); }
+{ $('meta[name=theme-color]').content = css('--page'); frameTone(); optics(); dressMini(); }
 buildLanes(); mode();
 document.fonts.load('13px ' + css('--font')).finally(() => boot().then(() => { route(); setLook(['score', 'flow', 'dial'].includes(store('look')) ? store('look') : 'lanes'); connect(); }).catch(e => { console.error(e); $('#lost').hidden = false; setTimeout(() => location.reload(), 4000); }));

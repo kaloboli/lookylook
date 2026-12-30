@@ -45,7 +45,7 @@ function nextCharts(d) {
 
 const modeNow = () => { const m = store('mode'); return MODES.some(x => x[0] === m) ? m : 'dark'; }, isDark = () => root.dataset.mode !== 'light';
 function theme(v, m) {
-  if (m) store('mode', m); m = modeNow(); root.dataset.theme = v; root.dataset.kind = kindOf(v); root.dataset.mode = m === 'system' ? (daylight.matches ? 'light' : 'dark') : m; store('theme', v); dye(root); { const e = $('meta[name=theme-color]'); if (e) e.content = css('--page'); } frameTone(); optics(); styler();
+  if (m) store('mode', m); m = modeNow(); root.dataset.theme = v; root.dataset.kind = kindOf(v); root.dataset.mode = m === 'system' ? (daylight.matches ? 'light' : 'dark') : m; store('theme', v); dye(root); { const e = $('meta[name=theme-color]'); if (e) e.content = css('--page'); } frameTone(); optics(); styler(); dressMini();
   if (!S.last) return; if (S.page === 'board') { paint(); drawDay(); side(); lagList(); lookList(); } else if (S.page === 'settings') { const y = $('#page').scrollTop, a = document.activeElement, at = a && (a.dataset.look ? `[data-look="${a.dataset.look}"]` : a.dataset.hue ? `[data-hue="${a.dataset.hue}"]` : a.dataset.slide && `[data-slide=${a.dataset.slide}]`); settingsPage(); $('#page').scrollTop = y; const e = at && $(at); if (e) e.focus({ preventScroll: true }); } else route(true);
 }
 function setMode(m) { const was = modeNow(); if (m === was) return; theme(lookNow(), m); toast(m === 'system' ? `Same as Windows, ${isDark() ? 'dark' : 'light'} now` : MODES.find(x => x[0] === m)[1], () => theme(lookNow(), was)); }
@@ -53,6 +53,10 @@ const flipMode = () => setMode(isDark() ? 'light' : 'dark');
 daylight.addEventListener('change', () => { if (modeNow() === 'system') theme(lookNow()); });
 function nextLook(d) { const was = lookNow(), own = was.startsWith('mine-'), i = own ? LOOKS.findLastIndex(l => l[2] === kindOf(was)) + (d < 0) : LOOKS.findIndex(l => l[0] === was), n = LOOKS[(i + d + LOOKS.length) % LOOKS.length]; // your own comes after its kind's five
   theme(n[0]); toast(n[1], () => theme(was)); }
+
+// The mini window is drawn by the recorder, so it's told the colours, as the page really shows them.
+let dressQ; const solidOf = (() => { const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); return (...l) => { g.clearRect(0, 0, 1, 1); for (const c of l) { g.fillStyle = c; g.fillRect(0, 0, 1, 1); } return '#' + [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => v.toString(16).padStart(2, '0')).join(''); }; })();
+function dressMini() { clearTimeout(dressQ); dressQ = setTimeout(() => api('/api/dress', { dyes: Object.fromEntries(['panel', 'ink', 'ink2', 'lag', 'ok', 'r-c', 'r-g', 'r-m', 'r-d', 'r-n', 'r-x'].map(k => [k, solidOf(css('--page'), css('--' + k))])) }).catch(() => { }), 400); }
 
 // ---------- Bare: the Board as text (bare.html) ----------
 // Our own window closes and opens again, because Edge only reads how it should draw when it starts.

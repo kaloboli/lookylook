@@ -35,6 +35,8 @@ type Settings struct {
 	Pct      float64 `json:"pct"`     // the percentile shown while Alt is held
 	Bare     bool    `json:"bare"`    // the text-only Board, drawn without the graphics card
 	Updates  string  `json:"updates"` // look for new versions: "on", "off", or "" when not asked yet
+	Mode     string  `json:"mode"`    // "full" or "mini", or "" when not chosen yet
+	Ask      bool    `json:"ask"`     // choose between them at every start
 }
 
 // RecordedBy takes the PC that is recorded, and where its frame times can be had.
@@ -90,6 +92,7 @@ type Control interface {
 	Icon(a *model.AppInfo) []byte
 	Show(what, arg string) error
 	Apply(Settings)
+	Dress(colours map[string]string)
 }
 
 type Hub struct {
