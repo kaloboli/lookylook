@@ -38,7 +38,7 @@ jobs:
         if: always() && runner.os == 'Windows'
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($f in Get-ChildItem pictures -Filter m*.png) {
+          foreach ($f in Get-ChildItem pictures\* -Include m*.png,1-open.png) {
             $i=[System.Drawing.Image]::FromFile($f.FullName); $m="$PWD\\p.jpg"; $i.Save($m,[System.Drawing.Imaging.ImageFormat]::Jpeg); $i.Dispose()
             "PIC $($f.BaseName)"; $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($m)); for($k=0;$k -lt $b.Length;$k+=4000){ "B64 "+$b.Substring($k,[Math]::Min(4000,$b.Length-$k)) }
           }

@@ -550,11 +550,23 @@ type gdi struct {
 	pad   *bitmap // white text on black: how white a pixel is says how covered it is
 	fonts map[fontKey][2]int
 	first uintptr
-	wide  map[string]int
+	wide  map[inkKey]int
+	done  map[inkKey]inked
+}
+
+type inkKey struct {
+	s    string
+	px   int
+	bold bool
+}
+
+type inked struct {
+	cover []byte
+	w, h  int
 }
 
 func newGDI() *gdi {
-	g := &gdi{pad: newBitmap(640, 96), fonts: map[fontKey][2]int{}, wide: map[string]int{}}
+	g := &gdi{pad: newBitmap(640*fine, 64*fine), fonts: map[fontKey][2]int{}, wide: map[inkKey]int{}, done: map[inkKey]inked{}}
 	pTextCol.Call(g.pad.dc, 0xffffff)
 	pBackMode.Call(g.pad.dc, 1)
 	return g
@@ -602,14 +614,19 @@ func (g *gdi) extent(s string) int {
 	return int(sz[0])
 }
 
+// fine is how much larger letters are drawn than they are shown. GDI bends small
+// letters to whole pixels, which makes them and the space between them uneven.
+// Drawn large and scaled down they keep their shape.
+const fine = 4
+
 func (g *gdi) width(s string, px int, bold bool) int {
-	k := string(rune(px)) + string(rune(48+b2i(bold))) + s
+	k := inkKey{s, px, bold}
 	if n, ok := g.wide[k]; ok {
 		return n
 	}
-	g.use(px, bold)
-	n := g.extent(s)
-	if len(g.wide) > 500 {
+	g.use(px*fine, bold)
+	n := (g.extent(s) + fine - 1) / fine
+	if len(g.wide) > 400 {
 		clear(g.wide)
 	}
 	g.wide[k] = n
@@ -617,21 +634,35 @@ func (g *gdi) width(s string, px int, bold bool) int {
 }
 
 func (g *gdi) ink(s string, px int, bold bool) ([]byte, int, int) {
-	mid, height := g.use(px, bold)
-	half := max(mid, height-mid) + 1
-	w, h := min(g.extent(s)+1, g.pad.w), min(half*2, g.pad.h)
-	for y := range h {
-		clear(g.pad.pix[y*g.pad.w*4:][:w*4])
+	k := inkKey{s, px, bold}
+	if d, ok := g.done[k]; ok { // most of it is the same every second
+		return d.cover, d.w, d.h
+	}
+	mid, height := g.use(px*fine, bold)
+	half := (max(mid, height-mid) + fine) / fine
+	w, h := min(g.width(s, px, bold), g.pad.w/fine), min(half*2, g.pad.h/fine)
+	g.use(px*fine, bold)
+	for y := range h * fine {
+		clear(g.pad.pix[y*g.pad.w*4:][:w*fine*4])
 	}
 	u, _ := syscall.UTF16FromString(s)
-	pTextOut.Call(g.pad.dc, 0, uintptr(half-mid), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1))
+	pTextOut.Call(g.pad.dc, 0, uintptr(h*fine/2-mid), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1))
 	pFlush.Call()
-	out := make([]byte, w*h)
-	for y := range h {
-		for x := range w {
-			out[y*w+x] = g.pad.pix[(y*g.pad.w+x)*4+1]
+	sum := make([]int, w*h)
+	for y := range h * fine {
+		row := g.pad.pix[y*g.pad.w*4:]
+		for x := range w * fine {
+			sum[y/fine*w+x/fine] += int(row[x*4+1])
 		}
 	}
+	out := make([]byte, w*h)
+	for i, n := range sum {
+		out[i] = byte(n / (fine * fine))
+	}
+	if len(g.done) > 200 {
+		clear(g.done)
+	}
+	g.done[k] = inked{out, w, h}
 	return out, w, h
 }
 

@@ -45,7 +45,7 @@ func TestModes(t *testing.T) {
 	}
 	full, small := func() uintptr { return find("LookyLookWindow47811") }, func() uintptr { return find(mini.Class) }
 	shot := func(name string) {
-		ps := `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $r=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $r.Width,$r.Height; $g=[System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.Location,[System.Drawing.Point]::Empty,$r.Size,[System.Drawing.CopyPixelOperation]'SourceCopy,CaptureBlt'); $b.Save('` + filepath.Join(out, name+".png") + `')`
+		ps := `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $r=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $r.Width,$r.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location,[System.Drawing.Point]::Empty,$r.Size); $b.Save('` + filepath.Join(out, name+".png") + `')`
 		if b, err := exec.Command("powershell", "-NoProfile", "-Command", ps).CombinedOutput(); err != nil {
 			t.Logf("picture %s: %v %s", name, err, b)
 		}
