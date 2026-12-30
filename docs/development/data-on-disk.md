@@ -16,7 +16,7 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 | `roll/YYYYMMDD.jsonl` | A line a minute for the whole PC | 30 days, or longer if seconds are kept longer |
 | `min/` | A line a minute for each program | 8 days |
 | `hour/` | A line an hour for each program | 120 days |
-| `tune/YYYYMMDD.jsonl` | The numbers Tuning compares, a line a minute | 45 days |
+| `tune/YYYYMMDD.jsonl` | The numbers Tuning compares, a line a minute | 45 days. Days from before a change stay longer, until you keep, undo or forget it |
 | `inc/<id>.json` | The frames around a lag moment | With its moment |
 | `icons/<id>.png` | Program icons | Until the folder is deleted |
 | `lag/<time>.jsonl.gz` | The oldest lag moments, 500 to a file, without their frames. A thousand take about 100 KB. Since 1.5.1 | Never deleted. The Lag page reads back the newest 5,000 or so |
