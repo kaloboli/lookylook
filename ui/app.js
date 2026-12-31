@@ -156,14 +156,14 @@ function netList() { const l = on('net'); if (!l.length) return; const src = con
 function netPanel(p, src) {
   if (!p.seen) return; const then = S.pin != null || S.sel || S.open, m = new Map(), got = given(p); p.when.textContent = then || CALM.mode ? whenText() : 'last 10 seconds';
   if (got) src = src.filter(got.dev ? c => got.dev.includes(c.a) : got.site ? c => siteOf(c) === got.site : c => c.k === got.app);
-  for (const c of src) { let o = m.get(c.k); if (!o) m.set(c.k, o = { k: c.k, i: 0, o: 0, r: 0, s: new Map() }); o.i += c.ei; o.o += c.eo; o.r = Math.max(o.r, c.r || 0); if (c.ai != null) { o.i = c.ai; o.o = c.ao; } const n = siteOf(c), q = o.s.get(n) || { s: n, i: 0, o: 0, n: 0 }; q.i += c.ei; q.o += c.eo; q.n++; o.s.set(n, q); }
+  for (const c of src) { let o = m.get(c.k); if (!o) m.set(c.k, o = { k: c.k, i: 0, o: 0, r: 0, s: new Map() }); o.i += c.ei; o.o += c.eo; o.r = Math.max(o.r, c.r || 0); if (c.ai != null) { o.i = c.ai; o.o = c.ao; } const n = siteOf(c), q = o.s.get(n) || { s: n, i: 0, o: 0, n: 0, at: new Map() }; q.i += c.ei; q.o += c.eo; q.n++; if (n === NONAME && c.a && c.a !== n) q.at.set(c.a, (q.at.get(c.a) || 0) + c.ei + c.eo); o.s.set(n, q); }
   const l = [...m.values()].sort((a, b) => b.i + b.o - a.i - a.o), out = [], arrows = x => (x.o > x.i ? '↑ ' : '↓ ') + rate(Math.max(x.i, x.o)), feeds = feeding(p);
   for (const o of l.slice(0, 20)) {
     const s = [...o.s.values()].sort((a, b) => b.i + b.o - a.i - a.o), open = p.open.has(o.k), r = el('button', 'row netrow' + (picked(p, 'app', o.k) ? ' picked' : ''));
     add(r, icon(o.k), add(el('span', 't'), el('b', '', app(o.k).name), el('small', '', (s.length === 1 && app(o.k).name.includes(s[0].s) ? 'its own servers' : siteText(s)) + (o.r ? ', ' + ms(o.r) + ' away' : ''))), el('span', 'w', arrows(o)), chev(open)); r.setAttribute('aria-expanded', String(open)); r.title = open ? 'Fold away' : 'Show each service'; ctx(r, () => appMenu(o.k, 'n'));
     r.onclick = () => { if (feeds) p.open.clear(); open ? p.open.delete(o.k) : p.open.add(o.k); pick(p, open ? null : { app: o.k }); netList(); }; out.push(r);
     if (open) {
-      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k)), siteName(q.s), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
+      const d = el('div', 'svcs small'); for (const q of s.slice(0, 10)) { const ips = [...q.at].sort((a, b) => b[1] - a[1]).map(x => x[0]), v = add(ctx(el(feeds ? 'button' : 'div', 'svc'), () => siteMenu(q.s, o.k, ips)), siteName(q.s, o.k, ips), el('span', 'w', q.n > 1 ? q.n + ' addresses' : ''), el('span', 'w', arrows(q))); if (feeds) { const was = picked(p, 'site', q.s); v.classList.toggle('picked', was); v.onclick = () => { pick(p, was ? { app: o.k } : { app: o.k, site: q.s }); netList(); }; } d.append(v); }
       add(d, link('Open its history', () => go('program', o.k, 'n'))); out.push(d);
     }
   }

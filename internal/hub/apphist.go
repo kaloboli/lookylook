@@ -28,6 +28,7 @@ type AppRow struct {
 	T int64                            `json:"t"`
 	A []model.AppS                     `json:"a"`
 	N map[string]map[string][2]float32 `json:"n,omitempty"` // program -> service -> bytes in, out
+	U map[string]map[string][2]float32 `json:"u,omitempty"` // program -> address without a name -> bytes in, out
 	S int                              `json:"s,omitempty"` // seconds covered
 	P [2]float32                       `json:"p"`           // watts: processor, graphics card
 }
@@ -37,15 +38,16 @@ type rowAcc struct {
 	secs  int
 	apps  map[string]*model.AppS
 	sites map[string]map[string][2]float32
+	addrs map[string]map[string][2]float32
 	watts [2]float32
 }
 
 func newAcc(t int64) *rowAcc {
-	return &rowAcc{t: t, apps: map[string]*model.AppS{}, sites: map[string]map[string][2]float32{}}
+	return &rowAcc{t: t, apps: map[string]*model.AppS{}, sites: map[string]map[string][2]float32{}, addrs: map[string]map[string][2]float32{}}
 }
 
 // add folds one row in, weighted by how many seconds it stands for.
-func (r *rowAcc) add(apps []model.AppS, sites map[string]map[string][2]float32, watts [2]float32, secs int) {
+func (r *rowAcc) add(apps []model.AppS, sites, addrs map[string]map[string][2]float32, watts [2]float32, secs int) {
 	r.secs += secs
 	w := float32(secs)
 	r.watts[0] += watts[0] * w
@@ -68,11 +70,16 @@ func (r *rowAcc) add(apps []model.AppS, sites map[string]map[string][2]float32, 
 		a.P, a.M, a.V, a.L, a.N = max(a.P, s.P), max(a.M, s.M), max(a.V, s.V), max(a.L, s.L), max(a.N, s.N, 1)
 		a.S = a.S || s.S
 	}
-	for k, m := range sites {
-		x := r.sites[k]
+	addUp(r.sites, sites)
+	addUp(r.addrs, addrs)
+}
+
+func addUp(into, from map[string]map[string][2]float32) {
+	for k, m := range from {
+		x := into[k]
 		if x == nil {
 			x = map[string][2]float32{}
-			r.sites[k] = x
+			into[k] = x
 		}
 		for s, v := range m {
 			o := x[s]
@@ -81,16 +88,41 @@ func (r *rowAcc) add(apps []model.AppS, sites map[string]map[string][2]float32, 
 	}
 }
 
-// sitesOf adds up what each program moved, by service.
-func sitesOf(t *model.Tick) map[string]map[string][2]float32 {
-	var sites map[string]map[string][2]float32
+// A program that shares files can meet thousands of addresses. The busiest say enough.
+const addrsKept = 20
+
+// topAddrs gives the n addresses that moved the most.
+func topAddrs(m map[string][2]float32, n int) []string {
+	l := make([]string, 0, len(m))
+	for a := range m {
+		l = append(l, a)
+	}
+	sort.Slice(l, func(i, j int) bool {
+		a, b := m[l[i]], m[l[j]]
+		if x, y := a[0]+a[1], b[0]+b[1]; x != y {
+			return x > y
+		}
+		return l[i] < l[j]
+	})
+	return l[:min(n, len(l))]
+}
+
+// nameConn files a connection under its service. A recording made before the owner
+// of an address was known gets the name after all.
+func nameConn(c *model.ConnS) {
+	if c.S == "" || c.S == know.Unnamed {
+		c.S = know.SiteOf(c.H, c.A)
+	}
+}
+
+// sitesOf adds up what each program moved, by service, and by address where
+// there is no name.
+func sitesOf(t *model.Tick) (sites, addrs map[string]map[string][2]float32) {
 	if len(t.Conns) > 0 {
 		sites = map[string]map[string][2]float32{}
 		for i := range t.Conns {
 			c := &t.Conns[i]
-			if c.S == "" {
-				c.S = know.SiteOf(c.H, c.A)
-			}
+			nameConn(c)
 			m := sites[c.K]
 			if m == nil {
 				m = map[string][2]float32{}
@@ -98,13 +130,20 @@ func sitesOf(t *model.Tick) map[string]map[string][2]float32 {
 			}
 			o := m[c.S]
 			m[c.S] = [2]float32{o[0] + c.I, o[1] + c.O}
+			if c.S == know.Unnamed {
+				if addrs == nil {
+					addrs = map[string]map[string][2]float32{}
+				}
+				addUp(addrs, map[string]map[string][2]float32{c.K: {c.A: {c.I, c.O}}})
+			}
 		}
 	}
-	return sites
+	return sites, addrs
 }
 
 func (r *rowAcc) addTick(t *model.Tick) {
-	r.add(t.Apps, sitesOf(t), [2]float32{t.CpuW, t.GpuW}, 1)
+	sites, addrs := sitesOf(t)
+	r.add(t.Apps, sites, addrs, [2]float32{t.CpuW, t.GpuW}, 1)
 }
 
 func (r *rowAcc) row() AppRow {
@@ -129,6 +168,20 @@ func (r *rowAcc) row() AppRow {
 			if len(n) > 0 {
 				o.N[k] = n
 			}
+		}
+	}
+	for k, m := range r.addrs {
+		n := map[string][2]float32{}
+		for _, a := range topAddrs(m, addrsKept) {
+			if v := m[a]; v[0]+v[1] >= 1 {
+				n[a] = [2]float32{model.R0(v[0]), model.R0(v[1])}
+			}
+		}
+		if len(n) > 0 {
+			if o.U == nil {
+				o.U = map[string]map[string][2]float32{}
+			}
+			o.U[k] = n
 		}
 	}
 	return o
@@ -515,10 +568,10 @@ func (h *History) closeMinute() {
 		h.hour = newAcc(ht)
 		// carry on an hour that a restart cut in two
 		for _, o := range h.read("min", ht, r.T-1) {
-			h.hour.add(o.A, o.N, o.P, max(o.S, 1))
+			h.hour.add(o.A, o.N, o.U, o.P, max(o.S, 1))
 		}
 	}
-	h.hour.add(r.A, r.N, r.P, max(r.S, 1))
+	h.hour.add(r.A, r.N, r.U, r.P, max(r.S, 1))
 	h.min = nil
 }
 
@@ -566,8 +619,8 @@ func (h *History) read(kind string, from, to int64) []AppRow {
 	for i := range out {
 		if j > 0 && out[j-1].T == out[i].T {
 			a := newAcc(out[i].T)
-			a.add(out[j-1].A, out[j-1].N, out[j-1].P, max(out[j-1].S, 1))
-			a.add(out[i].A, out[i].N, out[i].P, max(out[i].S, 1))
+			a.add(out[j-1].A, out[j-1].N, out[j-1].U, out[j-1].P, max(out[j-1].S, 1))
+			a.add(out[i].A, out[i].N, out[i].U, out[i].P, max(out[i].S, 1))
 			out[j-1] = a.row()
 			continue
 		}
@@ -695,7 +748,7 @@ func (h *History) Heal(now int64) {
 		if acc[t] == nil {
 			acc[t] = newAcc(t)
 		}
-		acc[t].add(r.A, r.N, r.P, max(r.S, 1))
+		acc[t].add(r.A, r.N, r.U, r.P, max(r.S, 1))
 	}
 	for _, a := range acc {
 		h.write("hour", a.row())

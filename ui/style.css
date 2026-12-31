@@ -353,6 +353,9 @@ button.row:hover,.tr:hover{background:var(--raise)}
 :is(.svcs.flat,.svcs.small) .sn{display:block}
 :is(.svcs.flat,.svcs.small) .sn>*{display:block;line-height:1.35}
 :is(.svcs.flat,.svcs.small) .sn small{font-size:11.5px}
+.svcat{display:grid;gap:5px;width:100%;color:var(--ink2)}
+.svcat[hidden]{display:none}
+.svcat .sn{padding-left:12px}
 .svc .w{text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .svc .bar i{display:block;height:7px;border-radius:4px;background:var(--r-n)}
 .svc .bar{display:block;margin:0}

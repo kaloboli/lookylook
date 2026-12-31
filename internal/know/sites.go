@@ -137,6 +137,10 @@ var serviceOf = func() map[string]string {
 		"Akamai":                  "akamai.net akamaized.net akamaiedge.net akamaihd.net edgekey.net edgesuite.net akamaitechnologies.com",
 		"Cloudflare":              "cloudflare.com cloudflare.net cloudflareinsights.com cloudflare-dns.com cloudflarestorage.com one.one.one.one",
 		"Fastly":                  "fastly.net fastlylb.net",
+		"Quad9":                   "quad9.net",
+		"OpenDNS":                 "opendns.com umbrella.com",
+		"AdGuard":                 "adguard.com adguard-dns.com adguard-dns.io",
+		"NextDNS":                 "nextdns.io",
 		"LM Studio":               "lmstudio.ai",
 		"Hugging Face":            "huggingface.co hf.co",
 		"Certificate checks":      "digicert.com lencr.org letsencrypt.org sectigo.com usertrust.com globalsign.com globalsign.net pki.goog identrust.com entrust.net ssl.com amazontrust.com certum.pl",
@@ -169,7 +173,8 @@ func domain(host string) string {
 	return strings.Join(p[len(p)-n:], ".")
 }
 
-const unnamed = "Addresses without a name"
+// Unnamed is where an address goes that nothing is known about.
+const Unnamed = "Addresses without a name"
 
 var siteCache sync.Map
 var siteCount atomic.Int32
@@ -204,7 +209,7 @@ func SiteOf(host, ip string) string {
 			s = "Your own network"
 		default:
 			if s = ownerOf(a); s == "" {
-				s = unnamed
+				s = Unnamed
 			}
 		}
 	}

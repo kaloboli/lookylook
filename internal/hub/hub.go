@@ -515,7 +515,12 @@ func (h *Hub) each(from, to int64, fn func(t *model.Tick)) {
 		return
 	}
 	h.mu.RUnlock()
-	h.store.Each(from, to, fn)
+	h.store.Each(from, to, func(t *model.Tick) {
+		for i := range t.Conns {
+			nameConn(&t.Conns[i])
+		}
+		fn(t)
+	})
 }
 
 // At returns the full picture for one second.
@@ -568,7 +573,24 @@ func (h *Hub) longSpan(from, to int64) *model.Tick {
 			a.P, a.M, a.V, a.N = max(a.P, s.P), max(a.M, s.M), max(a.V, s.V), max(a.N, s.N)
 		}
 		for k, sites := range rows[i].N {
+			for a, b := range rows[i].U[k] { // each address in its own right, and what is left of them together below
+				x := cm[k+"|"+a]
+				if x == nil {
+					x = &model.ConnS{K: k, S: know.Unnamed, A: a}
+					cm[k+"|"+a] = x
+				}
+				x.I += b[0] / secs
+				x.O += b[1] / secs
+			}
 			for site, b := range sites {
+				if site == know.Unnamed {
+					for _, v := range rows[i].U[k] {
+						b[0], b[1] = max(0, b[0]-v[0]), max(0, b[1]-v[1])
+					}
+					if b[0]+b[1] < 1 {
+						continue
+					}
+				}
 				x := cm[k+"|"+site]
 				if x == nil {
 					x = &model.ConnS{K: k, S: site, A: site}
