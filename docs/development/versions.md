@@ -2,7 +2,7 @@
 
 # Versions and decisions
 
-The current version is 0.7.0. The count went from 1.5.5 to 0.5.6 with the first public release, when Blackbox became LookyLook. Small changes raise the last number, and the middle number goes up only for a net new feature.
+The current version is 0.7.1. The count went from 1.5.5 to 0.5.6 with the first public release, when Blackbox became LookyLook. Small changes raise the last number, and the middle number goes up only for a net new feature.
 
 ## So far
 
@@ -34,6 +34,7 @@ From 0.6.2 on, [changes](../changes) has the full text for each version.
 | 0.6.8 | A smaller Dial with each reading inside its slice, and nothing cut off |
 | 0.6.9 | Tuning keeps the numbers from before a change for as long as it's being measured |
 | 0.7.0 | A mini window with live numbers on top of everything, and a welcome screen to choose between it and the whole window |
+| 0.7.1 | One button for the time shown, with any length up to 30 days, moments such as the last game, and a field to type in |
 
 ## Decisions that stand
 

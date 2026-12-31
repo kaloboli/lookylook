@@ -2,7 +2,7 @@
 
 LookyLook is a flight recorder for a Windows PC. It records what every program, driver and connection does each second, notices lag, and says what caused it, so you can go back to a stutter after it happened.
 
-These pages describe version 0.7.0. The app was called Blackbox until 0.5.6.
+These pages describe version 0.7.1. The app was called Blackbox until 0.5.6.
 
 ## What it does
 

@@ -80,7 +80,7 @@ A panel that follows another shows only what you pick there. Pick a browser in N
 
 ### The time shown
 
-From 0.7.1 on, the button at the top right of the timeline says which time you're looking at, with a green dot while it's live. The arrows beside it go back and forward by the same length, and whole days stay whole days. Click it, or press R, for the rest:
+The button at the top right of the timeline says which time you're looking at, with a green dot while it's live. The arrows beside it go back and forward by the same length, and whole days stay whole days. Click it, or press R, for the rest:
 
 - **A slider**, from a minute to 30 days. It ends where your recording does.
 - **Moments:** today, yesterday, since the PC came on, the last game and the last lag. Each shows only when there is one in the recording. The game and the start of the PC are looked for in the last 24 hours.
@@ -163,6 +163,7 @@ With Bare on, the Board is one page of plain text, and most of what this page de
 | ← and → | One second back or forward |
 | + and − | Zoom |
 | Z | Zoom to the selection |
+| R | Choose the time shown |
 | L and Shift L | Step through lag moments |
 | 1 to 4 | Change the view |
 | / | Find a program |
