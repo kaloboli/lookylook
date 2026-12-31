@@ -56,6 +56,9 @@ type Update struct {
 	Ver   string `json:"ver,omitempty"`
 	Date  string `json:"date,omitempty"`
 	From  string `json:"from"`
+
+	Log   []string `json:"log,omitempty"`   // what it changes, in a few lines
+	Notes string   `json:"notes,omitempty"` // the maker's page with all of it
 }
 
 type devLink struct {
@@ -218,10 +221,6 @@ func (c *Devices) judge(d *Device, now int64, hw *Hardware) {
 		set("bad", p[0], p[1])
 	} else if d.Kind == "gpu" && strings.Contains(d.Name, "Basic") {
 		set("bad", "Running on Windows' basic driver", "Install the graphics driver. Games will be slow until then.")
-	} else if d.Upd != nil && d.Upd.State == "newer" {
-		set("watch", "Working. Version "+d.Upd.Ver+" is out", "")
-	} else if d.Upd != nil && d.Upd.State == "offered" {
-		set("watch", "Working. Windows Update offers a newer driver", "")
 	} else if d.Errs >= 3 {
 		set("watch", fmt.Sprintf("Working, but it logged %d errors this week", d.Errs), "")
 	} else if d.Lag != nil && (d.Lag.Max >= 8 || d.Lag.Mins >= 30) && d.Lag.Via == "" {
@@ -232,8 +231,18 @@ func (c *Devices) judge(d *Device, now int64, hw *Hardware) {
 	if d.Upd != nil && d.Upd.State == "current" && d.State == "ok" {
 		d.Say = "Working, newest driver"
 	}
-	if d.State == "bad" && d.Upd != nil && d.Upd.State == "offered" {
+	if d.Upd == nil {
+		return
+	}
+	// A newer version alone is no reason to worry, so it only gets a line below.
+	switch {
+	case d.State == "bad" && d.Upd.State == "offered":
 		d.Todo = "Windows Update has a driver for it."
+	case d.State == "bad":
+	case d.Upd.State == "newer":
+		d.Todo = "Version " + d.Upd.Ver + " is out"
+	case d.Upd.State == "offered":
+		d.Todo = "Windows Update offers a newer driver"
 	}
 }
 
@@ -317,6 +326,9 @@ func (c *Devices) links(d *Device, hw *Hardware) []devLink {
 			l = append(l, devLink{"AMD's chipset page", p})
 		} else {
 			l = append(l, devLink{"AMD's driver page", "https://www.amd.com/en/support/download/drivers.html"})
+		}
+		if d.Upd != nil && d.Upd.State == "newer" && d.Upd.Notes != "" {
+			l = append(l, devLink{"All release notes", d.Upd.Notes})
 		}
 	case d.Maker == "Intel" && d.Kind != "usb":
 		l = append(l, devLink{"Intel's driver downloads", "https://www.intel.com/content/www/us/en/download-center/home.html"})
@@ -691,6 +703,7 @@ func (c *Devices) nvidia(ctx context.Context, card string, win11 bool) (*Update,
 				Version string `json:"Version"`
 				Date    string `json:"ReleaseDateTime"`
 				URL     string `json:"DetailsURL"`
+				Notes   string `json:"ReleaseNotes"`
 			} `json:"downloadInfo"`
 		} `json:"IDS"`
 	}
@@ -706,7 +719,7 @@ func (c *Devices) nvidia(ctx context.Context, card string, win11 bool) (*Update,
 	if t, err := time.Parse("Mon Jan 02, 2006", i.Date); err == nil {
 		date = t.Format("2006-01-02")
 	}
-	return &Update{Ver: i.Version, Date: date, From: "NVIDIA"}, link, nil
+	return &Update{Ver: i.Version, Date: date, From: "NVIDIA", Log: nvidiaLog(i.Notes, card)}, link, nil
 }
 
 var reVer4 = regexp.MustCompile(`\d+\.\d+\.\d+\.\d+`)
@@ -736,6 +749,8 @@ func (c *Devices) amdChipset(ctx context.Context, page string) (*Update, error) 
 		if _, d, ok := strings.Cut(rest[:min(len(rest), 5000)], "Release Date"); ok {
 			u.Date = reDay.FindString(d[:min(len(d), 600)])
 		}
+		details, _, _ := strings.Cut(rest[:min(len(rest), 8000)], "Revision Number")
+		c.amdNotes(ctx, u, details)
 		return u, nil
 	}
 }

@@ -34,9 +34,9 @@ func (c *Devices) Demo() {
 		return []offered{{Title: "Demo", HW: `PCI\VEN_1022&DEV_1649`, Date: "2026-03-01", From: "AMD"}, {Title: "Demo", HW: `PCI\VEN_14C3&DEV_0608`, Date: "2025-06-10", From: "MediaTek"}}, nil
 	}
 	c.nvAsk = func(context.Context, string, bool) (*Update, string, error) {
-		return &Update{Ver: "621.47", Date: "2026-12-01", From: "NVIDIA"}, "", nil
+		return &Update{Ver: "621.47", Date: "2026-12-01", From: "NVIDIA", Log: []string{"Made ready for Demo Game 3", "Fixed: Demo Game 2: colours may look wrong after updating", "Fixed: Video may look corrupted when rotated"}}, "", nil
 	}
 	c.amdAsk = func(context.Context, string) (*Update, error) {
-		return &Update{Ver: "8.11.26.148", Date: "2026-12-03", From: "AMD"}, nil
+		return &Update{Ver: "8.11.26.148", Date: "2026-12-03", From: "AMD", Notes: "https://www.amd.com/en/resources/support-articles/release-notes/RN-RYZEN-CHIPSET-8-11-26-148.html", Log: []string{"Bug fixes: I2C devices, security processor, processor power settings"}}, nil
 	}
 }
