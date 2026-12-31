@@ -202,7 +202,7 @@ async function usagePage(res, net) {
   sums(sum, res, v, total); bigStack(chart, v, res);
   const body = () => {
     const q = f.value.trim().toLowerCase(); let apps = v.apps, folded = null;
-    if (q) apps = apps.filter(a => { const i = app(a.k); return (i.name + ' ' + i.exe + ' ' + (i.svc || '') + ' ' + (a.sites || []).map(s => s.s).join(' ')).toLowerCase().includes(q); });
+    if (q) apps = apps.filter(a => { const i = app(a.k); return (i.name + ' ' + i.exe + ' ' + (i.svc || '') + ' ' + (a.sites || []).map(s => [s.s, ...(s.a || []).map(x => x.s)].join(' ')).join(' ')).toLowerCase().includes(q); });
     else { const x = foldWindows(apps, a => a.tot, .05); if (x.rest.length) { apps = x.list; folded = x.rest; } }
     const sum1 = res === 'p' || res === 'd' || res === 'n', cols = [{ k: 'name', t: 'Program', kind: 'text', of: a => a.name || app(a.k).name },
       net ? { k: 'to', t: 'Talking to', kind: 'text', of: a => siteText((a.sites || []).filter(s => s.i + s.o > 0)) } : { k: 'usual', t: 'Against its own usual', kind: 'num', of: a => a.usual >= r.min ? a.avg / a.usual : null }, { t: timeText(S.prange) },
@@ -219,7 +219,7 @@ async function usagePage(res, net) {
         x.setAttribute('aria-expanded', String(open)); x.append(chev(open)); x.onclick = () => { open ? S.netOpen.delete(a.k) : S.netOpen.add(a.k); body(); };
         if (open) {
           if (a.k === '#win') for (const z of sorted(net ? 'network' : 'usage', cols, folded)) row(z, true);
-          else { const d = el('div', 'svcs'), mx = sites[0] ? sites[0].i + sites[0].o : 1; for (const s of sites.slice(0, 30)) { const l = ctx(el('div', 'svc'), () => siteMenu(s.s, a.k)), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, siteName(s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } add(d, link('Open ' + app(a.k).name + "'s history", () => go('program', a.k, 'n'))); out.push(d); }
+          else { const d = el('div', 'svcs'), mx = sites[0] ? sites[0].i + sites[0].o : 1; for (const s of sites.slice(0, 30)) d.append(...siteRow(s, a.k, mx)); add(d, link('Open ' + app(a.k).name + "'s history", () => go('program', a.k, 'n'))); out.push(d); }
         }
       } else { x.title = 'Open its history'; x.append(chev(false)); x.onclick = () => go('program', a.k, res); }
     };
@@ -233,6 +233,18 @@ async function usagePage(res, net) {
     if (fresh.length) { const n = el('div', 'box'); n.append(el('h2', '', 'First time online this week')); for (const a of fresh.slice(0, 20)) { const x = el('button', 'row netrow'); add(x, icon(a.id), add(el('span', 't'), el('b', '', a.name), el('small', '', signText(a) + (a.path ? ', ' + a.path : ''))), el('span', 'w', when(a.net))); x.onclick = () => go('program', a.id, 'n'); n.append(x); } w.append(n); }
   }
 }
+// One service, or everything that has no name. That one unfolds into its addresses.
+function siteRow(s, k, mx) {
+  const line = (tag, cls, name, x, menu) => { const l = ctx(el(tag, cls), menu), b = el('i'); b.style.width = Math.max(1, (x.i + x.o) / mx * 100) + '%'; return add(l, name, add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(x.i)), el('span', 'w', '↑ ' + bytes(x.o))); };
+  const at = s.a || [], ips = at.map(x => x.s), menu = () => siteMenu(s.s, k, ips); if (s.s !== NONAME) return [line('div', 'svc', siteName(s.s, k), s, menu)];
+  if (!at.length) { const n = siteName(s.s, k); n.lastChild.textContent = 'LookyLook didn’t keep these addresses yet'; return [line('div', 'svc', n, s, menu)]; }
+  const l = line('button', 'svc', siteName(s.s, k, ips), s, menu), box = el('div', 'svcat'), left = { i: Math.max(0, s.i - at.reduce((n, x) => n + x.i, 0)), o: Math.max(0, s.o - at.reduce((n, x) => n + x.o, 0)) };
+  for (const x of at) box.append(line('div', 'svc', el('span', 'sn', x.s), x, () => siteMenu(x.s, k, [x.s])));
+  if (left.i + left.o >= 1e3) { const n = add(el('span', 'sn'), el('span', '', 'Others')); n.title = 'Less busy addresses, and any from before LookyLook kept them'; box.append(line('div', 'svc', n, left, menu)); }
+  const show = open => { box.hidden = !open; l.setAttribute('aria-expanded', String(open)); l.title = open ? 'Fold away' : 'Show each address'; }; show(S.addrOpen.has(k));
+  l.onclick = () => { const open = box.hidden; open ? S.addrOpen.add(k) : S.addrOpen.delete(k); show(open); }; return [l, box];
+}
+S.addrOpen = new Set();
 function siteText(s) { if (!s.length) return ''; const n = s.slice(0, 2).map(x => x.s); return s.length <= 2 ? n.join(' and ') : n.join(', ') + ' and ' + (s.length - 2) + ' more'; }
 function sums(box, res, v, total) {
   const it = (n, big, small) => box.append(add(el('div'), el('span', '', n), el('b', '', big), el('small', '', small || '')));
@@ -293,7 +305,7 @@ async function programPage(id, res, keep) {
 
   // habits
   const hb = el('div', 'box'); add(hb, el('h2', '', 'When it uses ' + low(r.name)), heat(hrs, res)); right.append(hb);
-  if (v.sites && v.sites.length) { const sb = el('div', 'box'), mx = v.sites[0].i + v.sites[0].o; add(sb, el('h2', '', 'Talking to')); const d = el('div', 'svcs flat'); for (const s of v.sites.slice(0, 12)) { const l = el('div', 'svc'), b = el('i'); b.style.width = Math.max(1, (s.i + s.o) / mx * 100) + '%'; add(l, siteName(s.s), add(el('span', 'bar'), b), el('span', 'w', '↓ ' + bytes(s.i)), el('span', 'w', '↑ ' + bytes(s.o))); d.append(l); } sb.append(d); right.append(sb); }
+  if (v.sites && v.sites.length) { const sb = el('div', 'box'), mx = v.sites[0].i + v.sites[0].o; add(sb, el('h2', '', 'Talking to')); const d = el('div', 'svcs flat'); for (const s of v.sites.slice(0, 12)) d.append(...siteRow(s, id, mx)); sb.append(d); right.append(sb); }
   const inc = [...S.inc.values()].filter(i => blamed(i, id)).sort((x, y) => y.t0 - x.t0);
   if (inc.length) { const b = el('div', 'box'); add(b, el('h2', '', `Blamed for ${inc.length} lag ${inc.length > 1 ? 'moments' : 'moment'}`)); for (const i of inc.slice(0, 6)) b.append(lagRow(i)); right.append(b); }
 }
@@ -408,7 +420,7 @@ function flagMenu(f) {
 function eventMenu(e) {
   return { title: { text: e.title, sub: when(e.last) }, items: [{ t: 'Read the full entry', fn: () => go('log', e.key) }, archItem('event', e.key, e), SEP, ...judgeItems('event', e), SEP, { t: 'Rewind to the last time', fn: () => { if (S.page !== 'board') go('board'); goTo(e.last - 15e4, e.last + 15e4); pin(e.last); } }, { t: 'Search the web for it', fn: () => web(`Windows event ${e.prov} ${e.eid}`) }, { t: 'Open Event Viewer', fn: () => show('page', 'events') }, SEP, { t: 'Copy it', fn: () => copy(`${e.title}\n${e.prov} ${e.eid}\n${e.sample || ''}`) }] };
 }
-const siteMenu = (s, k) => ({ title: { icon: icon(k), text: s, sub: 'used by ' + app(k).name }, items: [{ t: 'Search the web for ' + short(s, 32), fn: () => web(`"${s}" what is this server`) }, { t: 'Copy the name', fn: () => copy(s) }, SEP, ...appMenu(k, 'n').items] });
+const siteMenu = (s, k, ips) => ({ title: { icon: icon(k), text: s, sub: 'used by ' + app(k).name }, items: [...(ips && ips.length ? [...ips.slice(0, 3).map(a => ({ t: 'Search the web for ' + a, fn: () => web(`"${a}" who owns this address`) })), { t: ips.length > 1 ? 'Copy the addresses' : 'Copy the address', fn: () => copy(ips.join('\n')) }] : [{ t: 'Search the web for ' + short(s, 32), fn: () => web(`"${s}" what is this server`) }, { t: 'Copy the name', fn: () => copy(s) }]), SEP, ...appMenu(k, 'n').items] });
 const short = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 const LEVELS = [[3, 'Important'], [2, 'Take a look'], [1, 'Worth knowing'], [0, 'Routine']]; // the same words, in the same order, wherever things are ranked
 S.flagShelf = false; S.flagOpen = new Map();

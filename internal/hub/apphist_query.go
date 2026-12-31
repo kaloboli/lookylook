@@ -4,6 +4,7 @@ import (
 	"sort"
 	"time"
 
+	"lookylook/internal/know"
 	"lookylook/internal/model"
 )
 
@@ -40,7 +41,8 @@ func (h *Hub) eachRow(from, to int64, fn func(r *AppRow)) {
 	if kind == "" {
 		var r AppRow
 		h.each(from, to, func(t *model.Tick) {
-			r = AppRow{T: t.T, A: t.Apps, N: sitesOf(t), S: 1, P: [2]float32{t.CpuW, t.GpuW}}
+			sites, addrs := sitesOf(t)
+			r = AppRow{T: t.T, A: t.Apps, N: sites, U: addrs, S: 1, P: [2]float32{t.CpuW, t.GpuW}}
 			fn(&r)
 		})
 		return
@@ -118,9 +120,10 @@ func (g *grid) slot(t int64) int {
 }
 
 type siteSum struct {
-	S string  `json:"s"`
-	I float64 `json:"i"`
-	O float64 `json:"o"`
+	S string    `json:"s"`
+	I float64   `json:"i"`
+	O float64   `json:"o"`
+	A []siteSum `json:"a,omitempty"` // the busiest addresses, where there is no name
 }
 
 type whoApp struct {
@@ -149,10 +152,15 @@ func collectSites(into map[string]map[string][2]float64, n map[string]map[string
 	}
 }
 
-func siteList(m map[string][2]float64) []siteSum {
+func siteList(m, addrs map[string][2]float64) []siteSum {
 	out := make([]siteSum, 0, len(m))
 	for s, v := range m {
-		out = append(out, siteSum{s, v[0], v[1]})
+		x := siteSum{S: s, I: v[0], O: v[1]}
+		if s == know.Unnamed && len(addrs) > 0 {
+			x.A = siteList(addrs, nil)
+			x.A = x.A[:min(len(x.A), addrsKept)]
+		}
+		out = append(out, x)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i].I+out[i].O, out[j].I+out[j].O
@@ -171,7 +179,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 	apps := map[string]*whoApp{}
 	secs := map[string]float64{}
 	tot := make([]float32, g.N)
-	sites := map[string]map[string][2]float64{}
+	sites, addrs := map[string]map[string][2]float64{}, map[string]map[string][2]float64{}
 	covered := 0.0
 	var joules [2]float64
 	watts := make([]float32, g.N)
@@ -203,6 +211,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 		}
 		if res == model.ResN {
 			collectSites(sites, r.N)
+			collectSites(addrs, r.U)
 		}
 	})
 
@@ -244,7 +253,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 			w.S[b] = r2(w.S[b])
 		}
 		if res == model.ResN {
-			w.Sites = siteList(sites[w.K])
+			w.Sites = siteList(sites[w.K], addrs[w.K])
 		}
 	}
 	for b := range watts {
@@ -349,7 +358,7 @@ func (h *Hub) Program(id string, from, to int64, slots int) any {
 	var tot, sum [model.NRes]float64
 	var peak [model.NRes]float64
 	ran := 0.0
-	sites := map[string]map[string][2]float64{}
+	sites, addrs := map[string]map[string][2]float64{}, map[string]map[string][2]float64{}
 	h.eachRow(from, to, func(r *AppRow) {
 		b := g.slot(r.T)
 		if b < 0 {
@@ -378,6 +387,9 @@ func (h *Hub) Program(id string, from, to int64, slots int) any {
 		}
 		if m := r.N[id]; m != nil {
 			collectSites(sites, map[string]map[string][2]float32{id: m})
+		}
+		if m := r.U[id]; m != nil {
+			collectSites(addrs, map[string]map[string][2]float32{id: m})
 		}
 	})
 
@@ -417,7 +429,7 @@ func (h *Hub) Program(id string, from, to int64, slots int) any {
 	h.hist.mu.Unlock()
 	series["i"], series["o"] = in, out
 	return map[string]any{"id": id, "grid": g, "s": series, "all": whole, "run": run, "ran": ran, "usual": usual, "mins": mins, "share": share, "avg": avg, "peak": pk,
-		"tot": map[string]float64{"d": tot[model.ResD], "n": tot[model.ResN]}, "links": links, "sites": siteList(sites[id]), "fill": fill}
+		"tot": map[string]float64{"d": tot[model.ResD], "n": tot[model.ResN]}, "links": links, "sites": siteList(sites[id], addrs[id]), "fill": fill}
 }
 
 // Hours is a week of habits: for each weekday and hour, how much the program used on average.

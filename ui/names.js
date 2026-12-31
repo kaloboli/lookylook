@@ -53,6 +53,9 @@ DigitalOcean|Servers that websites and apps rent
 Vultr|Servers that websites and apps rent
 Oracle cloud|Servers that websites and apps rent from Oracle
 Quad9|Looks up website addresses and blocks known bad ones
+OpenDNS|Looks up website addresses, by Cisco
+AdGuard|Blocks ads, and looks up website addresses
+NextDNS|Looks up website addresses and blocks what you choose
 LM Studio|Runs AI models on your own PC
 Hugging Face|Library of AI models
 Certificate checks|Checks that a secure site or a signed program is genuine
@@ -66,5 +69,16 @@ duckduckgo.com|Search engine
 nordvpn.com|The VPN provider
 restedxp.com|Leveling guides for World of Warcraft
 `.trim().split('\n').map(l => l.split('|')));
+// Why LookyLook itself connects there. Only what is certain: Windows also checks
+// certificates in its name, and those can come from anywhere.
+const LINE = 'Checks your internet when a ping gets lost';
+const OWN = { Cloudflare: LINE, Quad9: LINE, GitHub: 'Looks for a new version of LookyLook', NVIDIA: 'Looks for newer graphics drivers' };
+const NONAME = 'Addresses without a name', isSelf = k => /^lookylook\.exe$/i.test(app(k).exe);
+const few = (l, n = 3) => l.length > n ? l.slice(0, n).join(', ') + ' and ' + (l.length - n) + ' more' : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join('');
+// What a service is to the program k. Without a name, its addresses (ips) say more than any words.
+function siteWhat(s, k, ips) {
+  if (s === NONAME && ips && ips.length) return isSelf(k) && ips.length === 1 && ips[0] === S.set.pingHost ? ips[0] + ', the address you chose to ping. ' + LINE : few(ips);
+  return isSelf(k) && OWN[s] || NAMES.get(s);
+}
 // A service's name with what it is, for the lists that show one service a line
-const siteName = s => { const w = NAMES.get(s); return add(el('span', 'sn'), el('span', '', s), w ? el('small', '', w) : null); };
+const siteName = (s, k, ips) => { const w = siteWhat(s, k, ips); return add(el('span', 'sn'), el('span', '', s), w ? el('small', '', w) : null); };
