@@ -95,6 +95,8 @@ function logAt(t) { S.logAt = t; go('log'); }
 async function copyBrief(o) { try { const v = await api(`/api/brief?from=${Math.round(o.from)}&to=${Math.round(o.to)}`); copy(v.text, 'Recording copied, without names, addresses or websites'); } catch (e) { toast(e.message); } }
 
 // ---------- mouse: the thumb wheel moves through time, the main wheel zooms ----------
+// Where the Board is taller than the window, the main wheel scrolls it as anywhere
+// else, or there'd be no way past the timeline. Ctrl and the wheel zooms either way.
 let wheelQ, scrubQ = 0, scrubT = 0;
 function pan(px) {
   const now = S.last ? S.last.t + 1000 : Date.now(), n = S.view[1] - S.view[0]; let a = S.view[0] + px / Math.max(300, W) * n;
@@ -114,11 +116,11 @@ function scrub(d) { // flow and dial show one second, so the wheel steps through
   if (t >= now) { if (!S.live) resume(); return; } S.live = false; S.pin = t; S.sel = null; S.open = null; mode(); headline(); dayWindow(); clearTimeout(scrubT); scrubT = setTimeout(() => pin(S.pin), 70);
 }
 $('#stage').addEventListener('wheel', e => {
-  if (e.ctrlKey && !e.deltaX) return; e.preventDefault(); const k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1, dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k, dy = e.shiftKey ? 0 : e.deltaY * k;
+  if (!e.ctrlKey && !e.shiftKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX) && scrolls()) return; e.preventDefault(); const k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1, dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k, dy = e.shiftKey ? 0 : e.deltaY * k;
   if (S.look === 'flow' || S.look === 'dial') return scrub(Math.abs(dx) >= Math.abs(dy) ? dx : dy);
   if (Math.abs(dx) > Math.abs(dy)) return pan(dx); const r = (S.look === 'score' ? sc.box : plot).getBoundingClientRect(); if (dy) zoom(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), dy);
 }, { passive: false });
-$('#daywrap').addEventListener('wheel', e => { e.preventDefault(); const d = (e.deltaX || e.deltaY) * (e.deltaMode ? 33 : 1); if (S.look === 'flow' || S.look === 'dial') scrub(d * 4); else pan(d); }, { passive: false });
+$('#daywrap').addEventListener('wheel', e => { if (!e.ctrlKey && !e.shiftKey && !e.deltaX && scrolls()) return; e.preventDefault(); const d = (e.deltaX || e.deltaY) * (e.deltaMode ? 33 : 1); if (S.look === 'flow' || S.look === 'dial') scrub(d * 4); else pan(d); }, { passive: false });
 // hold the wheel and drag to pull the timeline along; click it for live
 let grab = null;
 $('#stage').addEventListener('pointerdown', e => { if (e.button !== 1) return; e.preventDefault(); grab = { x: e.clientX, moved: false }; $('#stage').setPointerCapture(e.pointerId); $('#stage').classList.add('grab'); });
@@ -152,7 +154,7 @@ function stepLag(d) {
   const n = d < 0 ? l.filter(i => i.t0 < at).pop() : l.find(i => i.t0 > at); if (!n) return toast(d < 0 ? 'That was the first one recorded' : 'That was the latest one'); openIncident(n.id);
 }
 
-const KEYS = [['Mouse', [['Main wheel', 'Zoom in and out where the pointer is'], ['Wheel on the time shown', 'Longer or shorter'], ['Thumb wheel', 'Move back and forward in time. In Who uses what and Dial it steps through seconds'], ['Column names', 'Sort by that column. Click again to turn it round'], ['Side buttons', 'Back and forward through where you’ve been, zooms and rewinds included'], ['Drag', 'Select a stretch, then zoom to it or copy it as text'], ['Hold the wheel and drag', 'Pull the timeline along'], ['Click the wheel', 'Back to live'], ['Right-click', 'Everything you can do with the thing under the pointer']]],
+const KEYS = [['Mouse', [['Main wheel', 'Zoom in and out where the pointer is, or scroll when the Board is taller than the window'], ['Ctrl and the wheel', 'Always zoom the timeline'], ['Wheel on the time shown', 'Longer or shorter'], ['Thumb wheel', 'Move back and forward in time. In Who uses what and Dial it steps through seconds'], ['Column names', 'Sort by that column. Click again to turn it round'], ['Side buttons', 'Back and forward through where you’ve been, zooms and rewinds included'], ['Drag', 'Select a stretch, then zoom to it or copy it as text'], ['Hold the wheel and drag', 'Pull the timeline along'], ['Click the wheel', 'Back to live'], ['Right-click', 'Everything you can do with the thing under the pointer']]],
   ['Keyboard', [['Hold Ctrl', 'Everything on the Board as a lagging average'], ['Hold Alt', 'Everything on the Board as a percentile'], ['Space', 'Pause, or back to live'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['R', 'Choose the time shown'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next style, and the one before'], ['C, Shift C', 'Next chart colours, and the ones before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['A', 'Arrange the Board: move, resize, add and link panels'], ['B', 'Next board, once there are more'], ['?', 'This list']]]];
 function keyList() { return KEYS.map(([n, l]) => { const d = el('div', 'keys2'); d.append(el('h3', '', n)); const t = el('dl'); for (const [a, b] of l) t.append(el('dt', '', a), el('dd', '', b)); d.append(t); return d; }); }
 function help() { const h = $('#help'); if (!h.hidden) { h.hidden = true; return; } const b = el('div', 'helpbox'); add(b, add(el('header'), el('h2', '', 'Mouse and keyboard'), btn('ghost', 'Close', () => { h.hidden = true; })), add(el('div', 'helpcols'), ...keyList()), el('p', 'fine', 'On an MX Master, the gesture button and the haptic panel send nothing by themselves. In Logi Options+ you can give them any of these keys.')); h.replaceChildren(b); h.hidden = false; h.onclick = e => { if (e.target === h) h.hidden = true; }; b.querySelector('button').focus(); }

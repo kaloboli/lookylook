@@ -135,9 +135,17 @@ function place() {
     if (grid.children[i] !== e) grid.insertBefore(e, grid.children[i]);
   });
 }
-function measure() { // the room a screen of 24 rows has
+// A board with more rows than a screen is drawn a little lower, so that it still
+// fits. It scrolls when that would leave a panel too low to read, or when it's
+// more than a screen and a half, which nobody ends up with by accident.
+function rowHeight(l, high) {
+  const of = n => (high - (n - 1) * GAP) / n, full = Math.max(15, of(SCREEN)), rows = deep(l), fit = of(rows), tall = (p, h) => p.h * (h + GAP) - GAP;
+  return rows > SCREEN && rows <= SCREEN * 1.5 && fit > 0 && l.every(p => tall(p, fit) >= Math.min(TYPES[p.type].least[1], tall(p, full))) ? fit : full;
+}
+const scrolls = () => { const b = stacked() ? document.scrollingElement : $('#board'); return b.scrollHeight > b.clientHeight + 1; };
+function measure() { // the room the rows have
   const b = $('#board'), g = $('#grid'); if (!b.clientHeight || stacked()) return; const c = getComputedStyle(b), used = [...b.children].reduce((n, e) => e !== g && e.offsetHeight && getComputedStyle(e).position !== 'fixed' ? n + e.offsetHeight + GAP : n, 0);
-  const high = b.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) - used; CELL.h = Math.max(15, (high - (SCREEN - 1) * GAP) / SCREEN); CELL.w = (g.clientWidth - (COLS24 - 1) * GAP) / COLS24;
+  const high = b.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) - used; CELL.h = rowHeight(layout(), high); CELL.w = (g.clientWidth - (COLS24 - 1) * GAP) / COLS24;
 }
 new ResizeObserver(() => { if (S.page === 'board' && panels.size) { place(); if (S.arranging) stacked() ? arrange(false) : wires(); boardButton(); } }).observe($('#board'));
 

@@ -85,7 +85,7 @@ function calmStart(m) {
 }
 function calmStop() { clearTimeout(CALM.wait); CALM.wait = 0; if (!CALM.mode) return; CALM.mode = CALM.had = null; CALM.n++; CALM.src.clear(); CALM.memo.clear(); CALM.apps = CALM.sites = null; delete document.body.dataset.calm; $('#calm').hidden = true; calmDraw(); }
 const CALMKEY = { Control: 'avg', Alt: 'pct' };
-// A short wait, so that Ctrl C, Alt Tab and Ctrl with the wheel do what they always do.
+// A short wait, so that Ctrl C, Alt Tab and Ctrl with the wheel do their own thing.
 addEventListener('keydown', e => {
   const m = CALMKEY[e.key]; if (!m || e.shiftKey || e.metaKey || (m === 'avg' ? e.altKey : e.ctrlKey)) return calmStop(); if (m === 'pct') e.preventDefault(); // or Edge moves to its menu
   if (e.repeat || CALM.wait || CALM.mode) return; CALM.wait = setTimeout(() => { CALM.wait = 0; calmStart(m); }, 180);
