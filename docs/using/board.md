@@ -44,6 +44,8 @@ Press A, or the Arrange button beside the clock. The window has to be wider than
 
 Before you let go, the Board shows where the panel will land. A removed panel can be put back from **Add a panel**, with the settings it had.
 
+A Board with up to half a screen of extra rows is drawn a little lower, so that it still fits the window. It scrolls when that would make a panel too low to read, or when it has more rows than that.
+
 ### Panels to choose from
 
 | Panel | Shows | Can pass on | Can follow |
@@ -133,7 +135,7 @@ While a key is held, the changed numbers take the colour of their reading, and t
 - A lost ping counts as worse than any slow one.
 - Past two hours, the lines and the percentile go by minutes. A minute counts with its average for load, and with its worst second for ping and temperature.
 
-Both numbers can be changed in Settings, under Mouse and keyboard. Ctrl C, Alt Tab and Ctrl with the wheel work as always, and the keys do nothing while you arrange the Board.
+Both numbers can be changed in Settings, under Mouse and keyboard. Ctrl C and Alt Tab work as always, Ctrl with the wheel zooms the timeline, and the keys do nothing while you arrange the Board.
 
 ## The Board in Bare
 
@@ -145,7 +147,8 @@ With Bare on, the Board is one page of plain text, and most of what this page de
 | --- | --- |
 | Click the timeline | Go back to that second |
 | Drag across it | Select a stretch, then zoom to it, see why there is orange in it, or right-click it to copy it as text |
-| Main wheel | Zoom where the pointer is |
+| Main wheel | Zoom where the pointer is. When the Board is taller than the window, it scrolls instead |
+| Ctrl and the wheel | Always zoom the timeline |
 | Thumb wheel, or Shift and the wheel | Move back and forward in time |
 | Side buttons | Back and forward through where you've been, zooms and rewinds included |
 | Hold the wheel and drag | Pull the timeline along |

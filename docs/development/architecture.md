@@ -58,8 +58,8 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `win` | Calls into Windows | `win_api.go`, `win_reg.go` |
 | `decode` | Reads what Windows and Core Temp give back. Runs anywhere, and so do its tests | `decode.go`, `heat.go` |
 | `store` | Keeps ticks on disk and packed in memory, a line a minute for Tuning, and gives memory back | `store.go`, `ring.go`, `minutes.go`, `mem.go` |
-| `hub` | The centre. Passes ticks on and answers the page: history per program, what stands out, archiving and marks, averages and percentiles, boards, a stretch written out as text | `hub.go`, `api.go`, `apphist.go`, `insight.go`, `archive.go`, `marks.go`, `calm.go`, `boards.go`, `brief.go` |
-| `detect` | Finds lag and judges causes. `dropout.go` is the internet part. `judge.go` says what is normal use and no lag, and judges recorded moments again | `detect.go`, `dropout.go`, `judge.go` |
+| `hub` | The centre. Passes ticks on and answers the page: history per program, what stands out, archiving and marks, averages and percentiles, boards, a stretch written out as text, and which programs share a steady beat | `hub.go`, `api.go`, `apphist.go`, `insight.go`, `archive.go`, `marks.go`, `calm.go`, `boards.go`, `brief.go`, `beat.go` |
+| `detect` | Finds lag and judges causes. `dropout.go` is the internet part. `judge.go` says what is normal use and no lag, and judges recorded moments again. `beat.go` finds a steady interval in a list of times | `detect.go`, `dropout.go`, `judge.go`, `beat.go` |
 | `power` | Watts per program, measured or estimated | `power.go` |
 | `flags`, `events` | Suspicious changes, and the Windows log in plain words | `flags.go`, `files.go`, `events.go` |
 | `know` | What a program is, and names for addresses | `know.go`, `sites.go` |

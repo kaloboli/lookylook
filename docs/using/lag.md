@@ -45,7 +45,7 @@ It takes at least six times over two minutes, so once in a while is never called
 
 ## Normal use
 
-A PC that works hard is a PC being used. A moment that nobody could feel is under **Normal use** at the top of the Lag page, with the reason, such as a busy processor while nothing stuttered. It isn't orange, isn't counted, and isn't held against any program. If you did notice something, open it and press **It was real**, and it is lag again. What is set aside, and when, is on the [Lag verdicts](../how-it-decides/lag-verdicts.md) page.
+A PC that works hard is a PC being used. A moment that nobody could feel, or that nobody can do anything about, is under **Normal use** at the top of the Lag page, with the reason, such as a busy processor while nothing stuttered, a game that hitched because you switched windows, or a short hitch that nothing on the PC explains. It isn't orange, isn't counted, and isn't held against any program. If you did notice something, open it and press **It was real**, and it is lag again. What is set aside, and when, is on the [Lag verdicts](../how-it-decides/lag-verdicts.md) page.
 
 ## Archiving
 

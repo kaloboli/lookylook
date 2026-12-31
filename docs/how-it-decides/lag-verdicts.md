@@ -11,7 +11,7 @@ The detector rests on one idea: lag is always something waiting in a queue. It n
 | `stutter` | At least one hitch in the game in front | 1 | 3 |
 | `freeze` | Nothing could run for 200 ms or more | 1 | 3 |
 | `hang` | The window in front stopped responding | 1 | 2 |
-| `heat` | Graphics card slowed by heat, or processor at 95 °C or more | 5 | 10 |
+| `heat` | Graphics card slowed by heat at 80 °C or more, or processor at 95 °C or more | 5 | 10 |
 | `vram` | Graphics memory 97% full or more | 6 | 10 |
 | `mem` | Memory, in use or promised, 94% full or more | 4 | 10 |
 | `cpu` | Processor at 92% or more | 4 | 4 |
@@ -44,6 +44,10 @@ Up to four causes are kept, each with its evidence.
 If nothing fits, the verdict says that no cause was found.
 
 A program that jumped in processor use stays a best guess, with 0.33 at most, unless the processor reached 90% in its busiest quarter of a second. Below that, nobody had to wait for it. When only Windows itself wrote to the disk, the cause is a slow drive, not Windows.
+
+To be blamed at all, a program has to take 15 points more of the processor than its usual share, or 20 points more of a graphics card that is at least 90% busy. Windows' own drawing is never blamed for the graphics card.
+
+Heat in the graphics card is named only when three things agree: NVIDIA's flag for it for 3 seconds in a row, a card at 80 °C or more, and a clock at least 5% below its usual one, where that is known.
 
 ## Which part of the internet failed
 
@@ -80,7 +84,11 @@ These moments stay on record with their reason, but aren't orange, counted or he
 | --- | --- |
 | Full processor, disk or graphics memory | Nothing stuttered, froze or hung with it |
 | Stutter of a game | The game itself was loading |
-| Stutter of another program | It is known as something other than a game, the pause was 3 seconds or longer, or it hadn't drawn at 20 frames a second or more without a gap for the 10 seconds before. Browsers and editors draw only when something changes |
+| Stutter of a game around a switch of windows | Every hitch came between 2 seconds before and 10 seconds after you switched to or from the game, and none lasted 3 seconds |
+| A game that stops responding around a switch | It lasted 15 seconds at most |
+| Hitches that nothing on the PC explains | No cause was found, or only one full core. They still count if one lasts a second or more, or if they add up to 2 seconds and at least 5% of the moment |
+| Heat | The three signs of heat didn't agree |
+| Stutter of another program | It is known as something other than a game, the pause was 3 seconds or longer, or it hadn't drawn at 20 frames a second or more without a gap for the 10 seconds before, using 30% of the graphics card on average. Browsers and editors draw only when something changes |
 | Slow pings | No game was in front for at least a quarter of the bad seconds, and fewer than 2 pings got lost |
 | A program using the connection | No game was in front for that long, and less than half of the pings got lost |
 

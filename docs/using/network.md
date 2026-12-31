@@ -10,6 +10,10 @@ There is one row per program, such as Chrome with the sites it is using, and a c
 
 Beside a service's name it says what that service is, such as “Fastly: Delivers files for many websites”. The same words are in the Network panel on the Board and under Talking to on a program's own page. A name without them is usually a website's own address. For a company that serves many websites, LookyLook can't always tell which one it was.
 
+**Addresses without a name** lists the busiest ones under it. Press the row, here or on a program's own page, for each address with what it received and sent. Right-click one to look it up or copy it. LookyLook keeps up to 20 for each program and minute. Minutes and hours from before 0.7.2 don't have them, and the row says so.
+
+LookyLook's own row says why it connects: Cloudflare and Quad9 to check the internet when a ping gets lost, GitHub to look for a new version, and NVIDIA to look for newer graphics drivers.
+
 ## Devices at home
 
 It is off until you press **Look for devices**, and it works only on the network where you switched it on, recognised by the router's hardware address. It needs no router login and never asks for one.

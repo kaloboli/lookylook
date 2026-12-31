@@ -2,7 +2,7 @@
 
 # Versions and decisions
 
-The current version is 0.7.1. The count went from 1.5.5 to 0.5.6 with the first public release, when Blackbox became LookyLook. Small changes raise the last number, and the middle number goes up only for a net new feature.
+The current version is 0.7.2. The count went from 1.5.5 to 0.5.6 with the first public release, when Blackbox became LookyLook. Small changes raise the last number, and the middle number goes up only for a net new feature.
 
 ## So far
 
@@ -35,6 +35,7 @@ From 0.6.2 on, [changes](../changes) has the full text for each version.
 | 0.6.9 | Tuning keeps the numbers from before a change for as long as it's being measured |
 | 0.7.0 | A mini window with live numbers on top of everything, and a welcome screen to choose between it and the whole window |
 | 0.7.1 | One button for the time shown, with any length up to 30 days, moments such as the last game, and a field to type in |
+| 0.7.2 | Fewer moments count as lag: switching windows, hitches with nothing to act on, and heat on a card that isn't hot are set aside. Trouble at a steady interval is spotted. The addresses behind “Addresses without a name”. The whole Board fits the window again |
 
 ## Decisions that stand
 

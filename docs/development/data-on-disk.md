@@ -6,7 +6,7 @@ Everything LookyLook remembers is in `%LOCALAPPDATA%\LookyLook`, as plain JSON f
 
 > Never rename a JSON field that is on disk. The short names in `model.go` (`Tick`, `AppS`, `ConnS`) are in every recording ever made. Adding a new field is safe.
 
-Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and since 0.6.1 `om`, the MB that the recorder itself uses. Older versions skip both.
+Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and since 0.6.1 `om`, the MB that the recorder itself uses. Since 0.7.2 a line in `min/` and `hour/` can hold `u`, the bytes in and out for each address without a name, up to 20 addresses for each program. Older versions skip all three.
 
 ## Recordings
 

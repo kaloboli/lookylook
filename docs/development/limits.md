@@ -18,11 +18,12 @@ The largest limit is testing: most readings were built and tested with stand-ins
 | The Firefox add-on has to be loaded again after every restart of Firefox | Firefox keeps only add-ons that Mozilla has signed, and this one isn't yet |
 | Can be seen on the same PC only | By design, see [Privacy and safety](../how-it-decides/privacy.md) |
 | The mini window can't show over a game in exclusive fullscreen | Windows lets nothing on top of it. Borderless works |
+| Hot graphics memory on a cool chip isn't reported | NVIDIA raises the same flag for it, but LookyLook can't read that temperature |
 | Windows doesn't know the publisher | There is no Windows certificate, so SmartScreen warns on the first start. Updates are signed with a key of their own |
 
 ## Not yet tried for real
 
-- What 0.6.7 sets aside as normal use. Check first: whether anything you did feel ends up there
+- What 0.6.7 and 0.7.2 set aside as normal use. Check first: whether anything you did feel ends up there
 - Processor watts from the Windows energy counters
 - Router recognition across many models
 - The readings and switches of the rebuilt Tuning. Check first: the SSD's link speed, the power limit, the network card's settings, and Undo of the two power plan switches

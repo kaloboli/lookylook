@@ -11,6 +11,7 @@ Most additions are one entry in one list. This page says which list, what else h
 | A program's description | `assets/programs.txt` | File names, kind, whether it can be closed (`k`, `h`, `s`, `y`), what it is |
 | An address owner | `assets/owners.txt` | Name, tab, address ranges. Every name also needs a line in `ui/names.js`, and a test checks that |
 | What a service in Network is | `ui/names.js` | The name as the app shows it, a \|, and what it is in a few words |
+| Why LookyLook itself connects somewhere | `OWN` in `ui/names.js` | The service's name, and the reason in a few words. Only what is certain |
 | A plain title for a Windows log entry | `evWords` in `events.go` | Source, id, rank 0 to 3, category, title, explanation |
 | A Windows log entry that explains lag | `evCauses` in `detect.go` | Source, ids, kind, lane, text, fix, score |
 | A name and fix for a driver | `driverNames` in `detect.go` | File name, plain name, what to do |
