@@ -68,6 +68,7 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `devices` | Hardware and drivers | `devices.go` |
 | `tune` | Tuning: the suggestions, router guides, before and after | `tune.go`, `tune_items.go`, `tune_parts.go`, `tune_router.go`, `compare.go`, `win_tune.go` |
 | `update` | Finding, fetching and checking a new version | `update.go` |
+| `mini` | The mini window. The recorder draws it itself, pixel by pixel, without WebView2. What it shows and how it is laid out runs anywhere, and so do those tests | `mini.go`, `draw.go`, `win_mini.go` |
 | `demo` | The demo, which is also the test bench | `sim.go`, `dropouts.go` |
 
 ## The page
@@ -89,6 +90,7 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `names.js` | What each service in Network is, in a few plain words |
 | `restyle.js`, `restyle.css` | The panel that changes the looks beside the real Board, with its Undo |
 | `why.js` | From anything orange to its explanation, and the check whether that holds up |
+| `start.js`, `start.css` | The welcome screen, and going to and from the mini window |
 | `menu.js` | Right-click menus, keys and mouse |
 | `sort.js`, `icons.js`, `looks.js` | Sorting, icons, dark or light, styles, chart colours and fonts |
 | `style.css`, `themes.css`, `icons.css` | Layout, colours of each preset in dark and light, icon styles |
@@ -102,7 +104,7 @@ The shared code reaches the operating system through three interfaces. A version
 
 | Interface | In | Covers |
 | --- | --- | --- |
-| `hub.Control` | `internal/hub/hub.go` | Autostart, opening the window, icons, applying settings |
+| `hub.Control` | `internal/hub/hub.go` | Autostart, opening the window, icons, applying settings, and the colours of the mini window |
 | `home.IO` | `internal/home/net.go` | The home network: link, pings, address checks, names, router status |
 | `tune.IO` | `internal/tune/tune.go` | Reading, switching and restoring settings, and listening for Wi-Fi networks nearby |
 

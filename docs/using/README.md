@@ -2,12 +2,13 @@
 
 # Using LookyLook
 
-One page here for each page of the app, in the order you meet them. They describe version 0.6.9. In the app, the tabs run from the Board, through what is in the PC (Programs, Network, Hardware) and what happened (Lag, Flags, Windows log), to what to do about it (Tuning), and then Settings.
+One page here for each page of the app, in the order you meet them. They describe version 0.7.0. In the app, the tabs run from the Board, through what is in the PC (Programs, Network, Hardware) and what happened (Lag, Flags, Windows log), to what to do about it (Tuning), and then Settings.
 
 | When you want to | Read |
 | --- | --- |
 | Get it running, update it or remove it | [Install and run](install.md) |
 | See what is happening, go back to a moment, or arrange the panels | [Board](board.md) |
+| Keep a few live numbers in view while you play or work | [Mini window](mini-window.md) |
 | Know what a program does and how it usually behaves | [Programs and history](programs.md) |
 | See who is online at home, and what programs and browser extensions connect to | [Network and devices at home](network.md) |
 | Find out why something stuttered or froze | [Lag](lag.md) |

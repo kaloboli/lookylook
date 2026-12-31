@@ -25,7 +25,7 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 
 | File | Holds |
 | --- | --- |
-| `settings.json` | Choices made in Settings, apart from the looks. Bare is here too, because the window has to know it before it opens |
+| `settings.json` | Choices made in Settings, apart from the looks. Bare is here too, because the window has to know it before it opens. Since 0.7.0 it also has `mode` (full, mini, or empty until you have chosen) and `ask` (choose at every start) |
 | `apps.json` | Every program seen, with what is known about it |
 | `incidents.json` | Lag moments, the yes or no given to each, whether it is archived, and since 0.6.7 why it was set aside as normal use (`aside`). Past 3,000 the oldest 500 move to lag/ |
 | `flags.json`, `baseline.json` | Warnings, when each was archived and how it was marked, and what is normal on this PC |
@@ -42,6 +42,7 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 | `update-failed.txt` | Why the last update went back. Read once and deleted |
 | `boards.json` | Every board with its panels, links and settings, and the last 20 removed panels. Since 0.6.0 |
 | `browser.json` | What the Firefox add-on reported, up to 400 pairs of extension and destination, and a fingerprint of its key. Since 0.6.1 |
+| `mini.json` | How the mini window is set up: rows switched off, graphs, size, background, whether clicks go through, its place, and the colours the page gave it. Since 0.7.0 |
 | `findings.json` | Which findings on Programs are archived or marked, and how things stood then. Up to 1,000. Since 0.6.2 |
 | `logmarks.json` | Which Windows log entries are marked as a real problem or a false alarm. Since 0.6.2 |
 

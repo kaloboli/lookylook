@@ -17,6 +17,7 @@ The largest limit is testing: most readings were built and tested with stand-ins
 | Browser extensions in Firefox only | Chrome doesn't show one extension's requests to another |
 | The Firefox add-on has to be loaded again after every restart of Firefox | Firefox keeps only add-ons that Mozilla has signed, and this one isn't yet |
 | Can be seen on the same PC only | By design, see [Privacy and safety](../how-it-decides/privacy.md) |
+| The mini window can't show over a game in exclusive fullscreen | Windows lets nothing on top of it. Borderless works |
 | Windows doesn't know the publisher | There is no Windows certificate, so SmartScreen warns on the first start. Updates are signed with a key of their own |
 
 ## Not yet tried for real

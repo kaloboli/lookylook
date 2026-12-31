@@ -45,6 +45,8 @@ The Firefox add-on posts to `/addon` with a key of its own instead of the cookie
 | --- | --- |
 | `/open` | Brings up the window |
 | `/api/settings`, `/api/autostart` | Saves settings, turns Start with Windows on or off |
+| `/api/mode` | Chooses between the whole window (full) and the mini one (mini), and whether to ask at every start. /api/settings leaves both alone, so a page with old settings can't undo the choice |
+| `/api/dress` | Gives the mini window the colours that the page shows |
 | `/api/flag`, `/api/vote` | Marks a flag as known, stores yes or no on a verdict |
 | `/api/devices/check` | Looks for newer drivers |
 | `/api/net` | Everything on Devices at home: look, rename, known, tell, forget, wipe |

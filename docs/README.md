@@ -2,7 +2,7 @@
 
 LookyLook is a flight recorder for a Windows PC. It records what every program, driver and connection does each second, notices lag, and says what caused it, so you can go back to a stutter after it happened.
 
-These pages describe version 0.6.9. The app was called Blackbox until 0.5.6.
+These pages describe version 0.7.0. The app was called Blackbox until 0.5.6.
 
 ## What it does
 
@@ -13,12 +13,13 @@ These pages describe version 0.6.9. The app was called Blackbox until 0.5.6.
 - **Watches browser extensions** in Firefox: which of them send data out, where to, and whether they do it on the pages you open.
 - **Flags suspicious changes** in plain words, and never blocks anything.
 - **Tunes the PC** with settings worth changing, and measures whether a change helped.
+- **Stays in view** if you want, as a mini window with a few live numbers on top of everything.
 
 ## Find your way
 
 | Section | Pages |
 | --- | --- |
-| [Using LookyLook](using/README.md) | [Install and run](using/install.md), [Board](using/board.md), [Programs and history](using/programs.md), [Network and devices at home](using/network.md), [Lag](using/lag.md), [Hardware](using/hardware.md), [Tuning](using/tuning.md), [Flags and Windows log](using/flags-and-windows-log.md), [Settings and looks](using/settings-and-looks.md) |
+| [Using LookyLook](using/README.md) | [Install and run](using/install.md), [Board](using/board.md), [Mini window](using/mini-window.md), [Programs and history](using/programs.md), [Network and devices at home](using/network.md), [Lag](using/lag.md), [Hardware](using/hardware.md), [Tuning](using/tuning.md), [Flags and Windows log](using/flags-and-windows-log.md), [Settings and looks](using/settings-and-looks.md) |
 | [How it decides](how-it-decides/README.md) | [Readings and sources](how-it-decides/readings.md), [Lag verdicts](how-it-decides/lag-verdicts.md), [Before and after](how-it-decides/before-and-after.md), [Privacy and safety](how-it-decides/privacy.md) |
 | [Development](development/README.md) | [Architecture](development/architecture.md), [Data on disk](development/data-on-disk.md), [Local API](development/local-api.md), [Code rules](development/code-rules.md), [Build and test](development/build-and-test.md), [How to add things](development/how-to-add.md), [Limits and pitfalls](development/limits.md), [Versions and decisions](development/versions.md) |
 

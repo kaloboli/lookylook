@@ -31,7 +31,7 @@ This runs the demo with 3 hours of scripted history and prints a link to open. O
 | Whole program in Wine | A build with `-tags standin` and `standin.dll` | Traces, counters, NVIDIA, pings and network cards that Wine lacks |
 | Page | Scripts in `tools/` | Memory, styles and contrast, mouse, screenshots |
 | Real PC | Settings, Copy report | Everything above can't show |
-| On GitHub | `.github/workflows/test.yml`, on every push to main and every pull request | The tests with the rules for arranging the Board and for the Firefox add-on, on Linux and on Windows. On Windows it also opens the real window, works its buttons, switches Bare on and off, and keeps pictures |
+| On GitHub | `.github/workflows/test.yml`, on every push to main and every pull request | The tests with the rules for arranging the Board and for the Firefox add-on, on Linux and on Windows. On Windows it also opens the real window, works its buttons, switches Bare on and off, goes from the welcome screen to the mini window and back, and keeps pictures |
 
 Build the stand-in library in tools/standin with:
 

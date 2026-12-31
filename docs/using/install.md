@@ -21,13 +21,15 @@ LookyLook is one file, `LookyLook.exe`, for 64-bit Windows 10 and 11. Open it on
 
 ## The window
 
-LookyLook has a window of its own, without a title bar. Drag it by the menu row, pull the top edge to resize it, and use the three buttons in the corner. It remembers its place. The page in it is shown by WebView2, which comes with Windows, and runs without administrator rights. If WebView2 is missing, an Edge window opens instead.
+LookyLook has a window of its own, without a title bar. Drag it by the menu row, pull the top edge to resize it, and use the buttons in the corner: mini window, minimise, maximise and close. It remembers its place. The page in it is shown by WebView2, which comes with Windows, and runs without administrator rights. If WebView2 is missing, an Edge window opens instead.
 
-Closing the window frees its memory and does not stop the recording. The icon next to the clock opens it again, and its right-click menu has **Stop recording and quit**.
+Closing the window frees its memory and does not stop the recording. The icon next to the clock opens it again. Its right-click menu switches the mini window on and off, and has **Stop recording and quit**.
+
+The first time the window opens, a welcome screen asks whether you want LookyLook as this window (Normal) or as a few numbers on top of everything (Mini). Settings, Recording, **When it opens** has the same choice, and can ask you at every start. When Windows or an update starts LookyLook, it doesn't ask again and comes back as it was.
 
 ## Start with Windows
 
-This creates a scheduled task called LookyLook that starts the installed copy when you sign in. **Open this board at sign-in** in Settings decides whether the window opens too.
+This creates a scheduled task called LookyLook that starts the installed copy when you sign in. **Open this board at sign-in** in Settings decides whether the window opens too. The mini window comes back by itself if you had it on.
 
 ## Update
 

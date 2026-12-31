@@ -17,6 +17,7 @@ Settings has four tabs: what gets recorded, how it looks, mouse and keyboard, an
 | --- | --- | --- |
 | Start with Windows | On or off | Off |
 | Open this board at sign-in | On or off, needs Start with Windows | On |
+| When it opens | Normal, Mini, or Ask me every time. Since 0.7.0 | Asks once |
 | Updates | On or off, and Look now | Off until you say yes |
 | Callout at the top | Always, only when something goes wrong, or never | Always |
 | Driver delays | On or off | On |
