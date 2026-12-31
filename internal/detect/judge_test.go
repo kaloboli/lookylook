@@ -32,7 +32,7 @@ func play(front string, secs int, change func(i int, t *model.Tick)) (out []*mod
 	}
 	d.Remove = func(string) {}
 	for i := -120; i < secs+90; i++ {
-		t := &model.Tick{T: 1_800_000_000_000 + int64(i)*1000, CPU: 20, CPUp: 30, Cores: make([]uint8, 12), GPU: 50, DLat: 1, PG: 2, PN: 20, Fg: front, Game: front, FPS: 60, FMed: 16}
+		t := &model.Tick{T: 1_800_000_000_000 + int64(i)*1000, CPU: 20, CPUp: 30, Cores: make([]uint8, 12), GPU: 50, DLat: 1, PG: 2, PN: 20, Fg: front, Game: front, FPS: 60, FMed: 16, GpuT: 65, GpuMz: 2700}
 		for _, k := range []string{"wow", "indie", "c1", "fox", "claude", "bth", "sys", "od"} {
 			t.Apps = append(t.Apps, model.AppS{K: k, C: 1, P: 1, G: 1})
 		}
@@ -62,6 +62,24 @@ func TestOrdinaryUseIsNoLag(t *testing.T) {
 			k.CPUp = 60
 		}
 	}
+	tab := func(at int, ms float32) func(int, *model.Tick) { // away for five seconds, then back
+		return func(i int, k *model.Tick) {
+			if i < 5 {
+				k.Fg = "fox"
+			}
+			if i == at {
+				k.Hit, k.CPU, k.CPUp = []float32{100, ms}, 97, 100
+				use(k, "od").C, use(k, "od").P = 70, 80
+			}
+		}
+	}
+	warm := func(c, mhz float32) func(int, *model.Tick) {
+		return func(i int, k *model.Tick) {
+			if k.GpuT, k.GpuMz, k.GpuTh = c, mhz, "heat"; i%5 == 3 {
+				k.Hit = []float32{100, 300}
+			}
+		}
+	}
 	slow := func(who string) func(int, *model.Tick) {
 		return func(i int, k *model.Tick) { k.PN, k.NI = 190, 9.1e6; use(k, who).I = 9.1e6 }
 	}
@@ -74,8 +92,35 @@ func TestOrdinaryUseIsNoLag(t *testing.T) {
 	}{
 		{"an editor pauses while WoW works", "c1", 1, gap("wow", 70_000), false, "CaptureOne"},
 		{"a browser pauses while Claude works", "fox", 1, gap("claude", 400), false, "Firefox"},
-		{"a game hitches with processor to spare", "wow", 1, gap("bth", 200), true, "inside World of Warcraft"},
-		{"an unknown game hitches", "indie", 1, gap("claude", 200), true, "inside Indie"},
+		{"a game hitches with processor to spare", "wow", 1, gap("bth", 200), false, "hitched by itself"},
+		{"a long hitch with no cause", "wow", 1, gap("bth", 1200), true, "inside World of Warcraft"},
+		{"a game that keeps hitching", "wow", 20, gap("bth", 150), true, "inside World of Warcraft"},
+		{"an unknown program draws steadily and pauses", "indie", 1, gap("claude", 1200), false, "draws only when"},
+		{"a hitch after alt+tab", "wow", 9, tab(8, 400), false, "switching windows"},
+		{"a hitch long after alt+tab", "wow", 31, tab(30, 400), true, "OneDrive jumped"},
+		{"a game hangs after alt+tab", "wow", 9, func(i int, k *model.Tick) {
+			if k.Hung = i > 5; i < 5 {
+				k.Fg = "fox"
+			}
+		}, false, "switching windows"},
+		{"a game hangs for long after alt+tab", "wow", 40, func(i int, k *model.Tick) {
+			if k.Hung = i > 5; i < 5 {
+				k.Fg = "fox"
+			}
+		}, true, "got stuck"},
+		{"a small helper beside a game that fills the processor", "wow", 1, func(i int, k *model.Tick) {
+			k.Hit, k.CPU, k.CPUp = []float32{100, 200}, 95, 100
+			use(k, "fox").C, use(k, "fox").P = 12, 13
+		}, false, "hitched by itself"},
+		{"Windows drawing a bit", "wow", 1, func(i int, k *model.Tick) { k.Hit, k.GPU = []float32{100, 200}, 98; use(k, "sys").G = 40 }, false, "hitched by itself"},
+		{"a heat flag on a cool card", "wow", 5, warm(66, 1500), false, "hitched by itself"},
+		{"a heat flag for one second on a warm card", "wow", 5, func(i int, k *model.Tick) {
+			if warm(84, 1500)(i, k); i != 3 {
+				k.GpuTh = ""
+			}
+		}, false, "hitched by itself"},
+		{"a hot card at full clock", "wow", 5, warm(84, 2700), false, "hitched by itself"},
+		{"a hot card that slows down", "wow", 5, warm(88, 1500), true, "too hot"},
 		{"a game loads", "wow", 1, func(i int, k *model.Tick) { k.Hit = []float32{1, 200}; use(k, "wow").R = 300e6 }, false, "was loading"},
 		{"a program really takes the processor", "wow", 2, func(i int, k *model.Tick) {
 			k.Hit = []float32{100, 200}
@@ -108,6 +153,23 @@ func TestOrdinaryUseIsNoLag(t *testing.T) {
 		}
 		if in.Vote = 1; !in.Counts() {
 			t.Errorf("%s: a yes from the person is ignored", c.name)
+		}
+	}
+}
+
+// Moments whose seconds are gone are judged by what they say about themselves.
+func TestSettleHeat(t *testing.T) {
+	for _, c := range []struct {
+		ev   string
+		vote int
+		keep bool
+	}{{"62 °C", 0, false}, {"62 °C", -1, true}, {"87 °C", 0, true}} {
+		in := &model.Incident{Kind: "stutter", App: "wow", Worst: 404, What: "15 hitches", Causes: []model.Cause{{Kind: "heat", Score: .85, Ev: []string{c.ev}}}, Vote: c.vote}
+		d := New()
+		d.Info = func(id string) *model.AppInfo { a := cast[id]; return &a }
+		out := d.Settle(in)
+		if (out.Causes[0].Kind == "heat") != c.keep || out.What != in.What || in.Causes[0].Kind != "heat" || !c.keep && out.Counts() {
+			t.Errorf("%s, vote %d: %+v", c.ev, c.vote, out)
 		}
 	}
 }

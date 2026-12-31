@@ -367,7 +367,7 @@ function lagPage() {
   if (of) add(bar, el('span', '', 'Every moment blamed on ' + app(of).name + ', archived ones too'), btn('ghost', 'Show all', () => { S.lagOf = null; lagPage(); }));
   else if (every.length) { add(bar, shelfSeg(shelf, nLive, count(true), v => { S.lagShelf = v; S.lagMost = 300; lagPage(); }, nCalm), finder('Find a cause or program', S.lagFind, v => { S.lagFind = v; redo(); })); if (ids(all).length > 1) { const b = btn('ghost', away ? 'Put all back' : 'Archive all', () => archive('lag', ids(all), !away)); b.title = away ? 'Every moment shown here' : 'Off this list, still on record'; bar.append(b); } }
   w.append(bar);
-  if (shelf === 'normal' && all.length) w.append(el('p', 'fine', 'The PC was busy here, and nothing you did was held up. None of it counts as lag. Open one and press “It was real” if you did notice it.'));
+  if (shelf === 'normal' && all.length) w.append(el('p', 'fine', 'The PC was busy, you were switching windows, or a game hitched by itself. None of it counts as lag. Open one and press “It was real” if it bothered you.'));
   if (!off.length && shelf === false && !q && nLive) w.append(el('p', 'fine', 'Nothing got in your way more than once this week. Single moments are below.'));
   if (off.length) {
     const cols = [{ k: 'who', t: 'Cause', kind: 'text', of: o => culprit(o.c) }, { t: 'What to do' }, { k: 'n', t: 'Times', kind: 'num', cls: 'r', of: o => o.n }, { k: 'lost', t: 'Lag', kind: 'num', cls: 'r', of: o => o.lost }, { k: 'last', t: 'Last', kind: 'time', cls: 'r', of: o => o.last }];

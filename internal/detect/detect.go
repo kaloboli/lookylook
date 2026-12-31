@@ -84,7 +84,7 @@ var rules = []rule{
 		return t.Hung && t.Fg != "", 0, 1000, 0
 	}},
 	{"heat", 5, 10, func(d *Detector, t *model.Tick) (bool, float32, float32, int) {
-		return t.GpuTh == "heat" || t.CpuT >= 95, max(t.GpuT, t.CpuT), 0, 0
+		return burning(t) || t.CpuT >= 95, max(t.GpuT, t.CpuT), 0, 0
 	}},
 	{"vram", 6, 10, func(d *Detector, t *model.Tick) (bool, float32, float32, int) {
 		return t.VTot > 0 && t.VMem/t.VTot >= 0.97, t.VMem / max(t.VTot, 1) * 100, 0, 0
@@ -352,6 +352,9 @@ func (d *Detector) finish(in *model.Incident) {
 			if len(in.Causes) > 0 && in.Causes[0].Score > o.Causes[0].Score {
 				o.Causes, o.Conf = in.Causes, in.Conf
 			}
+			if o.Aside != "" && unexplained(o) && o.Aside == in.Aside && !d.switched(in) {
+				o.Aside = d.byItself(o) // many small ones add up
+			}
 			d.what(o)
 			d.Emit(o)
 			return
@@ -578,7 +581,7 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 	} else {
 		for i, p := range sorted(pk, func(p *peak) float64 { return float64(p.P) - p.base.cpu }) {
 			jump := float64(p.P) - p.base.cpu
-			if i > 3 || jump < 6 {
+			if i > 3 || jump < bigJump {
 				break
 			}
 			if p.K == vic {
@@ -679,11 +682,12 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 	}
 
 	// Graphics card
-	if m.GpuTh == "heat" || in.Kind == "heat" {
-		t, what := m.GpuT, "graphics card"
-		if m.GpuTh != "heat" {
-			t, what = m.CpuT, "processor"
-		}
+	t, hot := d.tooHot(in)
+	what := "graphics card"
+	if !hot && in.Kind == "heat" && m.CpuT >= 95 {
+		t, what, hot = m.CpuT, "processor", true
+	}
+	if hot {
 		add(model.Cause{Kind: "heat", Lane: "gpu", Text: fmt.Sprintf("The %s got too hot and slowed down", what), Score: .85,
 			Ev: []string{fmt.Sprintf("%.0f °C", t)}, Fix: HeatFix})
 	}
@@ -706,7 +710,7 @@ func (d *Detector) Causes(in *model.Incident, w []model.Tick) []model.Cause {
 		if i > 1 {
 			break
 		}
-		if p.K != vic && float64(p.G)-p.base.gpu >= 10 && m.GPU >= 80 {
+		if p.K != vic && !d.kernel(p.K) && float64(p.G)-p.base.gpu >= 20 && m.GPU >= 90 {
 			add(model.Cause{Kind: "gpu", App: p.K, Lane: "gpu", Text: fmt.Sprintf("%s took %.0f%% of the graphics card", d.nm(p.K), p.G), Score: .55 + .25*model.Clamp(float64(p.G)/50, 0, 1),
 				Ev: []string{fmt.Sprintf("Normally around %.0f%%", p.base.gpu)}, Fix: d.FixFor(p.K)})
 		}

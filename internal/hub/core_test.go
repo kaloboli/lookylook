@@ -57,7 +57,7 @@ func TestVerdicts(t *testing.T) {
 		if in.Kind != w.kind || !strings.Contains(in.Causes[0].Text, w.top) || in.Conf != w.conf {
 			t.Errorf("%d: got %s/%s/%q want %+v", i, in.Kind, in.Conf, in.Causes[0].Text, w)
 		}
-		if in.Counts() != (w.kind != "cpu") {
+		if in.Counts() != (w.kind != "cpu" && !strings.HasPrefix(w.top, "Nothing else")) {
 			t.Errorf("%d: counts %v, set aside for %q", i, in.Counts(), in.Aside)
 		}
 	}
