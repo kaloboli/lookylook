@@ -13,7 +13,7 @@ Recordings stay on this PC. By itself LookyLook sends only pings and, when one g
 | An ordinary secure connection, closed at the first answer. It carries nothing about you or this PC | 1.1.1.1, or the address you chose, and 9.9.9.9 | When a ping gets lost and for a minute after. Off when Ping is off |
 | A handful of pings | Along the way to the internet, to find that first box | Every 6 hours |
 | Questions to devices | Your home network only | Only after Look for devices, only on that network |
-| Your graphics card, chipset and driver versions. From AMD it also reads the release notes of the newest chipset driver | NVIDIA, AMD, Windows Update | When you press Check for newer drivers |
+| Your graphics card, chipset and driver versions | NVIDIA, AMD, Windows Update | When you press Check for newer drivers |
 | A question for the latest version, with nothing about you or this PC. GitHub sees your internet address, as any website does | GitHub | After each start and once a day, only after you said yes. The new version is fetched only when you press Update |
 
 ## What it never does

@@ -65,7 +65,7 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `know` | What a program is, and names for addresses | `know.go`, `sites.go` |
 | `home` | Devices at home | `net.go`, `net_judge.go`, `net_names.go` |
 | `browser` | Browser extensions: what Firefox's own files say, and what the add-on reports | `browser.go`, `firefox.go` |
-| `devices` | Hardware and drivers | `devices.go`, `notes.go` |
+| `devices` | Hardware and drivers | `devices.go` |
 | `tune` | Tuning: the suggestions, router guides, before and after | `tune.go`, `tune_items.go`, `tune_parts.go`, `tune_router.go`, `compare.go`, `win_tune.go` |
 | `update` | Finding, fetching and checking a new version | `update.go` |
 | `mini` | The mini window. The recorder draws it itself, pixel by pixel, without WebView2. What it shows and how it is laid out runs anywhere, and so do those tests | `mini.go`, `draw.go`, `win_mini.go` |
