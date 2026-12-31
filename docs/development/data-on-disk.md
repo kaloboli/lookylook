@@ -43,7 +43,7 @@ Since 0.6.0 a second can hold `kt`, a list of drives with name and degrees, and 
 | `boards.json` | Every board with its panels, links and settings, and the last 20 removed panels. Since 0.6.0 |
 | `browser.json` | What the Firefox add-on reported, up to 400 pairs of extension and destination, and a fingerprint of its key. Since 0.6.1 |
 | `mini.json` | How the mini window is set up: rows switched off, graphs, size, background, whether clicks go through, its place, and the colours the page gave it. Since 0.7.0 |
-| `beats.json` | Trouble that came back on a steady interval, up to 40 stretches of the past week. Since 0.8.0 |
+| `beats.json` | Trouble that came back on a steady interval, up to 40 stretches of the past week. Since 0.7.2 |
 | `findings.json` | Which findings on Programs are archived or marked, and how things stood then. Up to 1,000. Since 0.6.2 |
 | `logmarks.json` | Which Windows log entries are marked as a real problem or a false alarm. Since 0.6.2 |
 
