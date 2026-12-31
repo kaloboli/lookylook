@@ -232,6 +232,7 @@ const ON = {
   mark: m => { setMark(m.what, m.ids, m.mark); if (!document.hidden) relist(); },
   flag: f => { const was = S.flags.get(f.id), known = was && was.t === f.t; S.flags.set(f.id, f); later(); if (f.sev === 3 && !f.known && !known) toast(f.title); },
   event: g => { S.events.set(g.key, g); later(); },
+  beat: b => { S.beats.set(b.id, b); later(); },
   update: u => { S.up = u; updateBar(); later(); },
   source: s => { S.src.set(s.key, s); later(); },
 };
@@ -241,7 +242,7 @@ async function boot() {
   if (S.version && S.version !== b.version) return location.reload(); // LookyLook was updated while this window was open
   $('#ver').textContent = b.version || '';
   Object.assign(S, { version: b.version, apps: b.apps, set: b.settings, pc: b.pc, auto: b.autostart, autoNote: b.autostartNote, demo: b.demo, size: b.size, learning: b.learning, last: b.last, up: b.update });
-  S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
+  S.oldLag = null; S.inc = new Map((b.incidents || []).map(i => [i.id, i])); S.flags = new Map((b.flags || []).map(f => [f.id, f])); S.events = new Map((b.events || []).map(e => [e.key, e])); S.beats = new Map((b.beats || []).map(x => [x.id, x])); S.src = new Map((b.sources || []).map(s => [s.key, s]));
   if (S.set.bare) bareLinks(); useBoards(b.boards); $('#demo').hidden = !b.demo; $('#welcome').hidden = b.demo || b.autostart || b.settings.welcomed; $('#clock').textContent = clock(Date.now(), false); updateBar();
   const to = b.last ? b.last.t : Date.now(); S.ring = await api(`/api/range?from=${to - 905e3}&to=${to}&n=4000`);
   if (b.greet) welcome(); else starting(false);

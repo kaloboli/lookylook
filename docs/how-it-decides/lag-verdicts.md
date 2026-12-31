@@ -88,6 +88,22 @@ A hardware, drive or graphics driver fault that Windows logged is never set asid
 
 When the rules improve, moments on record are judged again after the update, from their seconds if those are still there. One you rated keeps its verdict. None are deleted.
 
+## What counts as a steady beat
+
+Only seconds with a game in front are looked at, over the last two hours at most.
+
+| Step | Rule |
+| --- | --- |
+| What can be on a beat | A hitch, or a freeze of 200 ms or more. A driver delay of 4 ms or more. A lost ping, or one of more than twice the usual and 30 ms above it |
+| Interval | Between 4 seconds and 10 minutes, with a second to spare each time, and more for intervals above a minute |
+| How often | At least 6 times, over at least 2 minutes, and at least 80% of the times it was due |
+| Strays | At most a quarter of all such trouble in that stretch may fall outside the beat |
+| Chance | Trouble at random moments must have less than 1 in a billion to fit as well |
+| Constant trouble | If it goes on for more than 40% of the time, what comes back is only the pause in it, and it's no beat |
+| A program shares it | It was busy at 75% or more of the moments, and at 25% or fewer of the moments halfway between them |
+
+A program that shares a beat isn't proven to cause it, which is why the advice is to close it and see. LookyLook has timers of its own and can be named like any other program. It looks up the network settings every 20 seconds, so for pings on that interval it says that it may be the cause itself.
+
 ## Does it hold up?
 
 Opening a moment compares the verdict with the rest of the recording. This happens in the page, and the stored verdict stays as it was.

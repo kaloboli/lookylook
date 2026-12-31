@@ -4,7 +4,8 @@
 // keyboard, "Archive" in the right-click menu, and always an undo.
 S.oldLag = null; // what's too far back to be sent at the start, fetched when the Lag page wants it
 const put_away = f => !!(f.arch || f.known || f.mark < 0), allLag = () => S.oldLag ? [...S.oldLag.values(), ...S.inc.values()] : [...S.inc.values()];
-const shelves = { lag: () => allLag(), flag: () => [...S.flags.values()], event: () => [...S.events.values()], finding: () => [...S.ins, ...S.insAway] };
+const shelves = { lag: () => allLag(), flag: () => [...S.flags.values()], event: () => [...S.events.values()], finding: () => [...S.ins, ...S.insAway], beat: () => [...S.beats.values()] };
+S.beats = new Map();
 const idOf = (what, x) => what === 'event' || what === 'finding' ? x.key : x.id;
 function setArch(what, ids, on) {
   const want = new Set(ids); for (const x of shelves[what]()) if (want.has(idOf(what, x))) { x.arch = what === 'flag' ? (on ? Date.now() : 0) : on; if (!on && x.mark < 0) x.mark = 0; }
@@ -22,13 +23,13 @@ function relist() {
   lookList(); if (S.page === 'board') { lagList(); rail(); headline(); return; }
   const top = $('#page').scrollTop; if (S.page === 'lag') lagPage(); else if (S.page === 'flags') flagsPage(); else if (S.page === 'log' && S.logDraw) S.logDraw(); $('#page').scrollTop = top;
 }
-const ARCHN = { lag: ['Archived', 'moments archived'], flag: ['Archived. It comes back if it happens again.', 'flags archived. They come back if they happen again.'], event: ['Archived. It comes back if Windows logs it again.', 'entries archived. They come back if Windows logs them again.'], finding: ['Archived', 'findings archived. Each comes back when it has something new to say.'] };
+const ARCHN = { lag: ['Archived', 'moments archived'], flag: ['Archived. It comes back if it happens again.', 'flags archived. They come back if they happen again.'], beat: ['Archived. It comes back if it starts again another time.'], event: ['Archived. It comes back if Windows logs it again.', 'entries archived. They come back if Windows logs them again.'], finding: ['Archived', 'findings archived. Each comes back when it has something new to say.'] };
 // when a finding on the Programs page speaks up again; internal/hub/marks.go decides
 const BACK = { unsigned: 'if the file changes', new: '', blame: 'with its next lag moment', hang: 'if it stops responding again' }, backWhen = i => i.kind in BACK ? BACK[i.kind] : 'if it’s still so tomorrow';
 const FALSE_SAYS = { flag: f => f.file ? 'It stays quiet unless the file changes.' : 'It won’t be raised again.', event: () => 'It stays quiet, also when Windows logs it again.', finding: i => i.kind === 'unsigned' ? 'It stays quiet unless the file changes.' : i.kind === 'new' ? '' : 'It stays quiet unless it gets twice as bad.' };
 async function archive(what, ids, on = true, quiet) {
   if (!ids.length) return; const one = what === 'finding' && ids.length === 1 && shelves.finding().find(x => x.key === ids[0]), back = one ? backWhen(one) : '';
-  try { const v = await api('/api/archive', { what, ids, on }); if (!v.ids) return toast('That’s no longer on record'); setArch(what, v.ids, on); relist(); if (!quiet) toast(!on ? 'Back on the list' : v.ids.length > 1 ? `${v.ids.length} ${ARCHN[what][1]}` : back ? `Archived. It comes back ${back}.` : ARCHN[what][0], () => archive(what, v.ids, !on, true)); } catch (e) { toast(e.message); }
+  try { const v = await api('/api/archive', { what, ids, on }); if (!v.ids) return toast('That’s no longer on record'); setArch(what, v.ids, on); relist(); if (!quiet) toast(!on ? 'Back on the list' : v.ids.length > 1 && what !== 'beat' ? `${v.ids.length} ${ARCHN[what][1]}` : back ? `Archived. It comes back ${back}.` : ARCHN[what][0], () => archive(what, v.ids, !on, true)); } catch (e) { toast(e.message); }
 }
 // judge keeps whether something was a real problem (1) or a false alarm (-1). Pressing the same one again takes it back.
 async function judge(what, x, v, quiet) {

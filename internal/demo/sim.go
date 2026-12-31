@@ -240,6 +240,10 @@ func (s *Sim) Tick(t int64) *model.Tick {
 			k.PN, k.P2 = -1, -1
 		}
 	}
+	if sec >= 1040 && sec < 1400 && sec%20 == 5 { // a driver that keeps to a timer, and the program it works for
+		k.DpcMs, k.DpcDrv = 5.6, "logi_joy_bus_enum.sys"
+		apps["logioptionsplus_agent.exe"].C = 4.5
+	}
 	var frames []model.FramePt
 	at := float32(0)
 	hi := 0

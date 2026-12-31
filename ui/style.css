@@ -287,7 +287,9 @@ button.row:hover,.tr:hover{background:var(--raise)}
 .day{color:var(--ink2);padding:14px 18px 6px;font-weight:700}
 .off{grid-template-columns:32px minmax(0,1.3fr) minmax(0,1.6fr) 70px 90px 110px}
 .off .ic{width:32px;height:32px}
-.off .fix{color:var(--ink2);white-space:normal;font-size:12.5px;line-height:1.35}
+.beat{grid-template-columns:32px minmax(0,1.3fr) minmax(0,1.6fr) 294px 14px}
+.beat .ic{width:32px;height:32px}
+.off .fix,.beat .fix{color:var(--ink2);white-space:normal;font-size:12.5px;line-height:1.35}
 .inc{grid-template-columns:28px minmax(0,1.5fr) minmax(0,1.2fr) 120px 90px}
 .inc .ic{width:28px;height:28px}
 .cn{grid-template-columns:22px minmax(0,1fr) minmax(0,1.5fr) 80px 96px 96px 74px}
@@ -420,7 +422,7 @@ button.sl:hover{background:var(--raise)}
   #headline{flex:none}#tools{flex-wrap:wrap}.ranges{margin-left:0}
   .us,.us.hd{grid-template-columns:22px minmax(0,1fr) 86px 14px}.us>:nth-child(3),.us>:nth-child(4),.us>:nth-child(6),.us>:nth-child(7){display:none}
   .seg{flex-wrap:wrap}.slabels{width:120px}.sl .s{display:none}.sums div{margin-right:16px;padding-right:16px}
-  .off,.inc,.ev{grid-template-columns:24px minmax(0,1fr) auto}.off>:nth-child(n+4),.inc>:nth-child(n+4),.ev>:nth-child(n+4){display:none}
+  .off,.beat,.inc,.ev{grid-template-columns:24px minmax(0,1fr) auto}.off>:nth-child(n+4),.beat>:nth-child(n+3),.inc>:nth-child(n+4),.ev>:nth-child(n+4){display:none}
 }
 
 /* ---- 1.2: menus, programs in plain words, devices ---- */

@@ -122,6 +122,7 @@ type Hub struct {
 	incDirty  bool
 	put       put
 	marks     marks
+	beats     beats
 	trimmed   time.Time
 	storeErr  string
 }
@@ -177,6 +178,8 @@ func New(dir string, demo bool) (*Hub, error) {
 		h.marks.m = map[string]*mark{}
 	}
 	maps.DeleteFunc(h.marks.m, func(_ string, m *mark) bool { return m == nil })
+	st.LoadJSON("beats.json", &h.beats.list)
+	h.beats.list = slices.DeleteFunc(h.beats.list, func(b *Beat) bool { return b == nil })
 	h.hist = NewHistory(st, h.App)
 	h.mins = store.NewMinutes(dir)
 	h.det.Name = h.AppName
@@ -351,6 +354,7 @@ func (h *Hub) Push(t *model.Tick) {
 		h.storeErr = ""
 		h.Source("store", "Recording to disk", 1, "")
 	}
+	h.beatTick(t)
 	if t.T/1000%30 == 0 {
 		h.Flush()
 		h.store.Rest()
