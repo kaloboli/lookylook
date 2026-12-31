@@ -37,6 +37,12 @@ Repeat offenders of this week come first, then every moment, grouped by day. A c
 
 A repeat offender is a cause that came back within the week, is at least likely, and has something you can do about it. A hardware or driver fault that Windows logged counts the first time. A game is never one, since playing it is what the PC is there for.
 
+## Trouble on a steady beat
+
+Trouble that returns on a steady interval usually has a timer behind it. When a stutter, a slow or lost ping, or a driver delay keeps coming back like that while you play, the Lag page says so at the top: every how many seconds, how often, and which programs were busy at the same moments. A click shows the last dozen on the timeline. If no program kept that interval, it says that too.
+
+It takes at least six times over two minutes, so once in a while is never called a beat. Archiving works as it does for moments, and the same beat on another day is new. They stay on record for a week.
+
 ## Normal use
 
 A PC that works hard is a PC being used. A moment that nobody could feel is under **Normal use** at the top of the Lag page, with the reason, such as a busy processor while nothing stuttered. It isn't orange, isn't counted, and isn't held against any program. If you did notice something, open it and press **It was real**, and it is lag again. What is set aside, and when, is on the [Lag verdicts](../how-it-decides/lag-verdicts.md) page.

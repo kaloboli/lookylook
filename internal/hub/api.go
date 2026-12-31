@@ -119,6 +119,7 @@ func (h *Hub) State() map[string]any {
 		"events": groups, "eventTotal": total, "size": size, "oldest": oldest}
 	h.mu.RUnlock()
 	out["flags"] = h.fl.List()
+	out["beats"] = h.Beats()
 	out["boards"] = h.boards()
 	out["learning"] = !h.fl.Base.Ready
 	h.hist.mu.Lock()

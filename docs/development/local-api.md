@@ -19,7 +19,7 @@ The Firefox add-on posts to `/addon` with a key of its own instead of the cookie
 | Address | Answers with |
 | --- | --- |
 | `/api/boot` | Everything the page needs to start |
-| `/api/stream` | The live feed, as server-sent events: `tick`, `app`, `incident`, `drop`, `flag`, `event`, `source`, `devices`, `net` |
+| `/api/stream` | The live feed, as server-sent events: `tick`, `app`, `incident`, `beat`, `drop`, `flag`, `event`, `source`, `devices`, `net` |
 | `/api/range`, `/api/at`, `/api/span` | The timeline for a stretch, one second in full, and the programs over a stretch |
 | `/api/calm` | Every program and its connections as an average over a stretch, or as a percentile with p |
 | `/api/who` | Who used a resource, over days |
@@ -52,7 +52,7 @@ The Firefox add-on posts to `/addon` with a key of its own instead of the cookie
 | `/api/net` | Everything on Devices at home: look, rename, known, tell, forget, wipe |
 | `/api/tune` | Everything in Tuning, with `air` for looking at the Wi-Fi networks nearby: `begin`, `switch`, `own`, `done`, `undo`, `keep`, `forget`, `hide`, `show`, `router`, `look` |
 | `/api/open` | Opens a listed Windows page, file place or link |
-| `/api/archive` | Archives a list of lag moments, flags, log entries or findings, or puts them back. Open pages hear of it through an arch event on the stream |
+| `/api/archive` | Archives a list of lag moments, beats, flags, log entries or findings, or puts them back. Open pages hear of it through an arch event on the stream |
 | `/api/mark` | Marks findings, flags or log entries: 1 a real problem, -1 a false alarm, 0 neither. Open pages hear of it through a mark event on the stream |
 | `/api/update` | Looks for a new version (check) or installs it (install). Open pages hear of it through an update event on the stream |
 | `/api/looks` | Takes the looks from Edge, once |

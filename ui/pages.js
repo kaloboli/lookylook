@@ -359,16 +359,39 @@ const newest = o => o.ids.sort((a, b) => b.t0 - a.t0)[0].id;
 S.lagShelf = false; S.lagFind = ''; S.lagOpen = new Set(); S.lagMost = 300;
 const shelfSeg = (on, live, away, fn, calm) => seg([[false, `Current${live ? ', ' + live : ''}`], ...(calm ? [['normal', `Normal use, ${calm}`]] : []), [true, `Archived${away ? ', ' + away : ''}`]], on, fn, 'Which ones');
 function finder(what, value, fn) { const f = el('input', 'filter'); f.type = 'search'; f.placeholder = what; f.setAttribute('aria-label', what); f.value = value; f.dataset.find = what; f.oninput = () => { fn(f.value); const n = $('#page .filter'); if (n && n !== f) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }; return f; }
+// ---------- trouble on a beat ----------
+const BEATLANE = { lag: 'frames', ping: 'ping', driver: 'intr' };
+const beatSpan = b => `${b.n} times between ${clock(b.t0, false)} and ${clock(b.t1, false)}`;
+// the last dozen of them on the timeline, with the lane that shows them
+function seeBeat(b) {
+  const k = BEATLANE[b.kind], add1 = !shown.includes(k), old = shown.slice(); if (S.page !== 'board') go('board'); if (S.look !== 'lanes') setLook('lanes');
+  if (add1) { shown = [...shown, k]; buildLanes(); toast(`The ${LANES[k].name} lane is here for now`, () => { shown = old; buildLanes(); paint(); }); }
+  goTo(Math.max(b.t0 - 5e3, b.t1 - b.every * 12e3), b.t1 + 5e3);
+}
+const beatMenu = (b, all) => ({ title: { text: b.text, sub: beatSpan(b) }, items: [{ t: 'See it on the timeline', fn: () => seeBeat(b) }, ...(b.with || []).filter(id => S.apps[id]).map(id => ({ t: app(id).name + '’s history', fn: () => go('program', id) })), SEP, { t: b.arch ? 'Put back on the list' : 'Archive', k: b.arch ? '' : 'Delete', fn: () => archive('beat', all, !b.arch) }, { t: 'Copy it', fn: () => copy([b.text, beatSpan(b) + ', ' + when(b.t1), b.fix].join('\n')) }] });
+// One line for the same beat, however many evenings it was there
+function beatBox(away) {
+  const l = [...S.beats.values()].filter(b => !!b.arch === away && b.t1 > Date.now() - 7 * 864e5).sort((a, b) => b.t1 - a.t1), m = new Map(); if (!l.length) return null;
+  for (const b of l) { const k = b.kind + Math.round(b.every) + (b.with || []); m.has(k) ? m.get(k).push(b) : m.set(k, [b]); }
+  const box = el('div', 'box'); box.append(el('h2', '', 'Comes back on a steady beat'));
+  for (const g of m.values()) {
+    const b = g[0], ids = g.map(x => x.id), r = el('button', 'row beat'), more = g.length - 1;
+    add(r, icon((b.with || [])[0], { lag: 'frames', ping: 'ping', driver: 'intr' }[b.kind]), add(el('span', 't'), el('b', '', b.text), el('small', '', beatSpan(b) + (more ? `. Also on ${more} earlier ${more > 1 ? 'occasions' : 'occasion'} this week` : ''))), el('span', 'fix', b.fix), el('span', 'w', when(b.t1)), chev(false));
+    r.onclick = () => seeBeat(b); tuck(r, 'beat', ids, !away); box.append(ctx(r, () => beatMenu(b, ids)));
+  }
+  return box;
+}
 function lagPage() {
   loadLags(); const typing = document.activeElement && document.activeElement.dataset.find, of = S.lagOf, q = S.lagFind.trim().toLowerCase(), every = allLag().filter(i => !of || blamed(i, of)).sort((a, b) => b.t0 - a.t0), shelfOf = i => i.arch ? true : normal(i) ? 'normal' : false, count = k => every.filter(i => shelfOf(i) === k).length, nCalm = count('normal'), nLive = count(false), shelf = of ? null : S.lagShelf === 'normal' && !nCalm ? false : S.lagShelf, away = shelf === true;
   const all = every.filter(i => (of || shelfOf(i) === shelf) && (!q || [i.title, i.what, ...i.causes.map(c => c.text + ' ' + (c.app ? app(c.app).name : ''))].join(' ').toLowerCase().includes(q))), off = of || shelf || q ? [] : offenders(), rated = every.filter(i => i.vote), right = rated.filter(i => i.vote > 0).length;
   const w = frame('Lag', every.length ? `${(every.length - nCalm).toLocaleString('en-GB')} moments on record.` + (rated.length ? ` You rated ${rated.length}, and ${right} ${right === 1 ? 'was' : 'were'} right.` : ' Open one and say whether the verdict was right, to learn how far to trust it.') : 'Nothing recorded yet. Stutters, freezes and dropouts show up here with their cause.');
   const redo = () => { const y = $('#page').scrollTop; lagPage(); $('#page').scrollTop = y; }, bar = el('div', 'bar'), ids = l => l.filter(i => !i.old && !i.open).map(i => i.id);
   if (of) add(bar, el('span', '', 'Every moment blamed on ' + app(of).name + ', archived ones too'), btn('ghost', 'Show all', () => { S.lagOf = null; lagPage(); }));
-  else if (every.length) { add(bar, shelfSeg(shelf, nLive, count(true), v => { S.lagShelf = v; S.lagMost = 300; lagPage(); }, nCalm), finder('Find a cause or program', S.lagFind, v => { S.lagFind = v; redo(); })); if (ids(all).length > 1) { const b = btn('ghost', away ? 'Put all back' : 'Archive all', () => archive('lag', ids(all), !away)); b.title = away ? 'Every moment shown here' : 'Off this list, still on record'; bar.append(b); } }
+  else if (every.length || S.beats.size) { add(bar, shelfSeg(shelf, nLive, count(true) + [...S.beats.values()].filter(b => b.arch).length, v => { S.lagShelf = v; S.lagMost = 300; lagPage(); }, nCalm), finder('Find a cause or program', S.lagFind, v => { S.lagFind = v; redo(); })); if (ids(all).length > 1) { const b = btn('ghost', away ? 'Put all back' : 'Archive all', () => archive('lag', ids(all), !away)); b.title = away ? 'Every moment shown here' : 'Off this list, still on record'; bar.append(b); } }
   w.append(bar);
   if (shelf === 'normal' && all.length) w.append(el('p', 'fine', 'The PC was busy, you were switching windows, or a game hitched by itself. None of it counts as lag. Open one and press “It was real” if it bothered you.'));
-  if (!off.length && shelf === false && !q && nLive) w.append(el('p', 'fine', 'Nothing got in your way more than once this week. Single moments are below.'));
+  const beat = of || q || shelf === 'normal' ? null : beatBox(away); if (beat) w.append(beat);
+  if (!off.length && shelf === false && !q && nLive && !beat) w.append(el('p', 'fine', 'Nothing got in your way more than once this week. Single moments are below.'));
   if (off.length) {
     const cols = [{ k: 'who', t: 'Cause', kind: 'text', of: o => culprit(o.c) }, { t: 'What to do' }, { k: 'n', t: 'Times', kind: 'num', cls: 'r', of: o => o.n }, { k: 'lost', t: 'Lag', kind: 'num', cls: 'r', of: o => o.lost }, { k: 'last', t: 'Last', kind: 'time', cls: 'r', of: o => o.last }];
     const b = el('div', 'box'); b.append(el('h2', '', 'Repeat offenders this week'), sortHead('offenders', cols, 'row off hd', redo));
@@ -397,7 +420,7 @@ function lagPage() {
     }
   }
   if (left <= 0) box.append(btn('row moreaway', 'Show more', () => { S.lagMost += 300; redo(); }));
-  if (!list.length && every.length) box.append(el('p', 'empty', q ? 'Nothing matches.' : shelf ? 'Nothing archived. Rest the pointer on a moment and press the box at its end, or press Delete.' : 'All archived. The next stutter, freeze or dropout shows up here.')); if (!every.length) box.remove();
+  if (!list.length && beat && shelf) box.remove(); else if (!list.length && every.length) box.append(el('p', 'empty', q ? 'Nothing matches.' : shelf ? 'Nothing archived. Rest the pointer on a moment and press the box at its end, or press Delete.' : 'All archived. The next stutter, freeze or dropout shows up here.')); if (!every.length) box.remove();
   if (typing) { const f = $('#page .filter'); if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); } }
 }
 function flagMenu(f) {

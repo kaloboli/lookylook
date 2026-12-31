@@ -56,6 +56,8 @@ func (h *Hub) Archive(what string, ids []string, on bool, now int64) []string {
 		done = h.fl.Archive(ids, on, now)
 	case "finding":
 		done = h.archiveFindings(ids, on, now)
+	case "beat":
+		done = h.archiveBeats(ids, on)
 	case "event":
 		last := map[string]int64{}
 		groups, _ := h.ev.Groups()
