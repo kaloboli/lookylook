@@ -10,7 +10,7 @@ Every program is measured on the same six, and within a style each has the same 
 
 ## Programs page
 
-Pick a resource, then 1 hour, 24 hours, 7 days or 30 days. The page shows a stacked chart, each program against its usual, and for power the energy used and what it cost, if you filled in an electricity price in Settings.
+Pick a resource, then the time: the same button as on [the Board](board.md#the-time-shown), so yesterday evening works as well as the last 30 days. A stretch under a day is shown by the hour once it's more than 8 days old. The page shows a stacked chart, each program against its usual, and for power the energy used and what it cost, if you filled in an electricity price in Settings.
 
 ## Program card
 

@@ -270,12 +270,12 @@ body{background-image:var(--wall);background-attachment:fixed}
 :root[data-kind=glass] :is(#strip,.panel,.box,#top,#nav)::after{--mx:inherit;--my:inherit}
 
 /* ---- room for the wider typefaces ---- */
-@media (max-width:1660px){#tools{gap:6px}.ranges button{padding:5px 8px}#views button{padding:5px 11px}}
-@media (max-width:1560px){#tools{gap:5px}.ranges button{padding:5px 6px}#views button{padding:5px 9px}}
+@media (max-width:1660px){#tools{gap:6px}#views button{padding:5px 11px}}
+@media (max-width:1560px){#tools{gap:5px}#views button{padding:5px 9px}}
 /* the past view adds "Back to live", the widest thing in the row */
 #pick{text-transform:none}#pick::first-letter{text-transform:uppercase}
 @media (max-width:1720px){.past #pick span{display:none}}
-@media (min-width:1401px) and (max-width:1500px){#pick span,#cost{display:none}.ranges .live{margin-left:2px}.ranges button{padding:5px 4px}#views button{padding:5px 7px}}
+@media (min-width:1401px) and (max-width:1500px){#pick span,#cost{display:none}#views button{padding:5px 7px}}
 
 /* ---- font and icon choices ---- */
 :root[data-font] body :not(pre):not(pre *),.ftp{font-size-adjust:var(--fsa)}

@@ -78,6 +78,7 @@ Files called `win_*.go` are built for Windows only, `other_*.go` for everything 
 | `core.js` | Helpers every page uses |
 | `app.js` | Start, routes and the live feed |
 | `views.js` | Timeline, lanes and the other three views |
+| `range.js` | The time shown: its button, the slider, the moments, and reading what is typed |
 | `board.js` | The Board's arrangement, its rules, undo, and the links between panels |
 | `panels.js`, `arrange.js`, `board.css` | The kinds of panel, the dragging while arranging, and how both look |
 | `calm.js` | The average while Ctrl is held, and the percentile while Alt is |

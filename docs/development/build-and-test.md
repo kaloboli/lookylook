@@ -54,6 +54,7 @@ Put it in `C:\standin`. The first letter in `C:\standin\ping.txt` steers the pin
 | `win.sh` | Runs a Windows build under Wine with a clean environment |
 | `release/` | Makes signing keys, signs and publishes a release, and checks one the way LookyLook does. Needs Go 1.24 |
 | `layout.js` | Tries thousands of random moves on the Board's arranging rules, without a page |
+| `ranges.js` | Reads typed times and steps through days in three time zones, without a page |
 | `addon.js` | Replays browsing through the add-on's rules, with leaking and well-behaved extensions |
 | `verdicts.js` | A script for look.sh: Real problem, False alarm and archiving on Programs, Flags and the Windows log |
 | `dial.js` | A script for look.sh: draws the Dial at 46 panel sizes and checks that every text on it is whole and covers no other |

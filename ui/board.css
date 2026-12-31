@@ -58,7 +58,6 @@ button.svc:hover{background:var(--raise)}
 .abody canvas.ab{flex:1;min-height:0;height:0;width:calc(100% - 40px);margin:0 20px;display:block}
 
 /* a panel decides by its own size what it can show, not by the window's */
-@container pan (max-width:945px){.ranges button{padding:5px 7px}}
 @container pan (max-height:575px){.lane:not(.wide) .k{display:none}}
 @container pan (max-width:700px){.tr{grid-template-columns:minmax(0,1fr) 60px 58px 48px 66px 76px 56px;gap:6px;padding:0 12px}.th .scol{font-size:11px;gap:4px}}
 @container pan (max-width:600px){.from:not(:empty)~.lnk{display:none}}

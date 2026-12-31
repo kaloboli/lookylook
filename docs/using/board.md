@@ -78,7 +78,15 @@ A panel that follows another shows only what you pick there. Pick a browser in N
 | 3 | Who uses what | Programs flowing into the resources they draw on |
 | 4 | Dial | The whole PC at a glance, with its usual range and the last hour around it |
 
-The stretch in view can be 5 minutes, 30 minutes, 2 hours, 24 hours or 7 days, or any stretch you zoom to.
+### The time shown
+
+The button at the top right of the timeline says which time you're looking at, with a green dot while it's live. The arrows beside it go back and forward by the same length, and whole days stay whole days. Click it, or press R, for the rest:
+
+- **A slider**, from a minute to 30 days. It ends where your recording does.
+- **Moments:** today, yesterday, since the PC came on, the last game and the last lag. Each shows only when there is one in the recording. The game and the start of the PC are looked for in the last 24 hours.
+- **Typing it:** `45 min`, `yesterday`, `mon 20:00 to 23:00`, `12 dec`, `since 14:00`. A single time, such as `20:14`, shows the ten minutes around it. What you typed stays on the list, up to three, and a right-click takes it off.
+
+The wheel over the button makes the time longer or shorter. LookyLook remembers the length you chose. Who uses what and Dial show one second, so they have no button.
 
 On the Dial, each of the six readings sits inside its own slice. Point at a slice, and the middle shows its usual range. In a very low panel the readings stand beside the Dial, with their usual range under them.
 

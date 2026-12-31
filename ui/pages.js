@@ -163,13 +163,13 @@ function frameChart(box, ft) {
 }
 
 // ---------- pages ----------
-const RANGES = [[3600, '1 hour'], [86400, '24 hours'], [604800, '7 days'], [2592000, '30 days']];
 function frame(title, lead, wide) { const w = el('div', 'wrap' + (wide ? ' wide' : '')); if (title) add(w, el('h1', '', title)); if (lead) w.append(el('p', 'lead', lead)); $('#page').replaceChildren(w); return w; }
 function cells(r, ...c) { for (const x of c) r.append(typeof x === 'string' ? el('span', 'w', x) : x); return r; }
 function seg(items, on, fn, name) { const s = el('div', 'seg'); s.setAttribute('role', 'group'); if (name) s.setAttribute('aria-label', name); for (const [v, n, k] of items) { const b = btn('', '', () => fn(v)); if (k) b.append(swatch(k)); b.append(document.createTextNode(n)); b.setAttribute('aria-pressed', String(v === on)); s.append(b); } return s; }
-function rangeSeg(fn) { return seg(RANGES.map(r => [r[0], r[1]]), S.pspan, v => { S.pspan = v; store('pspan', v); fn(); }, 'Time shown'); }
-S.pspan = store('pspan') || 0; // chosen on first use, to suit how much is recorded
-function spanFor() { if (!S.pspan) S.pspan = Date.now() - (S.since || Date.now()) < 6 * 3600e3 ? 3600 : 86400; }
+// The time shown is shared by Programs, Network and each program's page. A length is kept, a stretch in the past only until the window closes.
+function pageRange(fn) { const open = popBy && popBy.classList.contains('when') && !$('#pop').hidden, w = rangeButton({ get: () => S.prange, set(r) { S.prange = r; if (r.span) store('pspan', r.span); fn(); } }); if (open) { popBy = w.b; w.b.setAttribute('aria-expanded', 'true'); } return w; }
+S.prange = store('pspan') ? { span: store('pspan') } : null; // chosen on first use, to suit how much is recorded
+function spanFor() { if (!S.prange) S.prange = { span: Date.now() - (S.since || Date.now()) < 6 * 3600e3 ? 3600 : 86400 }; return rangeEnds(S.prange).map(Math.round); }
 
 // how a number compares with the program's own normal
 function versus(v, usual, r) {
@@ -187,15 +187,15 @@ function spark(vals, ok, col, w = 220, h = 26) {
 
 // Who used a resource, over any span. The Network page is this with services inside.
 async function usagePage(res, net) {
-  spanFor(); S.res = res; const r = RES[res], w = frame(net ? 'Network' : 'Programs', net ? 'Who used the connection, and which services they were talking to.' : 'What stands out right now, then who used what, and when.', true);
-  const bar = el('div', 'bar'); if (net) bar.append(netSeg('programs')); else bar.append(seg(RK.map(k => [k, RES[k].name, k]), res, k => go('programs', k), 'Resource')); bar.append(rangeSeg(() => usagePage(res, net)));
+  const [from, to] = spanFor(); S.res = res; const r = RES[res], w = frame(net ? 'Network' : 'Programs', net ? 'Who used the connection, and which services they were talking to.' : 'What stands out right now, then who used what, and when.', true);
+  const bar = el('div', 'bar'); if (net) bar.append(netSeg('programs')); else bar.append(seg(RK.map(k => [k, RES[k].name, k]), res, k => go('programs', k), 'Resource')); bar.append(pageRange(() => usagePage(res, net)));
   const f = el('input', 'filter'); f.type = 'search'; f.placeholder = net ? 'Find a program or service' : 'Find a program'; f.setAttribute('aria-label', f.placeholder); bar.append(f);
   const sum = el('div', 'sums'), chart = el('div', 'box big'), list = el('div', 'box'), know = el('div', 'knowing'); add(w, know, bar, sum, chart, list);
   if (!net) { const put = () => { if (!know.isConnected) return; const nA = S.insAway.length; if (!nA) S.insShelf = false; const shelf = S.insShelf, of = shelf ? S.insAway : S.ins, n = of.length, l = of.slice(0, S.allIns || n === 7 ? 60 : 6);
     if (!n && !nA) return know.replaceChildren(); const foot = el('div', 'insfoot'), k = of.map(i => i.key); know.replaceChildren(...l.map(i => insRow(i, () => go('program', i.app, i.res || 'c'), true)), foot);
     if (!n) foot.append(el('span', '', 'Nothing stands out.')); if (n > 7) foot.append(link(S.allIns ? 'Show fewer' : `${n - 6} more ${shelf ? 'archived' : 'worth knowing'}`, () => { S.allIns = !S.allIns; put(); }));
     if (nA) add(foot, el('i'), link(shelf ? 'Back to current' : `Archived, ${nA}`, () => { S.insShelf = !shelf; put(); })); else foot.append(el('i')); if (n > 1) foot.append(link(shelf ? 'Put all back' : 'Archive all', () => archive('finding', k, !shelf))); }; S.insDraw = put; put(); api('/api/insights').then(v => { takeInsights(v); put(); }).catch(() => { }); } list.append(el('p', 'empty', 'Reading the recording.'));
-  const to = Date.now(), from = to - S.pspan * 1000, me = S.token = {}; let v;
+  const me = S.token = {}; let v;
   try { v = await api(`/api/who?res=${res}&from=${from}&to=${to}&n=240`); } catch (e) { list.replaceChildren(el('p', 'empty', e.message)); return; }
   if (S.token !== me) return;
   const g = v.grid, total = v.apps.reduce((s, a) => s + a.tot, 0) || 1;
@@ -205,7 +205,7 @@ async function usagePage(res, net) {
     if (q) apps = apps.filter(a => { const i = app(a.k); return (i.name + ' ' + i.exe + ' ' + (i.svc || '') + ' ' + (a.sites || []).map(s => s.s).join(' ')).toLowerCase().includes(q); });
     else { const x = foldWindows(apps, a => a.tot, .05); if (x.rest.length) { apps = x.list; folded = x.rest; } }
     const sum1 = res === 'p' || res === 'd' || res === 'n', cols = [{ k: 'name', t: 'Program', kind: 'text', of: a => a.name || app(a.k).name },
-      net ? { k: 'to', t: 'Talking to', kind: 'text', of: a => siteText((a.sites || []).filter(s => s.i + s.o > 0)) } : { k: 'usual', t: 'Against its own usual', kind: 'num', of: a => a.usual >= r.min ? a.avg / a.usual : null }, { t: RANGES.find(x => x[0] === S.pspan)[1] },
+      net ? { k: 'to', t: 'Talking to', kind: 'text', of: a => siteText((a.sites || []).filter(s => s.i + s.o > 0)) } : { k: 'usual', t: 'Against its own usual', kind: 'num', of: a => a.usual >= r.min ? a.avg / a.usual : null }, { t: timeText(S.prange) },
       ...(net ? [{ k: 'in', t: 'Received', kind: 'num', cls: 'r', of: a => a.i || 0 }, { k: 'out', t: 'Sent', kind: 'num', cls: 'r', of: a => a.o || 0 }] : [{ k: 'avg', t: res === 'p' ? 'Energy' : res === 'd' ? 'Moved' : res === 'n' ? 'Transferred' : 'Average', kind: 'num', cls: 'r', of: a => sum1 ? a.tot : a.avg }, { k: 'peak', t: 'Peak', kind: 'num', cls: 'r', of: a => a.peak }]), { k: 'share', t: 'Share', kind: 'num', cls: 'r', of: a => a.tot }];
     const most = f => Math.max(1e-9, ...apps.map(f)), top = net ? [most(a => a.i || 0), most(a => a.o || 0)] : [sum1 ? most(a => a.tot) : most(a => a.peak), most(a => a.peak)];
     const head = sortHead(net ? 'network' : 'usage', cols, 'row us hd', body);
@@ -267,7 +267,7 @@ const blamed = (i, id) => isLag(i) && i.causes[0] && i.causes[0].app === id && i
 
 // ---------- one program, its whole story ----------
 async function programPage(id, res, keep) {
-  spanFor(); res = RES[res] ? res : 'c'; const a = app(id), me = S.token = {}, to = Date.now(), from = to - S.pspan * 1000;
+  const [from, to] = spanFor(); res = RES[res] ? res : 'c'; const a = app(id), me = S.token = {};
   if (!keep || S.prog !== id) { S.prog = id; S.beside = null; $('#page').replaceChildren(el('div', 'wrap wide')); }
   let v, hrs; try { [v, hrs] = await Promise.all([api(`/api/program?id=${id}&from=${from}&to=${to}&n=480`), S.hoursOf === id ? S.hours : api('/api/hours?id=' + id)]); } catch (e) { return toast(e.message); }
   if (S.token !== me) return; S.hoursOf = id; S.hours = hrs;
@@ -275,7 +275,7 @@ async function programPage(id, res, keep) {
   let say = now ? 'Running now' : v.ran ? 'Not running right now' : 'Not running in this span';
   if (now) { if (!learned) say = `Using ${r.fmt(cur)} of ${low(r.name)} now. Its usual is known after an hour of running.`; else if (u[2] && cur > u[2] * 1.5 && cur > r.min * 2) say = `Using far more ${low(r.name)} than usual: ${r.fmt(cur)} now, normally up to ${r.fmt(u[2])}.`; else if (u[2] < r.min) say = cur < r.min ? `Quiet on ${low(r.name)}, as usual.` : `Normally quiet on ${low(r.name)}, but using ${r.fmt(cur)} now.`; else say = `Behaving as usual. ${r.name} is ${r.fmt(cur)} now, normally ${u[0] < r.min / 4 ? 'up to ' : r.fmt(u[0]) + ' to '}${r.fmt(u[2])}.`; }
   const back = btn('ghost', 'Back', () => history.length > 1 ? history.back() : go('board')); add(w, add(el('div', 'who'), icon(id), add(el('div', 't'), el('h1', '', a.name), el('p', 'lead', say)), back)); ctx(w.lastChild, () => appMenu(id, res));
-  add(w, add(el('div', 'bar'), seg(RK.map(k => [k, RES[k].name, k]), res, k => go('program', id, k, true), 'Resource in focus'), rangeSeg(() => programPage(id, res, true))));
+  add(w, add(el('div', 'bar'), seg(RK.map(k => [k, RES[k].name, k]), res, k => go('program', id, k, true), 'Resource in focus'), pageRange(() => programPage(id, res, true))));
   const grid = el('div', 'pgrid'), left = el('div', 'box plot'), right = el('div', 'pright'); add(grid, left, right); w.append(grid);
   const top = $('#page').scrollTop; $('#page').replaceChildren(w); $('#page').scrollTop = keep ? top : 0;
   story(left, v, id, res);

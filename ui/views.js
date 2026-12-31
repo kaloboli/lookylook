@@ -202,7 +202,7 @@ function rail() {
 
 // ---------- choosing lanes ----------
 function picker() {
-  const p = $('#pop'), b = $('#pick').getBoundingClientRect(); p.replaceChildren();
+  const p = $('#pop'), b = $('#pick').getBoundingClientRect(); p.replaceChildren(); p.className = ''; p.setAttribute('aria-label', 'Choose lanes'); popBy = $('#pick');
   const pre = el('div', 'presets');
   for (const n in PRESET) { const x = btn('', n, () => { shown = PRESET[n].slice(); saveLanes(); picker(); }); x.setAttribute('aria-pressed', String(PRESET[n].join() === shown.join())); pre.append(x); }
   p.append(pre);
@@ -224,16 +224,17 @@ function picker() {
   p.style.left = Math.min(innerWidth - 340, b.left) + 'px'; p.style.top = b.bottom + 6 + 'px'; p.style.maxHeight = innerHeight - b.bottom - 20 + 'px';
 }
 function saveLanes() { store('lanes', shown); if (S.lens && !shown.includes(S.lens)) S.lens = null; buildLanes(); setLens(S.lens); }
-function closePick() { if (!$('#pop').hidden) { $('#pop').hidden = true; $('#pick').setAttribute('aria-expanded', 'false'); return true; } }
+let popBy = null; // the button that what's open belongs to
+function closePick() { if (!$('#pop').hidden) { $('#pop').hidden = true; if (popBy) popBy.setAttribute('aria-expanded', 'false'); popBy = null; return true; } }
 $('#pick').onclick = e => { e.stopPropagation(); if (!closePick()) picker(); };
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop,#pick')) closePick(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop,#pick,#menu') && !(popBy && popBy.contains(e.target))) closePick(); });
 
 // ---------- switching ----------
 function setLook(v) {
   S.look = v; store('look', v); closePick();
   $$('#views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
   $('#lanes').hidden = v !== 'lanes'; $('#alt').hidden = v === 'lanes'; $('#pick').hidden = v !== 'lanes'; $('#keys').hidden = v !== 'score';
-  $('#rail').style.visibility = v === 'lanes' || v === 'score' ? '' : 'hidden'; $('#spans').hidden = v === 'flow' || v === 'dial';
+  $('#rail').style.visibility = v === 'lanes' || v === 'score' ? '' : 'hidden'; ranges.hidden = v === 'flow' || v === 'dial'; // these show one second
   $('#pill').hidden = true; $('#strip').dataset.look = v; $('#alt').replaceChildren(); mark(); S.score = null; scoreT = 0; S.smooth.clear();
   if (v === 'score') buildScore(); if (v === 'flow') buildFlow(); if (v === 'dial') buildDial();
   load(true);

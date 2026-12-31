@@ -99,15 +99,15 @@ let wheelQ, scrubQ = 0, scrubT = 0;
 function pan(px) {
   const now = S.last ? S.last.t + 1000 : Date.now(), n = S.view[1] - S.view[0]; let a = S.view[0] + px / Math.max(300, W) * n;
   if (px > 0 && a + n >= now) { if (!S.live) resume(); return; }
-  if (S.live) { S.live = false; S.pts = S.pts.slice(); mode(); }
+  if (S.live) { S.live = false; S.since0 = null; S.pts = S.pts.slice(); mode(); }
   S.view = [a, a + n]; settle();
 }
 function resume() { S.live = true; S.pin = null; S.pinTick = null; S.sel = null; S.open = null; whoT = scoreT = 0; mode(); load(true); side(); netList(); lagList(); mark(); }
 function settle() { if (!wheelQ) wheelQ = requestAnimationFrame(() => { wheelQ = 0; if (S.look === 'lanes') { draw(); labels(); rail(); } else if (S.look === 'score') { drawScore(); rail(); } drawCharts(); headline(); dayWindow(); }); clearTimeout(plot.z); plot.z = setTimeout(() => { whoT = 0; scoreT = 0; if (S.look === 'score') S.score = null; load(true); mark(); }, 160); }
 function zoom(x, dy) {
-  const [a, b] = S.view, n = Math.max(20e3, Math.min(7 * 864e5, (b - a) * Math.exp(Math.max(-400, Math.min(400, dy)) * .003))), c = a + (b - a) * x, now = S.last ? S.last.t + 1000 : Date.now();
-  if (S.live && (dy > 0 || x > .9)) { S.span = n / 1000; setView(); mode(); return settle(); } // still live, just more or less of it
-  S.live = false; S.view = [c - n * x, c + n * (1 - x)]; if (S.view[1] > now) S.view = [now - n, now]; S.span = n / 1000; mode(); settle();
+  const [a, b] = S.view, n = Math.max(20e3, Math.min(MOST * 1000, (b - a) * Math.exp(Math.max(-400, Math.min(400, dy)) * .003))), c = a + (b - a) * x, now = S.last ? S.last.t + 1000 : Date.now();
+  if (S.live && (dy > 0 || x > .9)) { S.since0 = null; S.span = n / 1000; setView(); mode(); return settle(); } // still live, just more or less of it
+  S.live = false; S.since0 = null; S.view = [c - n * x, c + n * (1 - x)]; if (S.view[1] > now) S.view = [now - n, now]; S.span = n / 1000; mode(); settle();
 }
 function scrub(d) { // flow and dial show one second, so the wheel steps through seconds
   scrubQ += d; const s = Math.trunc(scrubQ / 25); if (!s) return; scrubQ -= s * 25; const now = S.last ? S.last.t : Date.now(), t = (S.pin ?? now) + s * 1000;
@@ -129,7 +129,7 @@ addEventListener('pointerup', e => { if (e.button !== 1 || !grab) return; const 
 addEventListener('mousedown', e => { if (e.button === 3 || e.button === 4) e.preventDefault(); });
 addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); history.back(); } if (e.button === 4) { e.preventDefault(); history.forward(); } });
 
-const snap = () => ({ live: S.live, span: S.span, view: S.live ? null : S.view.map(Math.round), pin: S.pin, sel: S.sel, open: S.open, look: S.look });
+const snap = () => ({ live: S.live, span: S.since0 ? 0 : S.span, since: S.since0, view: S.live ? null : S.view.map(Math.round), pin: S.pin, sel: S.sel, open: S.open, look: S.look });
 let markQ, still = false;
 function mark() {
   if (still) return; clearTimeout(markQ); markQ = setTimeout(() => {
@@ -140,7 +140,7 @@ function mark() {
 async function restore(s) {
   still = true; clearTimeout(markQ);
   try {
-    if (s.look !== S.look) setLook(s.look); Object.assign(S, { live: s.live, span: s.span, pin: null, pinTick: null, sel: null, open: null, hover: null, who: null, score: null }); whoT = scoreT = 0; if (s.view) S.view = s.view.slice();
+    if (s.look !== S.look) setLook(s.look); Object.assign(S, { live: s.live, span: s.since ? (Date.now() - s.since) / 1000 : s.span, since0: s.since || null, pin: null, pinTick: null, sel: null, open: null, hover: null, who: null, score: null }); whoT = scoreT = 0; if (s.view) S.view = s.view.slice();
     if (s.open && S.inc.has(s.open)) await openIncident(s.open); else if (s.sel) { mode(); load(true); await select(...s.sel); } else if (s.pin != null) { mode(); load(true); await pin(s.pin); } else { mode(); load(true); side(); netList(); lagList(); }
   } finally { still = false; }
 }
@@ -152,8 +152,8 @@ function stepLag(d) {
   const n = d < 0 ? l.filter(i => i.t0 < at).pop() : l.find(i => i.t0 > at); if (!n) return toast(d < 0 ? 'That was the first one recorded' : 'That was the latest one'); openIncident(n.id);
 }
 
-const KEYS = [['Mouse', [['Main wheel', 'Zoom in and out where the pointer is'], ['Thumb wheel', 'Move back and forward in time. In Who uses what and Dial it steps through seconds'], ['Column names', 'Sort by that column. Click again to turn it round'], ['Side buttons', 'Back and forward through where you’ve been, zooms and rewinds included'], ['Drag', 'Select a stretch, then zoom to it or copy it as text'], ['Hold the wheel and drag', 'Pull the timeline along'], ['Click the wheel', 'Back to live'], ['Right-click', 'Everything you can do with the thing under the pointer']]],
-  ['Keyboard', [['Hold Ctrl', 'Everything on the Board as a lagging average'], ['Hold Alt', 'Everything on the Board as a percentile'], ['Space', 'Pause, or back to live'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next style, and the one before'], ['C, Shift C', 'Next chart colours, and the ones before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['A', 'Arrange the Board: move, resize, add and link panels'], ['B', 'Next board, once there are more'], ['?', 'This list']]]];
+const KEYS = [['Mouse', [['Main wheel', 'Zoom in and out where the pointer is'], ['Wheel on the time shown', 'Longer or shorter'], ['Thumb wheel', 'Move back and forward in time. In Who uses what and Dial it steps through seconds'], ['Column names', 'Sort by that column. Click again to turn it round'], ['Side buttons', 'Back and forward through where you’ve been, zooms and rewinds included'], ['Drag', 'Select a stretch, then zoom to it or copy it as text'], ['Hold the wheel and drag', 'Pull the timeline along'], ['Click the wheel', 'Back to live'], ['Right-click', 'Everything you can do with the thing under the pointer']]],
+  ['Keyboard', [['Hold Ctrl', 'Everything on the Board as a lagging average'], ['Hold Alt', 'Everything on the Board as a percentile'], ['Space', 'Pause, or back to live'], ['Z', 'Zoom to the selection'], ['← →', 'Step one second'], ['L, Shift L', 'Previous and next lag moment'], ['+ −', 'Zoom'], ['R', 'Choose the time shown'], ['1 to 4', 'Switch between the four views'], ['D', 'Dark or light'], ['T, Shift T', 'Next style, and the one before'], ['C, Shift C', 'Next chart colours, and the ones before'], ['/', 'Find a program'], ['Esc', 'Close what’s on top, then back to live'], ['Delete', 'Archive the row you’re on'], ['A', 'Arrange the Board: move, resize, add and link panels'], ['B', 'Next board, once there are more'], ['?', 'This list']]]];
 function keyList() { return KEYS.map(([n, l]) => { const d = el('div', 'keys2'); d.append(el('h3', '', n)); const t = el('dl'); for (const [a, b] of l) t.append(el('dt', '', a), el('dd', '', b)); d.append(t); return d; }); }
 function help() { const h = $('#help'); if (!h.hidden) { h.hidden = true; return; } const b = el('div', 'helpbox'); add(b, add(el('header'), el('h2', '', 'Mouse and keyboard'), btn('ghost', 'Close', () => { h.hidden = true; })), add(el('div', 'helpcols'), ...keyList()), el('p', 'fine', 'On an MX Master, the gesture button and the haptic panel send nothing by themselves. In Logi Options+ you can give them any of these keys.')); h.replaceChildren(b); h.hidden = false; h.onclick = e => { if (e.target === h) h.hidden = true; }; b.querySelector('button').focus(); }
 
@@ -170,7 +170,7 @@ document.addEventListener('keydown', e => {
   if (k === 'c' || k === 'C') { e.preventDefault(); return nextCharts(e.shiftKey ? -1 : 1); }
   if (k === 'Delete' && tuckKey(e)) return e.preventDefault();
   if (k === 'd' || k === 'D') { e.preventDefault(); return flipMode(); }
-  if (S.page !== 'board') return; if (k === 'a' || k === 'A') { e.preventDefault(); return arrange(); } if ((k === 'b' || k === 'B') && B.list.length > 1) { e.preventDefault(); return toBoard((B.at + 1) % B.list.length); } if (S.arranging) return; const act = { z: () => S.sel ? zoomSel() : 0, l: () => stepLag(e.shiftKey ? 1 : -1), '+': () => zoom(.5, -100), '=': () => zoom(.5, -100), '-': () => zoom(.5, 100), 1: () => setLook('lanes'), 2: () => setLook('score'), 3: () => setLook('flow'), 4: () => setLook('dial') }[k.toLowerCase()];
+  if (S.page !== 'board') return; if (k === 'a' || k === 'A') { e.preventDefault(); return arrange(); } if ((k === 'b' || k === 'B') && B.list.length > 1) { e.preventDefault(); return toBoard((B.at + 1) % B.list.length); } if (S.arranging) return; const act = { z: () => S.sel ? zoomSel() : 0, r: () => { ranges.open(); $('#pop input').focus(); }, l: () => stepLag(e.shiftKey ? 1 : -1), '+': () => zoom(.5, -100), '=': () => zoom(.5, -100), '-': () => zoom(.5, 100), 1: () => setLook('lanes'), 2: () => setLook('score'), 3: () => setLook('flow'), 4: () => setLook('dial') }[k.toLowerCase()];
   if (act) { e.preventDefault(); return act(); }
   if (k === ' ' && e.target.tagName !== 'BUTTON' && e.target.getAttribute('role') !== 'button') { e.preventDefault(); return !S.live || S.pin != null ? goLive() : S.last && pin(S.last.t); }
   if (k === 'ArrowLeft' || k === 'ArrowRight') { if (S.pin != null || document.activeElement === plot) { e.preventDefault(); pin((S.pin ?? S.last.t) + (k === 'ArrowLeft' ? -1000 : 1000)); } }

@@ -1,6 +1,6 @@
 'use strict';
 // ---------- where the timeline data comes from ----------
-function setView() { if (S.live) { const end = S.last ? S.last.t + 1000 : Date.now(); S.view = [end - S.span * 1000, end]; } }
+function setView() { if (S.live) { const end = S.last ? S.last.t + 1000 : Date.now(); if (S.since0) S.span = (end - S.since0) / 1000; S.view = [end - S.span * 1000, end]; } }
 let rangeN = 0, rangeT = 0;
 async function load(force) {
   setView();
@@ -39,20 +39,22 @@ $('#daywrap').onclick = e => {
 function goTo(a, b) {
   const now = S.last ? S.last.t + 1000 : Date.now();
   if (b >= now) { a -= b - now; b = now; }
-  S.live = false; S.view = [a, b]; S.span = (b - a) / 1000; whoT = scoreT = 0; S.who = S.score = null; mode(); load(true); mark();
+  S.live = false; S.since0 = null; S.view = [a, b]; S.span = (b - a) / 1000; whoT = scoreT = 0; S.who = S.score = null; mode(); load(true); mark();
 }
-function goLive(span) {
-  S.from = null;
-  if (span) S.span = span; else if (![300, 1800, 7200, 86400, 604800].includes(S.span)) S.span = 300;
+function goLive(span, since) { // on its own it goes back to the length that was chosen last, or to a day that was open
+  S.from = null; if (span) S.since0 = since || null; S.span = span || store('span') || 300;
   S.live = true; S.pin = null; S.pinTick = null; S.sel = null; S.open = null; S.hover = null; whoT = scoreT = 0; S.who = S.score = null; S.smooth.clear(); mode(); load(true); side(); netList(); lagList(); mark();
 }
 // the past must never be mistaken for now
 function mode() {
   const past = !S.live || S.pin != null;
-  $('#board').classList.toggle('past', past); const g = $('#golive'); g.classList.toggle('on', !past); g.textContent = past ? 'Back to live' : 'Live';
-  $$('#spans button').forEach(b => b.setAttribute('aria-pressed', String(S.live && +b.dataset.span === S.span)));
+  $('#board').classList.toggle('past', past); const g = $('#golive'); g.hidden = !past; ranges.show();
 }
-$$('#spans button').forEach(b => b.onclick = () => goLive(+b.dataset.span));
+const ranges = rangeButton({
+  board: true, get: () => S.live ? S.since0 ? { since: S.since0 } : { span: S.span } : { from: S.view[0], to: S.view[1] },
+  set(r) { if (r.to) { S.pin = S.pinTick = S.sel = S.open = null; goTo(r.from, r.to); side(); netList(); lagList(); return; } if (r.span) store('span', r.span); goLive(r.span || (Date.now() - r.since) / 1000, r.since); },
+  slide: true, // the timeline keeps up while the slider moves
+}); $('.ranges').prepend(ranges);
 $('#golive').onclick = () => goLive();
 
 async function pin(t) {
@@ -92,6 +94,7 @@ plot.addEventListener('pointerup', e => {
 // ---------- the one line that matters ----------
 // It sits in the header, beside the clock, and in the window's own title, so it also shows in the taskbar.
 function headline() {
+  if (S.page === 'board') ranges.show();
   const box = $('#headline'), h = $('#headline b'), p = $('#headline small'), now = S.last ? S.last.t : Date.now();
   const put = (a, b, lag, id) => {
     const name = a + ' · LookyLook'; if (document.title !== name) document.title = name; if (h.textContent === a && p.textContent === b && box.lag === id) return;

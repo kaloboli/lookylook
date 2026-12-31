@@ -605,7 +605,7 @@ func (h *History) Close(st *store.Store) {
 // Tidy packs finished days and drops old ones.
 func (h *History) Tidy(now int64) {
 	today := time.UnixMilli(now).UTC().Format("20060102")
-	for kind, keep := range map[string]int{"min": 8, "hour": 120} {
+	for kind, keep := range map[string]int{"min": keepMin, "hour": keepHour} {
 		cut := time.UnixMilli(now).UTC().AddDate(0, 0, -keep).Format("20060102")
 		fs, _ := os.ReadDir(filepath.Join(h.dir, kind))
 		for _, f := range fs {

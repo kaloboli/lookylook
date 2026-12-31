@@ -25,7 +25,7 @@ const calmMost = 1800 // seconds looked at for a percentile; more than that chan
 // that it stayed at or under for p percent of the time. A second in which a
 // program did nothing counts as nought.
 func (h *Hub) Calm(from, to int64, p float64) Calmed {
-	_, step := grain(to - from)
+	_, step := h.grain(from, to)
 	skip := max(1, (to-from)/max(step, 1000)/calmMost)
 	apps, sites := map[string]*calmApp{}, map[[2]string]*[2][]float32{}
 	seen, n := int64(0), 0

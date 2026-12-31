@@ -5,7 +5,7 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const S = {
   apps: {}, inc: new Map(), flags: new Map(), events: new Map(), src: new Map(), set: {}, pc: {}, auto: false,
-  ring: [], pts: [], last: null, span: 300, live: true, view: [0, 0], pin: null, pinTick: null, sel: null, hover: null,
+  ring: [], pts: [], last: null, span: 300, since0: null, live: true, view: [0, 0], pin: null, pinTick: null, sel: null, hover: null,
   open: null, page: 'board', filter: '', lagTab: 'recent', conns: new Map(), day: [], order: [], orderAt: 0, demo: false,
   look: 'lanes', lens: null, who: null, score: null, off: new Set(), winOpen: false, netOpen: new Set(), smooth: new Map(),
 };

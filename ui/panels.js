@@ -6,7 +6,7 @@
 function heading(p, title, ...more) { p.chip = el('span', 'from'); return add(el('header'), add(el('h2'), ...title), p.chip, ...more); }
 const pageLink = (t, h) => { const a = el('a', '', t); a.href = h; return a; };
 const list = p => { p.list = el('div', 'scroll'); return p.list; };
-const SPANS = [[0, 'Same as the timeline'], [300, 'Last 5 minutes'], [1800, 'Last 30 minutes'], [7200, 'Last 2 hours'], [86400, 'Last 24 hours'], [604800, 'Last 7 days']];
+const SPANS = [[0, 'Same as the timeline'], [300, 'Last 5 minutes'], [900, 'Last 15 minutes'], [1800, 'Last 30 minutes'], [3600, 'Last hour'], [7200, 'Last 2 hours'], [21600, 'Last 6 hours'], [86400, 'Last 24 hours'], [604800, 'Last 7 days'], [2592000, 'Last 30 days']];
 const tidyChart = s => ({ span: SPANS.some(x => x[0] === s.span) ? s.span : 0, app: /^[0-9a-f]{6,40}$/.test(s.app) ? s.app : null });
 
 const TYPES = {

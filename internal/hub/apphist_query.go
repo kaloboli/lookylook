@@ -7,12 +7,27 @@ import (
 	"lookylook/internal/model"
 )
 
-// grain picks the finest record that still covers a span: seconds, minutes or hours.
-func grain(span int64) (kind string, step int64) {
+const keepMin, keepHour = 8, 120 // days the minutes and hours of every program are kept
+
+// grain picks the finest record that still covers a span: seconds, minutes or
+// hours. A short span from long ago gets the finest that hasn't been dropped yet.
+func (h *Hub) grain(from, to int64) (kind string, step int64) {
+	now := to
+	h.mu.RLock()
+	keep := h.set.Keep
+	if !h.ring.Empty() {
+		now = h.ring.Last.T
+	}
+	h.mu.RUnlock()
+	return grain(to-from, now-from, int64(keep))
+}
+
+func grain(span, age, keep int64) (kind string, step int64) {
+	const day = 86400_000
 	switch {
-	case span <= 40*60_000:
+	case span <= 40*60_000 && age < keep*day:
 		return "", 1000
-	case span <= 26*3600_000:
+	case span <= 26*3600_000 && age < keepMin*day:
 		return "min", 60_000
 	}
 	return "hour", 3600_000
@@ -21,7 +36,7 @@ func grain(span int64) (kind string, step int64) {
 // eachRow goes over what every program did in a span, oldest first. For short
 // spans r is reused for the next second, so nothing in it may be kept.
 func (h *Hub) eachRow(from, to int64, fn func(r *AppRow)) {
-	kind, step := grain(to - from)
+	kind, step := h.grain(from, to)
 	if kind == "" {
 		var r AppRow
 		h.each(from, to, func(t *model.Tick) {
@@ -51,7 +66,7 @@ func (h *Hub) eachRow(from, to int64, fn func(r *AppRow)) {
 // rows is the same, kept as a list for whoever goes over it more than once.
 func (h *Hub) rows(from, to int64) []AppRow {
 	var out []AppRow
-	_, step := grain(to - from)
+	_, step := h.grain(from, to)
 	h.eachRow(from, to, func(r *AppRow) {
 		c := *r
 		if step == 1000 {
@@ -151,7 +166,7 @@ func siteList(m map[string][2]float64) []siteSum {
 
 // Who says which programs used one resource over a span, and when.
 func (h *Hub) Who(res int, from, to int64, slots int) any {
-	_, step := grain(to - from)
+	_, step := h.grain(from, to)
 	g := newGrid(from, to, step, slots)
 	apps := map[string]*whoApp{}
 	secs := map[string]float64{}
@@ -243,7 +258,7 @@ func (h *Hub) Who(res int, from, to int64, slots int) any {
 // Score lays the busiest programs out like parts in a piece of music: one staff
 // each, one thread per resource, all on the same clock.
 func (h *Hub) Score(from, to int64, slots, most int) any {
-	_, step := grain(to - from)
+	_, step := h.grain(from, to)
 	g := newGrid(from, to, step, slots)
 	type part struct {
 		K    string               `json:"k"`
@@ -323,7 +338,7 @@ func (h *Hub) Score(from, to int64, slots, most int) any {
 
 // Program is everything known about one program over a span.
 func (h *Hub) Program(id string, from, to int64, slots int) any {
-	_, step := grain(to - from)
+	_, step := h.grain(from, to)
 	g := newGrid(from, to, step, slots)
 	var use, all [model.NRes][]float32
 	for r := range use {

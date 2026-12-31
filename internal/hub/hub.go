@@ -499,6 +499,9 @@ func (h *Hub) Range(from, to int64, n int) []model.Tick {
 		l.Apps, l.Conns, l.Cores = nil, nil, nil
 		out = append(out, l)
 	})
+	if len(out) == 0 { // the seconds are dropped before the minutes are
+		out = h.store.Roll(from, to)
+	}
 	return store.Bucket(out, from, to, n)
 }
 
